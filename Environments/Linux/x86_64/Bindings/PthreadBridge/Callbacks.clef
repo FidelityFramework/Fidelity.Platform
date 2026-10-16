@@ -4,5 +4,5 @@ module Fidelity.Pthread.Bridge.Callbacks
 
 open Fidelity.Pthread.Types
 open Fidelity.Pthread.Thread
-let pthreadCreate (newthread: int array) (attr: option<CHandle<unit>>) (start_routine: FnPtr<CHandle<unit> -> CHandle<unit>>) (arg: CHandle<unit>) : int =
+let pthreadCreate (newthread: int array) (attr: option<CHandle<unit>>) (start_routine: Callback_Fidelity_002E_Pthread_002E_Thread_003A__003A_pthread_005F_create_003A__003A__005F__005F_start_005F_routineEntry) (arg: CHandle<unit>) : int =
     pthread_create newthread attr start_routine arg

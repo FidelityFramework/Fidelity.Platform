@@ -10,7 +10,7 @@ open BAREWire.Descriptors
 let sched_getaffinity (pid: int) (cpusetsize: int) (cpuset: CHandle<cpu_set_t>) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `sched_getaffinity` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `sched_getaffinity` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let sched_getaffinityDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "sched_getaffinity"
@@ -22,7 +22,7 @@ let sched_getaffinityDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
 
 /// C signature: int __sched_cpucount(size_t __setsize, const cpu_set_t * __setp)
@@ -30,7 +30,7 @@ let sched_getaffinityDescriptor : Expr<FunctionDescriptor> =
 let cpuCount (setsize: int) (setp: CHandle<cpu_set_t>) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `cpuCount` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `cpuCount` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let cpuCountDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "__sched_cpucount"
@@ -41,5 +41,6 @@ let cpuCountDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
+

@@ -12,7 +12,7 @@ open BAREWire.Descriptors
 let pthread_mutex_init (mutex: CHandle<pthread_mutex_t>) (mutexattr: option<CHandle<unit>>) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `pthread_mutex_init` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `pthread_mutex_init` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_mutex_initDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_mutex_init"
@@ -23,7 +23,7 @@ let pthread_mutex_initDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
 
 /// Destroy a mutex.
@@ -33,7 +33,7 @@ let pthread_mutex_initDescriptor : Expr<FunctionDescriptor> =
 let pthread_mutex_destroy (mutex: CHandle<pthread_mutex_t>) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `pthread_mutex_destroy` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `pthread_mutex_destroy` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_mutex_destroyDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_mutex_destroy"
@@ -43,7 +43,7 @@ let pthread_mutex_destroyDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
 
 /// Try locking a mutex.
@@ -53,7 +53,7 @@ let pthread_mutex_destroyDescriptor : Expr<FunctionDescriptor> =
 let pthread_mutex_trylock (mutex: CHandle<pthread_mutex_t>) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `pthread_mutex_trylock` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `pthread_mutex_trylock` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_mutex_trylockDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_mutex_trylock"
@@ -63,7 +63,7 @@ let pthread_mutex_trylockDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
 
 /// Lock a mutex.
@@ -73,7 +73,7 @@ let pthread_mutex_trylockDescriptor : Expr<FunctionDescriptor> =
 let pthread_mutex_lock (mutex: CHandle<pthread_mutex_t>) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `pthread_mutex_lock` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `pthread_mutex_lock` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_mutex_lockDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_mutex_lock"
@@ -83,7 +83,7 @@ let pthread_mutex_lockDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
 
 /// Unlock a mutex.
@@ -93,7 +93,7 @@ let pthread_mutex_lockDescriptor : Expr<FunctionDescriptor> =
 let pthread_mutex_unlock (mutex: CHandle<pthread_mutex_t>) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `pthread_mutex_unlock` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `pthread_mutex_unlock` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_mutex_unlockDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_mutex_unlock"
@@ -103,5 +103,6 @@ let pthread_mutex_unlockDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
+

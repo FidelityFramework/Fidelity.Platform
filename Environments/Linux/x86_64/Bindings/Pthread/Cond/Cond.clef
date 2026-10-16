@@ -12,7 +12,7 @@ open BAREWire.Descriptors
 let pthread_cond_init (cond: CHandle<pthread_cond_t>) (cond_attr: option<CHandle<unit>>) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `pthread_cond_init` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `pthread_cond_init` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_cond_initDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_cond_init"
@@ -23,7 +23,7 @@ let pthread_cond_initDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
 
 /// Destroy condition variable COND.
@@ -33,7 +33,7 @@ let pthread_cond_initDescriptor : Expr<FunctionDescriptor> =
 let pthread_cond_destroy (cond: CHandle<pthread_cond_t>) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `pthread_cond_destroy` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `pthread_cond_destroy` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_cond_destroyDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_cond_destroy"
@@ -43,7 +43,7 @@ let pthread_cond_destroyDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
 
 /// Wake up one thread waiting for condition variable COND.
@@ -53,7 +53,7 @@ let pthread_cond_destroyDescriptor : Expr<FunctionDescriptor> =
 let pthread_cond_signal (cond: CHandle<pthread_cond_t>) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `pthread_cond_signal` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `pthread_cond_signal` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_cond_signalDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_cond_signal"
@@ -63,7 +63,7 @@ let pthread_cond_signalDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
 
 /// Wake up all threads waiting for condition variables COND.
@@ -73,7 +73,7 @@ let pthread_cond_signalDescriptor : Expr<FunctionDescriptor> =
 let pthread_cond_broadcast (cond: CHandle<pthread_cond_t>) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `pthread_cond_broadcast` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `pthread_cond_broadcast` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_cond_broadcastDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_cond_broadcast"
@@ -83,7 +83,7 @@ let pthread_cond_broadcastDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
 
 /// Wait for condition variable COND to be signaled or broadcast. MUTEX is assumed to be locked before. This function is a cancellation point and therefore not marked with __THROW.
@@ -93,7 +93,7 @@ let pthread_cond_broadcastDescriptor : Expr<FunctionDescriptor> =
 let pthread_cond_wait (cond: CHandle<pthread_cond_t>) (mutex: CHandle<pthread_mutex_t>) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `pthread_cond_wait` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `pthread_cond_wait` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_cond_waitDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_cond_wait"
@@ -104,5 +104,6 @@ let pthread_cond_waitDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
+

@@ -5,15 +5,36 @@ module Fidelity.Pthread.Thread
 open Fidelity.Pthread.Types
 open BAREWire.Descriptors
 
+/// Layer 2 native entry contract. Construct its field with FnPtr.ofFunction on a closed module function.
+type Callback_Fidelity_002E_Pthread_002E_Thread_003A__003A_pthread_005F_create_003A__003A__005F__005F_start_005F_routineEntry = {
+    Invoke: FnPtr<option<CHandle<unit>> -> option<CHandle<unit>>>
+}
+
+let Callback_Fidelity_002E_Pthread_002E_Thread_003A__003A_pthread_005F_create_003A__003A__005F__005F_start_005F_routineEntryDescriptor : Expr<CallbackDescriptor> =
+    <@
+        { Record = "Callback_Fidelity_002E_Pthread_002E_Thread_003A__003A_pthread_005F_create_003A__003A__005F__005F_start_005F_routineEntry"
+          Field = "Invoke"
+          Signature =
+            { CName = "Fidelity.Pthread.Thread::pthread_create::__start_routine"
+              Parameters =
+                [|
+                  { Name = "arg0"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+                |]
+              ReturnType = Pointer 64 // width declared: pointer under LP64
+              CallingConvention = CDecl
+              OwnershipTransfer = Undeclared } }
+    @>
+
 /// Create a new thread, starting with execution of START-ROUTINE getting passed ARG.  Creation attributed come from ATTR.  The new handle is stored in *NEWTHREAD.
 ///
 /// C signature: int pthread_create(pthread_t *restrict __newthread, const pthread_attr_t *restrict __attr, void *(*)(void *) __start_routine, void *restrict __arg)
+/// Callback parameter `__start_routine` nonnull is an external execution hypothesis from header nonnull attribute, pilot nonnull_callbacks; it is not a proof of foreign behavior.
 [<FidelityExtern("c", "pthread_create")>]
-let pthread_create (newthread: int array) (attr: option<CHandle<unit>>) (start_routine: FnPtr<CHandle<unit> -> CHandle<unit>>) (arg: CHandle<unit>) : int =
+let private pthread_createNative (newthread: int array) (attr: option<CHandle<unit>>) (start_routine: FnPtr<option<CHandle<unit>> -> option<CHandle<unit>>>) (arg: CHandle<unit>) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `pthread_create` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
-let pthread_createDescriptor : Expr<FunctionDescriptor> =
+/// ABI descriptor of `pthread_create` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let pthread_createNativeDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_create"
           Parameters =
@@ -25,8 +46,11 @@ let pthread_createDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
+
+let pthread_create (newthread: int array) (attr: option<CHandle<unit>>) (start_routine: Callback_Fidelity_002E_Pthread_002E_Thread_003A__003A_pthread_005F_create_003A__003A__005F__005F_start_005F_routineEntry) (arg: CHandle<unit>) : int =
+    pthread_createNative newthread attr start_routine.Invoke arg
 
 /// Make calling thread wait for termination of the thread TH.  The exit status of the thread is stored in *THREAD_RETURN, if THREAD_RETURN is not NULL. This function is a cancellation point and therefore not marked with __THROW.
 ///
@@ -35,7 +59,7 @@ let pthread_createDescriptor : Expr<FunctionDescriptor> =
 let pthread_join (th: int) (thread_return: option<CHandle<CHandle<unit>>>) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `pthread_join` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `pthread_join` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_joinDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_join"
@@ -46,7 +70,7 @@ let pthread_joinDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
 
 /// Obtain the identifier of the current thread.
@@ -56,7 +80,7 @@ let pthread_joinDescriptor : Expr<FunctionDescriptor> =
 let pthread_self () : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `pthread_self` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `pthread_self` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_selfDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_self"
@@ -64,7 +88,7 @@ let pthread_selfDescriptor : Expr<FunctionDescriptor> =
             [||]
           ReturnType = Integer (Unsigned, 64) // width declared: unsigned long under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
 
 /// Compare two thread identifiers.
@@ -74,7 +98,7 @@ let pthread_selfDescriptor : Expr<FunctionDescriptor> =
 let pthread_equal (thread1: int) (thread2: int) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `pthread_equal` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `pthread_equal` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_equalDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_equal"
@@ -85,5 +109,6 @@ let pthread_equalDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
+

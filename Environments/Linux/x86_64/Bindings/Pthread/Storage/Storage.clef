@@ -12,7 +12,7 @@ open BAREWire.Descriptors
 let usleep (useconds: int) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `usleep` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `usleep` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let usleepDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "usleep"
@@ -22,7 +22,7 @@ let usleepDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
 
 /// Allocate SIZE bytes of memory.
@@ -32,7 +32,7 @@ let usleepDescriptor : Expr<FunctionDescriptor> =
 let mallocMutex (size: int) : option<CHandle<pthread_mutex_t>> =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `mallocMutex` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot.
+/// ABI descriptor of `mallocMutex` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let mallocMutexDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "malloc"
@@ -52,7 +52,7 @@ let mallocMutexDescriptor : Expr<FunctionDescriptor> =
 let mallocCond (size: int) : option<CHandle<pthread_cond_t>> =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `mallocCond` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot.
+/// ABI descriptor of `mallocCond` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let mallocCondDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "malloc"
@@ -72,7 +72,7 @@ let mallocCondDescriptor : Expr<FunctionDescriptor> =
 let mallocContext (size: int) : option<CHandle<unit>> =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `mallocContext` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot.
+/// ABI descriptor of `mallocContext` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let mallocContextDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "malloc"
@@ -92,7 +92,7 @@ let mallocContextDescriptor : Expr<FunctionDescriptor> =
 let freeMutex (ptr: CHandle<pthread_mutex_t>) : unit =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `freeMutex` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot.
+/// ABI descriptor of `freeMutex` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot as an external execution hypothesis.
 let freeMutexDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "free"
@@ -112,7 +112,7 @@ let freeMutexDescriptor : Expr<FunctionDescriptor> =
 let freeCond (ptr: CHandle<pthread_cond_t>) : unit =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `freeCond` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot.
+/// ABI descriptor of `freeCond` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot as an external execution hypothesis.
 let freeCondDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "free"
@@ -132,7 +132,7 @@ let freeCondDescriptor : Expr<FunctionDescriptor> =
 let freeContext (ptr: CHandle<unit>) : unit =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `freeContext` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot.
+/// ABI descriptor of `freeContext` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot as an external execution hypothesis.
 let freeContextDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "free"
@@ -152,7 +152,7 @@ let freeContextDescriptor : Expr<FunctionDescriptor> =
 let exitProcess (status: int) : unit =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `exitProcess` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
+/// ABI descriptor of `exitProcess` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let exitProcessDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "_exit"
@@ -162,7 +162,7 @@ let exitProcessDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Borrowed }
+          OwnershipTransfer = Undeclared }
     @>
 
 /// Allocate SIZE bytes of memory.
@@ -172,7 +172,7 @@ let exitProcessDescriptor : Expr<FunctionDescriptor> =
 let mallocAffinity (size: int) : option<CHandle<cpu_set_t>> =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `mallocAffinity` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot.
+/// ABI descriptor of `mallocAffinity` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let mallocAffinityDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "malloc"
@@ -192,7 +192,7 @@ let mallocAffinityDescriptor : Expr<FunctionDescriptor> =
 let freeAffinity (ptr: CHandle<cpu_set_t>) : unit =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `freeAffinity` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot.
+/// ABI descriptor of `freeAffinity` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot as an external execution hypothesis.
 let freeAffinityDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "free"
@@ -204,3 +204,4 @@ let freeAffinityDescriptor : Expr<FunctionDescriptor> =
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
     @>
+
