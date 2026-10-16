@@ -13,3 +13,4 @@ output_kind = "library"
 [dependencies]
 BAREWire = { path = "../../../../BAREWire/src/BAREWire.PlatformMetadata.fidproj" }
 architecture = { path = "../../../Hardware/Silicon/CPU/x86_64/Fidelity.Platform.fidproj" }
+nativeInput = { path = "Fidelity.Platform.NativeInput.fidproj" }

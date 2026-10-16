@@ -1,0 +1,30 @@
+[library]
+name = "c"
+headers = ["/usr/include/unistd.h"]
+include_paths = []
+
+[output]
+mode = "fidelity"
+directory = "../Bindings/ConsoleInput"
+
+[options]
+c_header_mode = true
+descriptor_only_dependencies = true
+link_libraries = true
+
+# ABI basis: /usr/include/unistd.h, ssize_t read(int, void *, size_t), Linux x86_64 LP64.
+# External behavior basis: POSIX read / Linux read(2); these versioned promises are assumptions, not proofs.
+# Explicit external hypotheses, independent of the selected header's ABI facts.
+# The caller must prove its own allocation capacity and count bound.
+[[options.bindings]]
+name = "read"
+reference_parameters = [1]
+reference_elements = ["", "unsigned char"]
+writable_buffers = [{ parameter = 1, count_parameter = 2, hypothesis = { identity = "libc.read.writable-byte-borrow", version = "posix-read-v1", source = "repo://FidelityFramework/Fidelity.Platform/Environments/Linux/x86_64/pilot/console-input.pilot.toml#posix-read-v1" } }]
+result_range = { identity = "libc.read.relational-result", version = "posix-read-v1", source = "repo://FidelityFramework/Fidelity.Platform/Environments/Linux/x86_64/pilot/console-input.pilot.toml#posix-read-v1", lower = { constant = -1 }, upper = { argument = 2 } }
+
+[[namespace]]
+name = "Fidelity.Platform.NativeInput"
+description = "Internal console input binding; exact libc read ABI with explicit external borrow and result hypotheses"
+library = "c"
+functions = ["read"]

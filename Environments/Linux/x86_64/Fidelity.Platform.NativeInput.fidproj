@@ -1,0 +1,22 @@
+[package]
+name = "Fidelity.Platform.NativeInput"
+version = "0.1.0"
+description = "Generated bindings for c."
+
+[compilation]
+target = "cpu"
+
+[build]
+output_kind = "library"
+sources = [
+    "Bindings/ConsoleInput/Types.clef",
+    "Bindings/ConsoleInput/NativeInput/NativeInput.clef",
+]
+
+[platform]
+runtime_model = "libc"
+os = "linux"
+arch = "x86_64"
+
+[dependencies]
+BAREWire = { path = "../../../../BAREWire/src/BAREWire.BindingMetadata.fidproj" }
