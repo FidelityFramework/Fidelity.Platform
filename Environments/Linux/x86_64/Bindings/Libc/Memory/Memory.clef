@@ -4,145 +4,449 @@ module Fidelity.Libc.Memory
 
 open Fidelity.Libc.Types
 open Fidelity.Libc.Memory.Types
-    /// C signature: void * mmap(void * __addr, size_t __len, int __prot, int __flags, int __fd, __off_t __offset)
-    [<FidelityExtern("c", "mmap")>]
-    let mmap (addr: option<nativeint>) (len: unativeint) (prot: int) (flags: int) (fd: int) (offset: int64) : option<nativeint> =
-        NativeDefault.zeroed ()
+open BAREWire.Descriptors
 
-    /// Deallocate any mapping for the region starting at ADDR and extending LEN bytes.  Returns 0 if successful, -1 for errors (and sets errno).
-    /// 
-    /// C signature: int munmap(void * __addr, size_t __len)
-    [<FidelityExtern("c", "munmap")>]
-    let munmap (addr: option<nativeint>) (len: unativeint) : int =
-        NativeDefault.zeroed ()
+/// C signature: void * mmap(void * __addr, size_t __len, int __prot, int __flags, int __fd, __off_t __offset)
+[<FidelityExtern("c", "mmap")>]
+let mmap (addr: option<CHandle<unit>>) (len: int) (prot: int) (flags: int) (fd: int) (offset: int) : option<CHandle<unit>> =
+    NativeDefault.zeroed ()
 
-    /// Change the memory protection of the region starting at ADDR and extending LEN bytes to PROT.  Returns 0 if successful, -1 for errors (and sets errno).
-    /// 
-    /// C signature: int mprotect(void * __addr, size_t __len, int __prot)
-    [<FidelityExtern("c", "mprotect")>]
-    let mprotect (addr: option<nativeint>) (len: unativeint) (prot: int) : int =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `mmap` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let mmapDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "mmap"
+          Parameters =
+            [|
+              { Name = "addr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "len"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+              { Name = "prot"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
+              { Name = "flags"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
+              { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
+              { Name = "offset"; Type = Integer (Signed, 64); PassBy = Value } // width declared: __off_t under LP64
+            |]
+          ReturnType = Pointer 64 // width declared: pointer under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
 
-    /// Synchronize the region starting at ADDR and extending LEN bytes with the file it maps.  Filesystem operations on a file being mapped are unpredictable before this is done.  Flags are from the MS_* set. This function is a cancellation point and therefore not marked with __THROW.
-    /// 
-    /// C signature: int msync(void * __addr, size_t __len, int __flags)
-    [<FidelityExtern("c", "msync")>]
-    let msync (addr: option<nativeint>) (len: unativeint) (flags: int) : int =
-        NativeDefault.zeroed ()
+/// Deallocate any mapping for the region starting at ADDR and extending LEN bytes.  Returns 0 if successful, -1 for errors (and sets errno).
+///
+/// C signature: int munmap(void * __addr, size_t __len)
+[<FidelityExtern("c", "munmap")>]
+let munmap (addr: option<CHandle<unit>>) (len: int) : int =
+    NativeDefault.zeroed ()
 
-    /// Advise the system about particular usage patterns the program follows for the region starting at ADDR and extending LEN bytes.
-    /// 
-    /// C signature: int madvise(void * __addr, size_t __len, int __advice)
-    [<FidelityExtern("c", "madvise")>]
-    let madvise (addr: option<nativeint>) (len: unativeint) (advice: int) : int =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `munmap` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let munmapDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "munmap"
+          Parameters =
+            [|
+              { Name = "addr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "len"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
 
-    /// Guarantee all whole pages mapped by the range [ADDR,ADDR+LEN) to be memory resident.
-    /// 
-    /// C signature: int mlock(const void * __addr, size_t __len)
-    [<FidelityExtern("c", "mlock")>]
-    let mlock (addr: option<nativeint>) (len: unativeint) : int =
-        NativeDefault.zeroed ()
+/// Change the memory protection of the region starting at ADDR and extending LEN bytes to PROT.  Returns 0 if successful, -1 for errors (and sets errno).
+///
+/// C signature: int mprotect(void * __addr, size_t __len, int __prot)
+[<FidelityExtern("c", "mprotect")>]
+let mprotect (addr: option<CHandle<unit>>) (len: int) (prot: int) : int =
+    NativeDefault.zeroed ()
 
-    /// Unlock whole pages previously mapped by the range [ADDR,ADDR+LEN).
-    /// 
-    /// C signature: int munlock(const void * __addr, size_t __len)
-    [<FidelityExtern("c", "munlock")>]
-    let munlock (addr: option<nativeint>) (len: unativeint) : int =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `mprotect` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let mprotectDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "mprotect"
+          Parameters =
+            [|
+              { Name = "addr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "len"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+              { Name = "prot"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
 
-    /// Cause all currently mapped pages of the process to be memory resident until unlocked by a call to the `munlockall', until the process exits, or until the process calls `execve'.
-    /// 
-    /// C signature: int mlockall(int __flags)
-    [<FidelityExtern("c", "mlockall")>]
-    let mlockall (flags: int) : int =
-        NativeDefault.zeroed ()
+/// Synchronize the region starting at ADDR and extending LEN bytes with the file it maps.  Filesystem operations on a file being mapped are unpredictable before this is done.  Flags are from the MS_* set. This function is a cancellation point and therefore not marked with __THROW.
+///
+/// C signature: int msync(void * __addr, size_t __len, int __flags)
+[<FidelityExtern("c", "msync")>]
+let msync (addr: option<CHandle<unit>>) (len: int) (flags: int) : int =
+    NativeDefault.zeroed ()
 
-    /// All currently mapped pages of the process' address space become unlocked.
-    /// 
-    /// C signature: int munlockall()
-    [<FidelityExtern("c", "munlockall")>]
-    let munlockall () : int =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `msync` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let msyncDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "msync"
+          Parameters =
+            [|
+              { Name = "addr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "len"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+              { Name = "flags"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
 
-    /// mincore returns the memory residency status of the pages in the current process's address space specified by [start, start + len). The status is returned in a vector of bytes.  The least significant bit of each byte is 1 if the referenced page is in memory, otherwise it is zero.
-    /// 
-    /// C signature: int mincore(void * __start, size_t __len, unsigned char * __vec)
-    [<FidelityExtern("c", "mincore")>]
-    let mincore (start: option<nativeint>) (len: unativeint) (vec: option<nativeptr<byte>>) : int =
-        NativeDefault.zeroed ()
+/// Advise the system about particular usage patterns the program follows for the region starting at ADDR and extending LEN bytes.
+///
+/// C signature: int madvise(void * __addr, size_t __len, int __advice)
+[<FidelityExtern("c", "madvise")>]
+let madvise (addr: option<CHandle<unit>>) (len: int) (advice: int) : int =
+    NativeDefault.zeroed ()
 
-    /// Open shared memory segment.
-    /// 
-    /// C signature: int shm_open(const char * __name, int __oflag, mode_t __mode)
-    [<FidelityExtern("c", "shm_open")>]
-    let shm_open (name: option<nativeptr<byte>>) (oflag: int) (mode: uint32) : int =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `madvise` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let madviseDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "madvise"
+          Parameters =
+            [|
+              { Name = "addr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "len"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+              { Name = "advice"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
 
-    /// Remove shared memory segment.
-    /// 
-    /// C signature: int shm_unlink(const char * __name)
-    [<FidelityExtern("c", "shm_unlink")>]
-    let shm_unlink (name: option<nativeptr<byte>>) : int =
-        NativeDefault.zeroed ()
+/// Guarantee all whole pages mapped by the range [ADDR,ADDR+LEN) to be memory resident.
+///
+/// C signature: int mlock(const void * __addr, size_t __len)
+[<FidelityExtern("c", "mlock")>]
+let mlock (addr: option<CHandle<unit>>) (len: int) : int =
+    NativeDefault.zeroed ()
 
-    /// Copy N bytes of SRC to DEST.
-    /// 
-    /// C signature: void * memcpy(void *restrict __dest, const void *restrict __src, size_t __n)
-    [<FidelityExtern("c", "memcpy")>]
-    let memcpy (dest: option<nativeint>) (src: option<nativeint>) (n: unativeint) : option<nativeint> =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `mlock` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let mlockDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "mlock"
+          Parameters =
+            [|
+              { Name = "addr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "len"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
 
-    /// Copy N bytes of SRC to DEST, guaranteeing correct behavior for overlapping strings.
-    /// 
-    /// C signature: void * memmove(void * __dest, const void * __src, size_t __n)
-    [<FidelityExtern("c", "memmove")>]
-    let memmove (dest: option<nativeint>) (src: option<nativeint>) (n: unativeint) : option<nativeint> =
-        NativeDefault.zeroed ()
+/// Unlock whole pages previously mapped by the range [ADDR,ADDR+LEN).
+///
+/// C signature: int munlock(const void * __addr, size_t __len)
+[<FidelityExtern("c", "munlock")>]
+let munlock (addr: option<CHandle<unit>>) (len: int) : int =
+    NativeDefault.zeroed ()
 
-    /// Set N bytes of S to C.
-    /// 
-    /// C signature: void * memset(void * __s, int __c, size_t __n)
-    [<FidelityExtern("c", "memset")>]
-    let memset (s: option<nativeint>) (c: int) (n: unativeint) : option<nativeint> =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `munlock` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let munlockDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "munlock"
+          Parameters =
+            [|
+              { Name = "addr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "len"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
 
-    /// Compare N bytes of S1 and S2.
-    /// 
-    /// C signature: int memcmp(const void * __s1, const void * __s2, size_t __n)
-    [<FidelityExtern("c", "memcmp")>]
-    let memcmp (s1: option<nativeint>) (s2: option<nativeint>) (n: unativeint) : int =
-        NativeDefault.zeroed ()
+/// Cause all currently mapped pages of the process to be memory resident until unlocked by a call to the `munlockall', until the process exits, or until the process calls `execve'.
+///
+/// C signature: int mlockall(int __flags)
+[<FidelityExtern("c", "mlockall")>]
+let mlockall (flags: int) : int =
+    NativeDefault.zeroed ()
 
-    /// C signature: void * memchr(const void * __s, int __c, size_t __n)
-    [<FidelityExtern("c", "memchr")>]
-    let memchr (s: option<nativeint>) (c: int) (n: unativeint) : option<nativeint> =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `mlockall` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let mlockallDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "mlockall"
+          Parameters =
+            [|
+              { Name = "flags"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
 
-    /// Allocate SIZE bytes of memory.
-    /// 
-    /// C signature: void * malloc(size_t __size)
-    [<FidelityExtern("c", "malloc")>]
-    let malloc (size: unativeint) : option<nativeint> =
-        NativeDefault.zeroed ()
+/// All currently mapped pages of the process' address space become unlocked.
+///
+/// C signature: int munlockall()
+[<FidelityExtern("c", "munlockall")>]
+let munlockall () : int =
+    NativeDefault.zeroed ()
 
-    /// Allocate NMEMB elements of SIZE bytes each, all initialized to 0.
-    /// 
-    /// C signature: void * calloc(size_t __nmemb, size_t __size)
-    [<FidelityExtern("c", "calloc")>]
-    let calloc (nmemb: unativeint) (size: unativeint) : option<nativeint> =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `munlockall` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let munlockallDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "munlockall"
+          Parameters =
+            [||]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
 
-    /// Re-allocate the previously allocated block in PTR, making the new block SIZE bytes long. __attribute_malloc__ is not used, because if realloc returns the same pointer that was passed to it, aliasing needs to be allowed between objects pointed by the old and new pointers.
-    /// 
-    /// C signature: void * realloc(void * __ptr, size_t __size)
-    [<FidelityExtern("c", "realloc")>]
-    let realloc (ptr: option<nativeint>) (size: unativeint) : option<nativeint> =
-        NativeDefault.zeroed ()
+/// mincore returns the memory residency status of the pages in the current process's address space specified by [start, start + len). The status is returned in a vector of bytes.  The least significant bit of each byte is 1 if the referenced page is in memory, otherwise it is zero.
+///
+/// C signature: int mincore(void * __start, size_t __len, unsigned char * __vec)
+[<FidelityExtern("c", "mincore")>]
+let mincore (start: option<CHandle<unit>>) (len: int) (vec: option<CHandle<int>>) : int =
+    NativeDefault.zeroed ()
 
-    /// Free a block allocated by `malloc', `realloc' or `calloc'.
-    /// 
-    /// C signature: void free(void * __ptr)
-    [<FidelityExtern("c", "free")>]
-    let free (ptr: option<nativeint>) : unit =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `mincore` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let mincoreDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "mincore"
+          Parameters =
+            [|
+              { Name = "start"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "len"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+              { Name = "vec"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Open shared memory segment.
+///
+/// C signature: int shm_open(const char * __name, int __oflag, mode_t __mode)
+[<FidelityExtern("c", "shm_open")>]
+let shm_open (name: option<CHandle<int>>) (oflag: int) (mode: int) : int =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `shm_open` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let shm_openDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "shm_open"
+          Parameters =
+            [|
+              { Name = "name"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "oflag"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
+              { Name = "mode"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: mode_t under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Remove shared memory segment.
+///
+/// C signature: int shm_unlink(const char * __name)
+[<FidelityExtern("c", "shm_unlink")>]
+let shm_unlink (name: option<CHandle<int>>) : int =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `shm_unlink` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let shm_unlinkDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "shm_unlink"
+          Parameters =
+            [|
+              { Name = "name"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Copy N bytes of SRC to DEST.
+///
+/// C signature: void * memcpy(void *restrict __dest, const void *restrict __src, size_t __n)
+[<FidelityExtern("c", "memcpy")>]
+let memcpy (dest: CHandle<unit>) (src: CHandle<unit>) (n: int) : option<CHandle<unit>> =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `memcpy` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let memcpyDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "memcpy"
+          Parameters =
+            [|
+              { Name = "dest"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "src"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "n"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+            |]
+          ReturnType = Pointer 64 // width declared: pointer under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Copy N bytes of SRC to DEST, guaranteeing correct behavior for overlapping strings.
+///
+/// C signature: void * memmove(void * __dest, const void * __src, size_t __n)
+[<FidelityExtern("c", "memmove")>]
+let memmove (dest: CHandle<unit>) (src: CHandle<unit>) (n: int) : option<CHandle<unit>> =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `memmove` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let memmoveDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "memmove"
+          Parameters =
+            [|
+              { Name = "dest"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "src"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "n"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+            |]
+          ReturnType = Pointer 64 // width declared: pointer under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Set N bytes of S to C.
+///
+/// C signature: void * memset(void * __s, int __c, size_t __n)
+[<FidelityExtern("c", "memset")>]
+let memset (s: CHandle<unit>) (c: int) (n: int) : option<CHandle<unit>> =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `memset` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let memsetDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "memset"
+          Parameters =
+            [|
+              { Name = "s"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "c"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
+              { Name = "n"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+            |]
+          ReturnType = Pointer 64 // width declared: pointer under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Compare N bytes of S1 and S2.
+///
+/// C signature: int memcmp(const void * __s1, const void * __s2, size_t __n)
+[<FidelityExtern("c", "memcmp")>]
+let memcmp (s1: CHandle<unit>) (s2: CHandle<unit>) (n: int) : int =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `memcmp` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let memcmpDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "memcmp"
+          Parameters =
+            [|
+              { Name = "s1"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "s2"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "n"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// C signature: void * memchr(const void * __s, int __c, size_t __n)
+[<FidelityExtern("c", "memchr")>]
+let memchr (s: CHandle<unit>) (c: int) (n: int) : option<CHandle<unit>> =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `memchr` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let memchrDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "memchr"
+          Parameters =
+            [|
+              { Name = "s"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "c"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
+              { Name = "n"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+            |]
+          ReturnType = Pointer 64 // width declared: pointer under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Allocate SIZE bytes of memory.
+///
+/// C signature: void * malloc(size_t __size)
+[<FidelityExtern("c", "malloc")>]
+let malloc (size: int) : option<CHandle<unit>> =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `malloc` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let mallocDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "malloc"
+          Parameters =
+            [|
+              { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+            |]
+          ReturnType = Pointer 64 // width declared: pointer under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Allocate NMEMB elements of SIZE bytes each, all initialized to 0.
+///
+/// C signature: void * calloc(size_t __nmemb, size_t __size)
+[<FidelityExtern("c", "calloc")>]
+let calloc (nmemb: int) (size: int) : option<CHandle<unit>> =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `calloc` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let callocDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "calloc"
+          Parameters =
+            [|
+              { Name = "nmemb"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+              { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+            |]
+          ReturnType = Pointer 64 // width declared: pointer under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Re-allocate the previously allocated block in PTR, making the new block SIZE bytes long. __attribute_malloc__ is not used, because if realloc returns the same pointer that was passed to it, aliasing needs to be allowed between objects pointed by the old and new pointers.
+///
+/// C signature: void * realloc(void * __ptr, size_t __size)
+[<FidelityExtern("c", "realloc")>]
+let realloc (ptr: option<CHandle<unit>>) (size: int) : option<CHandle<unit>> =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `realloc` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let reallocDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "realloc"
+          Parameters =
+            [|
+              { Name = "ptr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+            |]
+          ReturnType = Pointer 64 // width declared: pointer under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Free a block allocated by `malloc', `realloc' or `calloc'.
+///
+/// C signature: void free(void * __ptr)
+[<FidelityExtern("c", "free")>]
+let free (ptr: option<CHandle<unit>>) : unit =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `free` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let freeDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "free"
+          Parameters =
+            [|
+              { Name = "ptr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+            |]
+          ReturnType = Void // width declared: void under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+

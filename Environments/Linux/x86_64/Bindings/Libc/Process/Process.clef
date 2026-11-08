@@ -4,128 +4,380 @@ module Fidelity.Libc.Process
 
 open Fidelity.Libc.Types
 open Fidelity.Libc.Process.Types
-    /// Make the process sleep for SECONDS seconds, or until a signal arrives and is not ignored.  The function returns the number of seconds less than SECONDS which it actually slept (thus zero if it slept the full time). If a signal handler does a `longjmp' or modifies the handling of the SIGALRM signal while inside `sleep' call, the handling of the SIGALRM signal afterwards is undefined.  There is no return value to indicate error, but if `sleep' returns SECONDS, it probably didn't work. This function is a cancellation point and therefore not marked with __THROW.
-    /// 
-    /// C signature: unsigned int sleep(unsigned int __seconds)
-    [<FidelityExtern("c", "sleep")>]
-    let sleep (seconds: uint) : uint =
-        NativeDefault.zeroed ()
+open BAREWire.Descriptors
 
-    /// Sleep USECONDS microseconds, or until a signal arrives that is not blocked or ignored. This function is a cancellation point and therefore not marked with __THROW.
-    /// 
-    /// C signature: int usleep(__useconds_t __useconds)
-    [<FidelityExtern("c", "usleep")>]
-    let usleep (useconds: uint32) : int =
-        NativeDefault.zeroed ()
+/// Layer 2 native entry contract. Construct its field with FnPtr.ofFunction on a closed module function.
+type Callback_Fidelity_002E_Libc_002E_Process_003A__003A_atexit_003A__003A__005F__005F_funcEntry = {
+    Invoke: FnPtr<unit -> unit>
+}
 
-    /// Change the process's working directory to PATH.
-    /// 
-    /// C signature: int chdir(const char * __path)
-    [<FidelityExtern("c", "chdir")>]
-    let chdir (path: option<nativeptr<byte>>) : int =
-        NativeDefault.zeroed ()
+let Callback_Fidelity_002E_Libc_002E_Process_003A__003A_atexit_003A__003A__005F__005F_funcEntryDescriptor : Expr<CallbackDescriptor> =
+    <@
+        { Record = "Callback_Fidelity_002E_Libc_002E_Process_003A__003A_atexit_003A__003A__005F__005F_funcEntry"
+          Field = "Invoke"
+          Signature =
+            { CName = "Fidelity.Libc.Process::atexit::__func"
+              Parameters =
+                [||]
+              ReturnType = Void // width declared: void under LP64
+              CallingConvention = CDecl
+              OwnershipTransfer = Undeclared } }
+    @>
 
-    /// Change the process's working directory to the one FD is open on.
-    /// 
-    /// C signature: int fchdir(int __fd)
-    [<FidelityExtern("c", "fchdir")>]
-    let fchdir (fd: int) : int =
-        NativeDefault.zeroed ()
+/// Make the process sleep for SECONDS seconds, or until a signal arrives and is not ignored.  The function returns the number of seconds less than SECONDS which it actually slept (thus zero if it slept the full time). If a signal handler does a `longjmp' or modifies the handling of the SIGALRM signal while inside `sleep' call, the handling of the SIGALRM signal afterwards is undefined.  There is no return value to indicate error, but if `sleep' returns SECONDS, it probably didn't work. This function is a cancellation point and therefore not marked with __THROW.
+///
+/// C signature: unsigned int sleep(unsigned int __seconds)
+[<FidelityExtern("c", "sleep")>]
+let sleep (seconds: int) : int =
+    NativeDefault.zeroed ()
 
-    /// Get the pathname of the current working directory, and put it in SIZE bytes of BUF.  Returns NULL if the directory couldn't be determined or SIZE was too small. If successful, returns BUF.  In GNU, if BUF is NULL, an array is allocated with `malloc'; the array is SIZE bytes long, unless SIZE == 0, in which case it is as big as necessary.
-    /// 
-    /// C signature: char * getcwd(char * __buf, size_t __size)
-    [<FidelityExtern("c", "getcwd")>]
-    let getcwd (buf: option<nativeptr<byte>>) (size: unativeint) : option<nativeptr<byte>> =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `sleep` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let sleepDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "sleep"
+          Parameters =
+            [|
+              { Name = "seconds"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: unsigned int under LP64
+            |]
+          ReturnType = Integer (Unsigned, 32) // width declared: unsigned int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
 
-    /// Replace the current process, executing PATH with arguments ARGV and environment ENVP.  ARGV and ENVP are terminated by NULL pointers.
-    /// 
-    /// C signature: int execve(const char * __path, char *const * __argv, char *const * __envp)
-    [<FidelityExtern("c", "execve")>]
-    let execve (path: option<nativeptr<byte>>) (argv: option<nativeptr<byte>>) (envp: option<nativeptr<byte>>) : int =
-        NativeDefault.zeroed ()
+/// Sleep USECONDS microseconds, or until a signal arrives that is not blocked or ignored. This function is a cancellation point and therefore not marked with __THROW.
+///
+/// C signature: int usleep(__useconds_t __useconds)
+[<FidelityExtern("c", "usleep")>]
+let usleep (useconds: int) : int =
+    NativeDefault.zeroed ()
 
-    /// Terminate program execution with the low-order 8 bits of STATUS.
-    /// 
-    /// C signature: void _exit(int __status)
-    [<FidelityExtern("c", "_exit")>]
-    let _exit (status: int) : unit =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `usleep` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let usleepDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "usleep"
+          Parameters =
+            [|
+              { Name = "useconds"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: __useconds_t under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
 
-    /// Get the process ID of the calling process.
-    /// 
-    /// C signature: __pid_t getpid()
-    [<FidelityExtern("c", "getpid")>]
-    let getpid () : int32 =
-        NativeDefault.zeroed ()
+/// Change the process's working directory to PATH.
+///
+/// C signature: int chdir(const char * __path)
+[<FidelityExtern("c", "chdir")>]
+let chdir (path: CHandle<int>) : int =
+    NativeDefault.zeroed ()
 
-    /// Get the process ID of the calling process's parent.
-    /// 
-    /// C signature: __pid_t getppid()
-    [<FidelityExtern("c", "getppid")>]
-    let getppid () : int32 =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `chdir` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let chdirDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "chdir"
+          Parameters =
+            [|
+              { Name = "path"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
 
-    /// Get the real user ID of the calling process.
-    /// 
-    /// C signature: __uid_t getuid()
-    [<FidelityExtern("c", "getuid")>]
-    let getuid () : uint32 =
-        NativeDefault.zeroed ()
+/// Change the process's working directory to the one FD is open on.
+///
+/// C signature: int fchdir(int __fd)
+[<FidelityExtern("c", "fchdir")>]
+let fchdir (fd: int) : int =
+    NativeDefault.zeroed ()
 
-    /// Get the real group ID of the calling process.
-    /// 
-    /// C signature: __gid_t getgid()
-    [<FidelityExtern("c", "getgid")>]
-    let getgid () : uint32 =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `fchdir` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let fchdirDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "fchdir"
+          Parameters =
+            [|
+              { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
 
-    /// Clone the calling process, creating an exact copy. Return -1 for errors, 0 to the new process, and the process ID of the new process to the old process.
-    /// 
-    /// C signature: __pid_t fork()
-    [<FidelityExtern("c", "fork")>]
-    let fork () : int32 =
-        NativeDefault.zeroed ()
+/// Get the pathname of the current working directory, and put it in SIZE bytes of BUF.  Returns NULL if the directory couldn't be determined or SIZE was too small. If successful, returns BUF.  In GNU, if BUF is NULL, an array is allocated with `malloc'; the array is SIZE bytes long, unless SIZE == 0, in which case it is as big as necessary.
+///
+/// C signature: char * getcwd(char * __buf, size_t __size)
+[<FidelityExtern("c", "getcwd")>]
+let getcwd (buf: option<CHandle<int>>) (size: int) : option<CHandle<int>> =
+    NativeDefault.zeroed ()
 
-    /// Abort execution and generate a core-dump.
-    /// 
-    /// C signature: void abort()
-    [<FidelityExtern("c", "abort")>]
-    let abort () : unit =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `getcwd` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let getcwdDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "getcwd"
+          Parameters =
+            [|
+              { Name = "buf"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
+            |]
+          ReturnType = Pointer 64 // width declared: pointer under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
 
-    /// Register a function to be called when `exit' is called.
-    /// 
-    /// C signature: int atexit(void (*)(void) __func)
-    [<FidelityExtern("c", "atexit")>]
-    let atexit (func: nativeint) : int =
-        NativeDefault.zeroed ()
+/// Replace the current process, executing PATH with arguments ARGV and environment ENVP.  ARGV and ENVP are terminated by NULL pointers.
+///
+/// C signature: int execve(const char * __path, char *const * __argv, char *const * __envp)
+[<FidelityExtern("c", "execve")>]
+let execve (path: CHandle<int>) (argv: CHandle<CHandle<int>>) (envp: option<CHandle<CHandle<int>>>) : int =
+    NativeDefault.zeroed ()
 
-    /// Call all functions registered with `atexit' and `on_exit', in the reverse of the order in which they were registered, perform stdio cleanup, and terminate program execution with STATUS.
-    /// 
-    /// C signature: void exit(int __status)
-    [<FidelityExtern("c", "exit")>]
-    let exit (status: int) : unit =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `execve` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let execveDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "execve"
+          Parameters =
+            [|
+              { Name = "path"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "argv"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "envp"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
 
-    /// Return the value of envariable NAME, or NULL if it doesn't exist.
-    /// 
-    /// C signature: char * getenv(const char * __name)
-    [<FidelityExtern("c", "getenv")>]
-    let getenv (name: option<nativeptr<byte>>) : option<nativeptr<byte>> =
-        NativeDefault.zeroed ()
+/// Terminate program execution with the low-order 8 bits of STATUS.
+///
+/// C signature: void _exit(int __status)
+[<FidelityExtern("c", "_exit")>]
+let _exit (status: int) : unit =
+    NativeDefault.zeroed ()
 
-    /// Set NAME to VALUE in the environment. If REPLACE is nonzero, overwrite an existing value.
-    /// 
-    /// C signature: int setenv(const char * __name, const char * __value, int __replace)
-    [<FidelityExtern("c", "setenv")>]
-    let setenv (name: option<nativeptr<byte>>) (value: option<nativeptr<byte>>) (replace: int) : int =
-        NativeDefault.zeroed ()
+/// ABI descriptor of `_exit` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let _exitDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "_exit"
+          Parameters =
+            [|
+              { Name = "status"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
+            |]
+          ReturnType = Void // width declared: void under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
 
-    /// Remove the variable NAME from the environment.
-    /// 
-    /// C signature: int unsetenv(const char * __name)
-    [<FidelityExtern("c", "unsetenv")>]
-    let unsetenv (name: option<nativeptr<byte>>) : int =
-        NativeDefault.zeroed ()
+/// Get the process ID of the calling process.
+///
+/// C signature: __pid_t getpid()
+[<FidelityExtern("c", "getpid")>]
+let getpid () : int =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `getpid` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let getpidDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "getpid"
+          Parameters =
+            [||]
+          ReturnType = Integer (Signed, 32) // width declared: __pid_t under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Get the process ID of the calling process's parent.
+///
+/// C signature: __pid_t getppid()
+[<FidelityExtern("c", "getppid")>]
+let getppid () : int =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `getppid` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let getppidDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "getppid"
+          Parameters =
+            [||]
+          ReturnType = Integer (Signed, 32) // width declared: __pid_t under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Get the real user ID of the calling process.
+///
+/// C signature: __uid_t getuid()
+[<FidelityExtern("c", "getuid")>]
+let getuid () : int =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `getuid` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let getuidDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "getuid"
+          Parameters =
+            [||]
+          ReturnType = Integer (Unsigned, 32) // width declared: __uid_t under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Get the real group ID of the calling process.
+///
+/// C signature: __gid_t getgid()
+[<FidelityExtern("c", "getgid")>]
+let getgid () : int =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `getgid` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let getgidDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "getgid"
+          Parameters =
+            [||]
+          ReturnType = Integer (Unsigned, 32) // width declared: __gid_t under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Clone the calling process, creating an exact copy. Return -1 for errors, 0 to the new process, and the process ID of the new process to the old process.
+///
+/// C signature: __pid_t fork()
+[<FidelityExtern("c", "fork")>]
+let fork () : int =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `fork` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let forkDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "fork"
+          Parameters =
+            [||]
+          ReturnType = Integer (Signed, 32) // width declared: __pid_t under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Abort execution and generate a core-dump.
+///
+/// C signature: void abort()
+[<FidelityExtern("c", "abort")>]
+let abort () : unit =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `abort` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let abortDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "abort"
+          Parameters =
+            [||]
+          ReturnType = Void // width declared: void under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Register a function to be called when `exit' is called.
+///
+/// C signature: int atexit(void (*)(void) __func)
+/// Callback parameter `__func` nonnull is an external execution hypothesis from header nonnull attribute; it is not a proof of foreign behavior.
+[<FidelityExtern("c", "atexit")>]
+let private atexitNative (func: FnPtr<unit -> unit>) : int =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `atexit` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let atexitNativeDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "atexit"
+          Parameters =
+            [|
+              { Name = "func"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+let atexit (func: Callback_Fidelity_002E_Libc_002E_Process_003A__003A_atexit_003A__003A__005F__005F_funcEntry) : int =
+    atexitNative func.Invoke
+
+/// Call all functions registered with `atexit' and `on_exit', in the reverse of the order in which they were registered, perform stdio cleanup, and terminate program execution with STATUS.
+///
+/// C signature: void exit(int __status)
+[<FidelityExtern("c", "exit")>]
+let exit (status: int) : unit =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `exit` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let exitDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "exit"
+          Parameters =
+            [|
+              { Name = "status"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
+            |]
+          ReturnType = Void // width declared: void under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Return the value of envariable NAME, or NULL if it doesn't exist.
+///
+/// C signature: char * getenv(const char * __name)
+[<FidelityExtern("c", "getenv")>]
+let getenv (name: CHandle<int>) : option<CHandle<int>> =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `getenv` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let getenvDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "getenv"
+          Parameters =
+            [|
+              { Name = "name"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+            |]
+          ReturnType = Pointer 64 // width declared: pointer under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Set NAME to VALUE in the environment. If REPLACE is nonzero, overwrite an existing value.
+///
+/// C signature: int setenv(const char * __name, const char * __value, int __replace)
+[<FidelityExtern("c", "setenv")>]
+let setenv (name: option<CHandle<int>>) (value: CHandle<int>) (replace: int) : int =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `setenv` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let setenvDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "setenv"
+          Parameters =
+            [|
+              { Name = "name"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "value"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "replace"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Remove the variable NAME from the environment.
+///
+/// C signature: int unsetenv(const char * __name)
+[<FidelityExtern("c", "unsetenv")>]
+let unsetenv (name: CHandle<int>) : int =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `unsetenv` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let unsetenvDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "unsetenv"
+          Parameters =
+            [|
+              { Name = "name"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
