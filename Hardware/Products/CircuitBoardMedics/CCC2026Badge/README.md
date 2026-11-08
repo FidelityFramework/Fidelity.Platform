@@ -58,7 +58,7 @@ The likely answer is therefore to build upstream LLVM 22.1.8 with
 `LLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Xtensa` and select the S3 by flags — which
 keeps the lowering path pure LLVM and version-matched to the installed MLIR.
 `esp-clang` still has its role: building LVGL's static archive, which is where
-[toolchain sovereignty](../../../../../Farscape/docs/roadmap/05_toolchain-sovereignty-and-native-assets.md)
+[toolchain sovereignty](https://forge.spkez.dev/FidelityFramework/Farscape/wiki/Roadmap-05-toolchain-sovereignty-and-native-assets)
 confines clang anyway. See [the bring-up plan](../../../../docs/ESP32S3_BRINGUP.md) §1.
 
 ## Why the wiring is declared without a netlist

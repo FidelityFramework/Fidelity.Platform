@@ -56,13 +56,13 @@ select several compilation targets.
 The [AML-S905X-CC-V2 board entry](Hardware/Products/LibreComputer/AML_S905X_CC_V2/README.md)
 and [KeyStation reference selection](Profiles/SweetPotato_KeyStation_Reference/README.md)
 frame a Clef unikernel with Meson HDMI, USB touch and a restricted Mali-450
-renderer. The [port plan](docs/SWEET_POTATO_UI_PORT.md) separates firmware handoff,
+renderer. The [port plan](https://forge.spkez.dev/FidelityFramework/Fidelity.Platform/wiki/SWEET_POTATO_UI_PORT) separates firmware handoff,
 native display and GPU acceptance, with Linux as a reference and hosted route.
 These are documentation scaffolds without a selectable platform export.
 
 ## Admission and accelerator handoff references
 
-[Cryptography providers](docs/CRYPTOGRAPHY_PROVIDERS.md) defines the boundary with
+[Cryptography providers](https://forge.spkez.dev/FidelityFramework/Fidelity.Platform/wiki/CRYPTOGRAPHY_PROVIDERS) defines the boundary with
 [Fidelity.Cryptography](../Fidelity.Cryptography/README.md): Platform owns exact
 hardware capabilities and native bindings, while the peer library owns algorithms,
 key-use contracts and provider conformance. This is a documentation scaffold.
@@ -93,8 +93,8 @@ the original package sources, from this repository:
 dotnet run --project tests/Admission/Admission.Tests.fsproj
 ```
 
-See [compiler integration](docs/CANONICAL_PLATFORM_SPEC.md),
-[admission and accelerator handoffs](docs/ADMISSION_AND_SIDECARS.md),
-[composition rules](docs/PLATFORM_COMPOSITION.md) and the
-[documentation index](docs/README.md). General resource instantiation, memory-domain
+See [compiler integration](https://forge.spkez.dev/FidelityFramework/Fidelity.Platform/wiki/CANONICAL_PLATFORM_SPEC),
+[admission and accelerator handoffs](https://forge.spkez.dev/FidelityFramework/Fidelity.Platform/wiki/ADMISSION_AND_SIDECARS),
+[composition rules](https://forge.spkez.dev/FidelityFramework/Fidelity.Platform/wiki/PLATFORM_COMPOSITION) and the
+[documentation index](https://forge.spkez.dev/FidelityFramework/Fidelity.Platform/wiki/README). General resource instantiation, memory-domain
 composition, virtio drivers and OCI orchestration remain further work.

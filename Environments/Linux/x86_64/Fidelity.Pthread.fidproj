@@ -18,10 +18,11 @@ sources = [
 ]
 
 [platform]
+description = "Fidelity.Platform.Linux_x86_64.Description.description"
 runtime_model = "libc"
 os = "linux"
 arch = "x86_64"
-word_size = 64
 
 [dependencies]
+"Fidelity.Platform" = { path = "../../../Profiles/Linux_x86_64_Default/Fidelity.Platform.fidproj" }
 BAREWire = { path = "../../../../BAREWire/src/BAREWire.BindingMetadata.fidproj" }
