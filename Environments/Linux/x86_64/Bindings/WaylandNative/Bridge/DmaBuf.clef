@@ -23,6 +23,8 @@ module ZwpLinuxDmabufV1CreateParamsArgs =
               { Name = "ParamsId"; Offset = 0; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
               { Name = "ParamsIdPadding"; Offset = 4; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
           |] }
+          MayAlias = false
+          FlexibleArray = None
           Documentation = Some "Generated from installed Wayland XML and measured header layouts" }
 
 [<FidelityExtern("wayland-client", "wl_proxy_marshal_array_flags")>]
@@ -60,6 +62,8 @@ module ZwpLinuxBufferParamsV1AddArgs =
               { Name = "ModifierLo"; Offset = 40; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
               { Name = "ModifierLoPadding"; Offset = 44; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
           |] }
+          MayAlias = false
+          FlexibleArray = None
           Documentation = Some "Generated from installed Wayland XML and measured header layouts" }
 
 [<FidelityExtern("wayland-client", "wl_proxy_marshal_array_flags")>]
@@ -88,6 +92,8 @@ module ZwpLinuxBufferParamsV1CreateImmedArgs =
               { Name = "Flags"; Offset = 32; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
               { Name = "FlagsPadding"; Offset = 36; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
           |] }
+          MayAlias = false
+          FlexibleArray = None
           Documentation = Some "Generated from installed Wayland XML and measured header layouts" }
 
 [<FidelityExtern("wayland-client", "wl_proxy_marshal_array_flags")>]

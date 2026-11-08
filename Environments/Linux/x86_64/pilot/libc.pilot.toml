@@ -34,6 +34,13 @@ default = "errno"
 [options]
 opaque_handles = false
 
+[[options.flexible_arrays]]
+record = "cmsghdr"
+field = "__cmsg_data"
+count_field = "cmsg_len"
+count_rule = "record_bytes"
+source = "glibc bits/socket.h:285 cmsg_len: Length of data in cmsg_data plus length of cmsghdr structure; bits/socket.h:311 CMSG_LEN(len) = CMSG_ALIGN (sizeof (struct cmsghdr)) + (len)"
+
 [[namespace]]
 name = "Fidelity.Libc.IO"
 description = "File I/O and control operations"

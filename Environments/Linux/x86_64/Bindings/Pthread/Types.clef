@@ -43,6 +43,8 @@ module cpu_set_t =
                 [|
                   { Name = "__bits"; Offset = 0; Repr = Repr.U64; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned long under LP64" }
                 |] }
+          MayAlias = false
+          FlexibleArray = None
           Documentation = None }
 
 
@@ -76,6 +78,8 @@ module pthread_mutex_t =
                 [|
                   { Name = "Storage"; Offset = 0; Repr = Repr.U8; Count = 40; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned char under LP64" }
                 |] }
+          MayAlias = false
+          FlexibleArray = None
           Documentation = None }
 
 
@@ -101,6 +105,8 @@ module pthread_cond_t =
                 [|
                   { Name = "Storage"; Offset = 0; Repr = Repr.U8; Count = 48; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned char under LP64" }
                 |] }
+          MayAlias = false
+          FlexibleArray = None
           Documentation = None }
 
 
