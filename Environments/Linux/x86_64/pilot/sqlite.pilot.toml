@@ -24,9 +24,11 @@ descriptor_only_dependencies = true
 generate_descriptors = true
 link_libraries = true
 # Measured layouts: the opaque handles (sqlite3, sqlite3_stmt, sqlite3_context, sqlite3_value)
-# are incomplete types with no layout to measure. The one storage contract on this surface is
-# the 64-bit integer typedef every *_int64 call carries; clang measures it.
-abi_critical_structs = ["typedef sqlite3_int64"]
+# are incomplete types with no layout to measure. typedef sqlite3_int64, the 64-bit integer every
+# *_int64 call carries, is a scalar: it is resolved from the LP64 profile scalar table, not
+# measured as a clang record. struct sqlite3_file (sqlite3.h:747) is a complete record, measured
+# by clang (Size = 8, Alignment = 8); it is not reachable from the functions declared below.
+abi_critical_structs = ["typedef sqlite3_int64", "struct sqlite3_file"]
 
 # --- Connection -------------------------------------------------------------
 
@@ -109,15 +111,14 @@ ownership = "callee_owns"
 # aggregate_context and user_data, so those stay nullable.
 # Parameters documented as accepting NULL stay nullable: exec's SQL (412) and errmsg output
 # (389), open_v2's zVfs (3869), prepare's pzTail (4583), close_v2 (353), finalize (5658),
-# free (3281), errmsg's connection (usable after a failed open that wrote NULL to *ppDb,
-# 3757-3764), and every sqlite3_bind_* value routine's statement (NULL returns
+# free (3281), the connection of errmsg, errcode and extended_errcode (one Error Codes And
+# Messages contract, 4218-4283, usable after a failed open that wrote NULL to *ppDb,
+# 3757-3765), and every sqlite3_bind_* value routine's statement (NULL returns
 # SQLITE_MISUSE, 5037-5040).
 [annotations.nonnull]
 nonnull_returns = ["sqlite3_libversion", "sqlite3_sourceid", "sqlite3_db_handle", "sqlite3_context_db_handle"]
 sqlite3_open_v2 = [0]
 sqlite3_exec = [0]
-sqlite3_errcode = [0]
-sqlite3_extended_errcode = [0]
 sqlite3_extended_result_codes = [0]
 sqlite3_busy_timeout = [0]
 sqlite3_busy_handler = [0]
