@@ -1,4 +1,5 @@
 namespace Fidelity.Platform.Environments.Windows.EBPF
+open BAREWire.Platform
 open Fidelity.Platform.Contracts.Admission
 module Contract =
     /// Reference subset only. Required facts and budgets must be resolved.

@@ -1,5 +1,6 @@
 namespace Fidelity.Platform.AbstractMachines.CBPF
 
+open BAREWire.Platform
 open Fidelity.Platform.Contracts.Admission
 
 module Machine =

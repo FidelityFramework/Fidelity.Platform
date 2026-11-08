@@ -1,4 +1,5 @@
 namespace Fidelity.Platform.Environments.macOS.BPF
+open BAREWire.Platform
 open Fidelity.Platform.Contracts.Admission
 module Contract =
     /// Reference subset only. Required facts and budgets must be resolved.
