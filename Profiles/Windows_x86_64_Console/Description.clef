@@ -29,13 +29,22 @@ let data: MemorySpace = {
     MapKind = ""; Since = ""; Until = ""
 }
 
+// Bounded source-owned local backing per activation, separate from the PE data budget.
+let stack: MemorySpace = {
+    Name = "stack"; Kind = MemoryKind.Stack; Capacity = 1024
+    Alignment = 16; Granularity = 16; Growth = Growth.Fixed
+    Access = Access.ReadWrite; Base = None
+    Notes = "bounded local array backing; excludes ABI frame overhead"
+    MapKind = ""; Since = ""; Until = ""
+}
+
 let description: PlatformDescription = {
     Id = "cpu-windows-x86_64-console"
     DisplayName = "Windows AMD64 (Win32 scalar console)"
     Substrate = "CPU"
     Core = Some core
     ProgramLifetime = Some { Immutable = "rodata"; Mutable = Some "data" }
-    Spaces = [| rodata; data |]; Surfaces = [||]; Buffers = [||]; Transports = [||]
+    Spaces = [| rodata; data; stack |]; Surfaces = [||]; Buffers = [||]; Transports = [||]
     Lifecycle = lifecycle
     Notes = [|
         "Entry ABI: no arguments, signed 32-bit exit status; startup calls main then Kernel32 ExitProcess."
