@@ -1,0 +1,29 @@
+module Fidelity.Platform.Profiles.Windows_x86_64_Console.Description
+
+open BAREWire.Platform
+open Fidelity.Platform.Environments.Windows.X86_64
+
+let kernel32ProcessLink: ProcessLinkContract = {
+    Identity = "fidelity-windows-amd64-kernel32-process-link"
+    Version = "1"
+    Source = "Fidelity.Platform.Profiles.Windows_x86_64_Console.Description.kernel32ProcessLink"
+    Library = "kernel32"; Runtime = "win32"; Os = "windows"; Arch = "x86_64"
+    LoadAt = "ProcessStartup"; LiveUntil = "ProcessTermination"
+    Unloading = "Forbidden"; ExportedLibrary = "Forbidden"
+}
+
+let description: PlatformDescription = {
+    Id = "cpu-windows-x86_64-console"
+    DisplayName = "Windows AMD64 (Win32 scalar console)"
+    Substrate = "CPU"
+    Core = Some core
+    ProgramLifetime = None
+    Spaces = [||]; Surfaces = [||]; Buffers = [||]; Transports = [||]
+    Lifecycle = lifecycle
+    Notes = [|
+        "Entry ABI: no arguments, signed 32-bit exit status; startup calls main then Kernel32 ExitProcess."
+        "Target baseline is x86_64-pc-windows-msvc; no CPU override, CRT, allocator or foreign C aggregate ABI is declared."
+        "Source-owned storage and argument/environment access require a separately admitted platform and PE proof correspondence."
+    |]
+    Limits = [||]
+}
