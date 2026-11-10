@@ -45,6 +45,16 @@ let mallocMutexDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = CallerOwns }
     @>
 
+/// Owned nullable return contract: explicit source cleanup and alias retirement remain required; no spatial or retention authority.
+let mallocMutexResourceDescriptor : Expr<ResourceDescriptor> =
+    <@
+        { Resource = OwnedNullableReturn ({ Binding = "Fidelity.Pthread.Storage.freeMutex"; Parameter = 0 })
+          Hypothesis =
+            { Identity = "glibc"
+              Version = "2.34"
+              Source = "stdlib.h malloc/free heap storage lifecycle" } }
+    @>
+
 /// Allocate SIZE bytes of memory.
 ///
 /// C signature: void * malloc(size_t __size)
@@ -65,6 +75,16 @@ let mallocCondDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = CallerOwns }
     @>
 
+/// Owned nullable return contract: explicit source cleanup and alias retirement remain required; no spatial or retention authority.
+let mallocCondResourceDescriptor : Expr<ResourceDescriptor> =
+    <@
+        { Resource = OwnedNullableReturn ({ Binding = "Fidelity.Pthread.Storage.freeCond"; Parameter = 0 })
+          Hypothesis =
+            { Identity = "glibc"
+              Version = "2.34"
+              Source = "stdlib.h malloc/free heap storage lifecycle" } }
+    @>
+
 /// Allocate SIZE bytes of memory.
 ///
 /// C signature: void * malloc(size_t __size)
@@ -83,6 +103,16 @@ let mallocContextDescriptor : Expr<FunctionDescriptor> =
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
+    @>
+
+/// Owned nullable return contract: explicit source cleanup and alias retirement remain required; no spatial or retention authority.
+let mallocContextResourceDescriptor : Expr<ResourceDescriptor> =
+    <@
+        { Resource = OwnedNullableReturn ({ Binding = "Fidelity.Pthread.Storage.freeContext"; Parameter = 0 })
+          Hypothesis =
+            { Identity = "glibc"
+              Version = "2.34"
+              Source = "stdlib.h malloc/free heap storage lifecycle" } }
     @>
 
 /// Free a block allocated by `malloc', `realloc' or `calloc'.
@@ -183,6 +213,16 @@ let mallocAffinityDescriptor : Expr<FunctionDescriptor> =
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
+    @>
+
+/// Owned nullable return contract: explicit source cleanup and alias retirement remain required; no spatial or retention authority.
+let mallocAffinityResourceDescriptor : Expr<ResourceDescriptor> =
+    <@
+        { Resource = OwnedNullableReturn ({ Binding = "Fidelity.Pthread.Storage.freeAffinity"; Parameter = 0 })
+          Hypothesis =
+            { Identity = "glibc"
+              Version = "2.34"
+              Source = "stdlib.h malloc/free heap storage lifecycle" } }
     @>
 
 /// Free a block allocated by `malloc', `realloc' or `calloc'.
