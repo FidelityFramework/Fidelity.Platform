@@ -10,28 +10,23 @@ target = "cpu"
 output_kind = "library"
 sources = [
     "Bindings/Types.clef",
-    "Bindings/ReturnCode.clef",
     "Bindings/Device/Device.clef",
-    "Bindings/Device/DeviceApi.clef",
-    "Bindings/Buffer/Types.clef",
     "Bindings/Buffer/Buffer.clef",
-    "Bindings/Buffer/BufferApi.clef",
-    "Bindings/Kernel/Types.clef",
     "Bindings/Kernel/Kernel.clef",
-    "Bindings/Kernel/KernelApi.clef",
     "Bindings/Xclbin/Xclbin.clef",
-    "Bindings/Xclbin/XclbinApi.clef",
-    "Bindings/Graph/Types.clef",
     "Bindings/Graph/Graph.clef",
-    "Bindings/Graph/GraphApi.clef",
     "Bindings/AIE/AIE.clef",
-    "Bindings/AIE/AIEApi.clef",
 ]
 
+[link]
+libraries = ["xrt_coreutil"]
+
 [platform]
+description = "Fidelity.Platform.Linux_x86_64.Description.description"
 runtime_model = "libc"
 os = "linux"
 arch = "x86_64"
 
 [dependencies]
-Fidelity.Platform = { path = "../Fidelity.Platform.fidproj" }
+"Fidelity.Platform" = { path = "../../../../Profiles/Linux_x86_64_Default/Fidelity.Platform.fidproj" }
+BAREWire = { path = "../../../../../BAREWire/src/BAREWire.BindingMetadata.fidproj" }

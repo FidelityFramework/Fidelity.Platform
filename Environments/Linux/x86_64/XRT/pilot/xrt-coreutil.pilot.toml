@@ -17,12 +17,254 @@ macro_prefixes = ["XRT_", "ERT_", "XCL_"]
 mode = "fidelity"
 directory = "../Bindings"
 
-[error_conventions]
-default = "return_code"
-
 [options]
-opaque_handles = true
-flags_enums = true
+c_header_mode = true
+descriptor_only_dependencies = true
+generate_descriptors = true
+link_libraries = true
+abi_critical_structs = ["struct xcl_buffer_handle"]
+
+# Installed XRT 2.21.75 C declarations are the authority (zero-based indices).
+# Open/alloc results require the corresponding Close/Free; shim and mapped
+# results are borrowed. UUID arrays require 16 entries (xuid_t in xrt headers).
+# RTP/raw-xclbin buffers are bytes, not C strings. Optional XSA/data outputs
+# and their ret_size cells deliberately remain nullable.
+
+[[options.bindings]]
+name = "xrtDeviceOpen"
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtDeviceOpenFromXcl"
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtBOAlloc"
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtBOAllocUserPtr"
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtBOImport"
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtBOSubAlloc"
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtBOAllocFromXcl"
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtRunOpen"
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtKernelRun"
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtAIEDeviceOpen"
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtAIEDeviceOpenExclusive"
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtAIEDeviceOpenShared"
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtDeviceOpenByBDF"
+string_parameters = [0]
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtDeviceClose"
+ownership = "callee_owns"
+
+[[options.bindings]]
+name = "xrtBOFree"
+ownership = "callee_owns"
+
+[[options.bindings]]
+name = "xrtKernelClose"
+ownership = "callee_owns"
+
+[[options.bindings]]
+name = "xrtRunClose"
+ownership = "callee_owns"
+
+[[options.bindings]]
+name = "xrtXclbinFreeHandle"
+ownership = "callee_owns"
+
+[[options.bindings]]
+name = "xrtGraphClose"
+ownership = "callee_owns"
+
+[[options.bindings]]
+name = "xrtDeviceToXclDevice"
+ownership = "borrowed"
+
+[[options.bindings]]
+name = "xrtBOMap"
+ownership = "borrowed"
+
+[[options.bindings]]
+name = "xrtDeviceLoadXclbinFile"
+string_parameters = [1]
+
+[[options.bindings]]
+name = "xrtDeviceLoadXclbinUUID"
+read_only_reference_parameters = [1]
+
+[[options.bindings]]
+name = "xrtDeviceGetXclbinUUID"
+reference_parameters = [1]
+
+[[options.bindings]]
+name = "xrtPLKernelOpen"
+string_parameters = [2]
+read_only_reference_parameters = [1]
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtPLKernelOpenExclusive"
+string_parameters = [2]
+read_only_reference_parameters = [1]
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtGraphOpen"
+string_parameters = [2]
+read_only_reference_parameters = [1]
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtGraphOpenExclusive"
+string_parameters = [2]
+read_only_reference_parameters = [1]
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtGraphOpenShared"
+string_parameters = [2]
+read_only_reference_parameters = [1]
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtKernelReadRegister"
+reference_parameters = [2]
+
+[[options.bindings]]
+name = "xrtRunSetCallback"
+nonnull_callbacks = [2]
+
+[[options.bindings]]
+name = "xrtXclbinAllocFilename"
+string_parameters = [0]
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtXclbinAllocAxlf"
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtXclbinAllocRawData"
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "xrtXclbinGetUUID"
+reference_parameters = [1]
+
+[[options.bindings]]
+name = "xrtXclbinUUID"
+reference_parameters = [1]
+
+[[options.bindings]]
+name = "xrtGraphUpdateRTP"
+string_parameters = [1]
+
+[[options.bindings]]
+name = "xrtGraphReadRTP"
+string_parameters = [1]
+
+[[options.bindings]]
+name = "xrtAIESyncBO"
+string_parameters = [2]
+
+[annotations.nonnull]
+xrtDeviceOpenFromXcl = [0]
+xrtDeviceClose = [0]
+xrtDeviceLoadXclbin = [0, 1]
+xrtDeviceLoadXclbinFile = [0, 1]
+xrtDeviceLoadXclbinHandle = [0, 1]
+xrtDeviceLoadXclbinUUID = [0, 1]
+xrtDeviceGetXclbinUUID = [0, 1]
+xrtDeviceToXclDevice = [0]
+xrtBOAllocUserPtr = [0, 1]
+xrtBOAlloc = [0]
+xrtBOImport = [0]
+xrtBOExport = [0]
+xrtBOSubAlloc = [0]
+xrtBOAllocFromXcl = [0]
+xrtBOFree = [0]
+xrtBOSize = [0]
+xrtBOAddress = [0]
+xrtBOSync = [0]
+xrtBOMap = [0]
+xrtBOWrite = [0]
+xrtBORead = [0]
+xrtBOCopy = [0, 1]
+xrtPLKernelOpen = [0, 1, 2]
+xrtPLKernelOpenExclusive = [0, 1, 2]
+xrtKernelClose = [0]
+xrtKernelArgGroupId = [0]
+xrtKernelArgOffset = [0]
+xrtKernelReadRegister = [0, 2]
+xrtKernelWriteRegister = [0]
+xrtKernelRun = [0]
+xrtRunOpen = [0]
+xrtRunSetArg = [0]
+xrtRunUpdateArg = [0]
+xrtRunStart = [0]
+xrtRunWait = [0]
+xrtRunWaitFor = [0]
+xrtRunState = [0]
+xrtRunSetCallback = [0]
+xrtRunClose = [0]
+xrtAIESyncBO = [0, 1, 2]
+xrtAIEResetArray = [0]
+xrtGraphOpen = [0, 1, 2]
+xrtGraphOpenExclusive = [0, 1, 2]
+xrtGraphOpenShared = [0, 1, 2]
+xrtGraphClose = [0]
+xrtGraphReset = [0]
+xrtGraphTimeStamp = [0]
+xrtGraphRun = [0]
+xrtGraphWaitDone = [0]
+xrtGraphWait = [0]
+xrtGraphSuspend = [0]
+xrtGraphResume = [0]
+xrtGraphEnd = [0]
+xrtGraphUpdateRTP = [0, 1, 2]
+xrtGraphReadRTP = [0, 1, 2]
+xrtXclbinFreeHandle = [0]
+xrtXclbinGetXSAName = [0]
+xrtXclbinGetUUID = [0, 1]
+xrtXclbinGetNumKernels = [0]
+xrtXclbinGetNumKernelComputeUnits = [0]
+xrtXclbinGetData = [0]
+xrtXclbinUUID = [0, 1]
+xrtDeviceOpenByBDF = [0]
+xrtXclbinAllocFilename = [0]
+xrtXclbinAllocAxlf = [0]
+xrtXclbinAllocRawData = [0]
 
 [[namespace]]
 name = "Fidelity.XRT.Device"
