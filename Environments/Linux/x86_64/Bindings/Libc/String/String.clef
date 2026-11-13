@@ -5,9 +5,8 @@ module Fidelity.Libc.String
 open Fidelity.Libc.Types
 open BAREWire.Descriptors
 
-/// Copy SRC to DEST.
-///
 /// C signature: char * strcpy(char *restrict __dest, const char *restrict __src)
+/// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strcpy")>]
 let strcpy (dest: CHandle<int>) (src: CHandle<int>) : option<CHandle<int>> =
     NativeDefault.zeroed ()
@@ -26,9 +25,8 @@ let strcpyDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = Undeclared }
     @>
 
-/// Copy no more than N characters of SRC to DEST.
-///
 /// C signature: char * strncpy(char *restrict __dest, const char *restrict __src, size_t __n)
+/// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strncpy")>]
 let strncpy (dest: CHandle<int>) (src: CHandle<int>) (n: int) : option<CHandle<int>> =
     NativeDefault.zeroed ()
@@ -48,9 +46,8 @@ let strncpyDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = Undeclared }
     @>
 
-/// Append SRC onto DEST.
-///
 /// C signature: char * strcat(char *restrict __dest, const char *restrict __src)
+/// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strcat")>]
 let strcat (dest: CHandle<int>) (src: CHandle<int>) : option<CHandle<int>> =
     NativeDefault.zeroed ()
@@ -69,9 +66,8 @@ let strcatDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = Undeclared }
     @>
 
-/// Append no more than N characters from SRC onto DEST.
-///
 /// C signature: char * strncat(char *restrict __dest, const char *restrict __src, size_t __n)
+/// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strncat")>]
 let strncat (dest: CHandle<int>) (src: CHandle<int>) (n: int) : option<CHandle<int>> =
     NativeDefault.zeroed ()
@@ -91,8 +87,6 @@ let strncatDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = Undeclared }
     @>
 
-/// Compare S1 and S2.
-///
 /// C signature: int strcmp(const char * __s1, const char * __s2)
 [<FidelityExtern("c", "strcmp")>]
 let strcmp (s1: CHandle<int>) (s2: CHandle<int>) : int =
@@ -112,8 +106,6 @@ let strcmpDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = Undeclared }
     @>
 
-/// Compare N characters of S1 and S2.
-///
 /// C signature: int strncmp(const char * __s1, const char * __s2, size_t __n)
 [<FidelityExtern("c", "strncmp")>]
 let strncmp (s1: CHandle<int>) (s2: CHandle<int>) (n: int) : int =
@@ -135,6 +127,7 @@ let strncmpDescriptor : Expr<FunctionDescriptor> =
     @>
 
 /// C signature: char * strchr(const char * __s, int __c)
+/// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strchr")>]
 let strchr (s: CHandle<int>) (c: int) : option<CHandle<int>> =
     NativeDefault.zeroed ()
@@ -154,6 +147,7 @@ let strchrDescriptor : Expr<FunctionDescriptor> =
     @>
 
 /// C signature: char * strrchr(const char * __s, int __c)
+/// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strrchr")>]
 let strrchr (s: CHandle<int>) (c: int) : option<CHandle<int>> =
     NativeDefault.zeroed ()
@@ -173,6 +167,7 @@ let strrchrDescriptor : Expr<FunctionDescriptor> =
     @>
 
 /// C signature: char * strstr(const char * __haystack, const char * __needle)
+/// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strstr")>]
 let strstr (haystack: CHandle<int>) (needle: CHandle<int>) : option<CHandle<int>> =
     NativeDefault.zeroed ()
@@ -192,6 +187,7 @@ let strstrDescriptor : Expr<FunctionDescriptor> =
     @>
 
 /// C signature: char * strtok_r(char *restrict __s, const char *restrict __delim, char **restrict __save_ptr)
+/// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strtok_r")>]
 let strtok_r (s: option<CHandle<int>>) (delim: CHandle<int>) (save_ptr: CHandle<CHandle<int>>) : option<CHandle<int>> =
     NativeDefault.zeroed ()
@@ -211,8 +207,6 @@ let strtok_rDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = Undeclared }
     @>
 
-/// Return the length of S.
-///
 /// C signature: __size_t strlen(const char * __s)
 [<FidelityExtern("c", "strlen")>]
 let strlen (s: CHandle<int>) : int =
@@ -231,8 +225,6 @@ let strlenDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = Undeclared }
     @>
 
-/// Find the length of STRING, but scan at most MAXLEN characters. If no ' \ 0' terminator is found in that many characters, return MAXLEN.
-///
 /// C signature: size_t strnlen(const char * __string, size_t __maxlen)
 [<FidelityExtern("c", "strnlen")>]
 let strnlen (string: CHandle<int>) (maxlen: int) : int =
@@ -252,9 +244,8 @@ let strnlenDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = Undeclared }
     @>
 
-/// Return a string describing the meaning of the `errno' code in ERRNUM.
-///
 /// C signature: char * strerror(int __errnum)
+/// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strerror")>]
 let strerror (errnum: int) : option<CHandle<int>> =
     NativeDefault.zeroed ()

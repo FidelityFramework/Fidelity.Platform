@@ -4,929 +4,214 @@ module Fidelity.Libc.Types
 
 open BAREWire.Hardware
 
-type __socket_type =
-    | SOCK_STREAM = 1L
-    | SOCK_DGRAM = 2L
-    | SOCK_RAW = 3L
-    | SOCK_RDM = 4L
-    | SOCK_SEQPACKET = 5L
-    | SOCK_DCCP = 6L
-    | SOCK_PACKET = 10L
-    | SOCK_CLOEXEC = 524288L
-    | SOCK_NONBLOCK = 2048L
+/// Opaque boundary marker; storage belongs to its declared handle or view.
+type addrinfo = private | Opaque_addrinfo
 
-/// C struct `__fsid_t`: layout declared (natural alignment under LP64 from the declared field types).
-module __fsid_t =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 8
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 4
-    /// Offset of `__val` in bytes (declared).
-    [<Literal>]
-    let __valOffset = 0
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "__fsid_t"
-          Layout =
-            { Size = 8
-              Alignment = 4
-              Fields =
-                [|
-                  { Name = "__val"; Offset = 0; Repr = Repr.I32; Count = 2; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
+/// Opaque boundary marker; storage belongs to its declared handle or view.
+type msghdr = private | Opaque_msghdr
 
+/// Opaque boundary marker; storage belongs to its declared handle or view.
+type pollfd = private | Opaque_pollfd
 
+/// Opaque boundary marker; storage belongs to its declared handle or view.
+type sockaddr = private | Opaque_sockaddr
 
-/// C struct `flock`: layout declared (natural alignment under LP64 from the declared field types).
+/// Opaque boundary marker; storage belongs to its declared handle or view.
+type stat = private | Opaque_stat
+
+/// C struct `flock`: layout measured (clang record layout dump).
 module flock =
-    /// Size in bytes (declared).
+    /// Size in bytes (measured).
     [<Literal>]
-    let Size = 32
-    /// Alignment in bytes (declared).
+    let Size : int = 32
+    /// Alignment in bytes (measured).
     [<Literal>]
-    let Alignment = 8
-    /// Offset of `l_type` in bytes (declared).
+    let Alignment : int = 8
+    /// Offset of `l_type` in bytes (measured).
     [<Literal>]
-    let l_typeOffset = 0
-    /// Offset of `l_whence` in bytes (declared).
+    let l_typeOffset : int = 0
+    /// Offset of `l_whence` in bytes (measured).
     [<Literal>]
-    let l_whenceOffset = 2
-    /// Offset of `l_start` in bytes (declared).
+    let l_whenceOffset : int = 2
+    /// Offset of `l_start` in bytes (measured).
     [<Literal>]
-    let l_startOffset = 8
-    /// Offset of `l_len` in bytes (declared).
+    let l_startOffset : int = 8
+    /// Offset of `l_len` in bytes (measured).
     [<Literal>]
-    let l_lenOffset = 16
-    /// Offset of `l_pid` in bytes (declared).
+    let l_lenOffset : int = 16
+    /// Offset of `l_pid` in bytes (measured).
     [<Literal>]
-    let l_pidOffset = 24
+    let l_pidOffset : int = 24
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "flock"
-          Layout =
-            { Size = 32
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "l_type"; Offset = 0; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: short under LP64" }
-                  { Name = "l_whence"; Offset = 2; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: short under LP64" }
-                  { Name = "l_start"; Offset = 8; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: __off_t under LP64" }
-                  { Name = "l_len"; Offset = 16; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: __off_t under LP64" }
-                  { Name = "l_pid"; Offset = 24; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: __pid_t under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
+    let Descriptor : Expr<StructDescriptor> =
+        <@
+            { Name = "flock"
+              Layout =
+                { Size = 32
+                  Alignment = 8
+                  Fields =
+                    [|
+                      { Name = "l_type"; Offset = 0; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: short under LP64" }
+                      { Name = "l_whence"; Offset = 2; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: short under LP64" }
+                      { Name = "l_start"; Offset = 8; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __off_t under LP64" }
+                      { Name = "l_len"; Offset = 16; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __off_t under LP64" }
+                      { Name = "l_pid"; Offset = 24; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __pid_t under LP64" }
+                    |] }
+              MayAlias = false
+              FlexibleArray = None
+              Documentation = None }
+        @>
 
 
 
-/// C struct `timespec`: layout declared (natural alignment under LP64 from the declared field types).
+/// C struct `timespec`: layout measured (clang record layout dump).
 module timespec =
-    /// Size in bytes (declared).
+    /// Size in bytes (measured).
     [<Literal>]
-    let Size = 16
-    /// Alignment in bytes (declared).
+    let Size : int = 16
+    /// Alignment in bytes (measured).
     [<Literal>]
-    let Alignment = 8
-    /// Offset of `tv_sec` in bytes (declared).
+    let Alignment : int = 8
+    /// Offset of `tv_sec` in bytes (measured).
     [<Literal>]
-    let tv_secOffset = 0
-    /// Offset of `tv_nsec` in bytes (declared).
+    let tv_secOffset : int = 0
+    /// Offset of `tv_nsec` in bytes (measured).
     [<Literal>]
-    let tv_nsecOffset = 8
+    let tv_nsecOffset : int = 8
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "timespec"
-          Layout =
-            { Size = 16
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "tv_sec"; Offset = 0; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: __time_t under LP64" }
-                  { Name = "tv_nsec"; Offset = 8; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: long under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
+    let Descriptor : Expr<StructDescriptor> =
+        <@
+            { Name = "timespec"
+              Layout =
+                { Size = 16
+                  Alignment = 8
+                  Fields =
+                    [|
+                      { Name = "tv_sec"; Offset = 0; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __time_t under LP64" }
+                      { Name = "tv_nsec"; Offset = 8; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: long under LP64" }
+                    |] }
+              MayAlias = false
+              FlexibleArray = None
+              Documentation = None }
+        @>
 
 
 
-/// C struct `stat`: layout declared (natural alignment under LP64 from the declared field types).
+/// C struct `stat`: layout measured (clang record layout dump).
 module stat =
-    /// Size in bytes (declared).
+    /// Size in bytes (measured).
     [<Literal>]
-    let Size = 144
-    /// Alignment in bytes (declared).
+    let Size : int = 144
+    /// Alignment in bytes (measured).
     [<Literal>]
-    let Alignment = 8
-    /// Offset of `st_dev` in bytes (declared).
+    let Alignment : int = 8
+    /// Offset of `st_dev` in bytes (measured).
     [<Literal>]
-    let st_devOffset = 0
-    /// Offset of `st_ino` in bytes (declared).
+    let st_devOffset : int = 0
+    /// Offset of `st_ino` in bytes (measured).
     [<Literal>]
-    let st_inoOffset = 8
-    /// Offset of `st_nlink` in bytes (declared).
+    let st_inoOffset : int = 8
+    /// Offset of `st_nlink` in bytes (measured).
     [<Literal>]
-    let st_nlinkOffset = 16
-    /// Offset of `st_mode` in bytes (declared).
+    let st_nlinkOffset : int = 16
+    /// Offset of `st_mode` in bytes (measured).
     [<Literal>]
-    let st_modeOffset = 24
-    /// Offset of `st_uid` in bytes (declared).
+    let st_modeOffset : int = 24
+    /// Offset of `st_uid` in bytes (measured).
     [<Literal>]
-    let st_uidOffset = 28
-    /// Offset of `st_gid` in bytes (declared).
+    let st_uidOffset : int = 28
+    /// Offset of `st_gid` in bytes (measured).
     [<Literal>]
-    let st_gidOffset = 32
-    /// Offset of `__pad0` in bytes (declared).
+    let st_gidOffset : int = 32
+    /// Offset of `__pad0` in bytes (measured).
     [<Literal>]
-    let __pad0Offset = 36
-    /// Offset of `st_rdev` in bytes (declared).
+    let __pad0Offset : int = 36
+    /// Offset of `st_rdev` in bytes (measured).
     [<Literal>]
-    let st_rdevOffset = 40
-    /// Offset of `st_size` in bytes (declared).
+    let st_rdevOffset : int = 40
+    /// Offset of `st_size` in bytes (measured).
     [<Literal>]
-    let st_sizeOffset = 48
-    /// Offset of `st_blksize` in bytes (declared).
+    let st_sizeOffset : int = 48
+    /// Offset of `st_blksize` in bytes (measured).
     [<Literal>]
-    let st_blksizeOffset = 56
-    /// Offset of `st_blocks` in bytes (declared).
+    let st_blksizeOffset : int = 56
+    /// Offset of `st_blocks` in bytes (measured).
     [<Literal>]
-    let st_blocksOffset = 64
-    /// Offset of `st_atim` in bytes (declared).
+    let st_blocksOffset : int = 64
+    /// Offset of `st_atim` in bytes (measured).
     [<Literal>]
-    let st_atimOffset = 72
-    /// Offset of `st_mtim` in bytes (declared).
+    let st_atimOffset : int = 72
+    /// Offset of `st_mtim` in bytes (measured).
     [<Literal>]
-    let st_mtimOffset = 88
-    /// Offset of `st_ctim` in bytes (declared).
+    let st_mtimOffset : int = 88
+    /// Offset of `st_ctim` in bytes (measured).
     [<Literal>]
-    let st_ctimOffset = 104
-    /// Offset of `__glibc_reserved` in bytes (declared).
+    let st_ctimOffset : int = 104
+    /// Offset of `__glibc_reserved` in bytes (measured).
     [<Literal>]
-    let __glibc_reservedOffset = 120
+    let __glibc_reservedOffset : int = 120
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "stat"
-          Layout =
-            { Size = 144
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "st_dev"; Offset = 0; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: __dev_t under LP64" }
-                  { Name = "st_ino"; Offset = 8; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: __ino_t under LP64" }
-                  { Name = "st_nlink"; Offset = 16; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: __nlink_t under LP64" }
-                  { Name = "st_mode"; Offset = 24; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: __mode_t under LP64" }
-                  { Name = "st_uid"; Offset = 28; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: __uid_t under LP64" }
-                  { Name = "st_gid"; Offset = 32; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: __gid_t under LP64" }
-                  { Name = "__pad0"; Offset = 36; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                  { Name = "st_rdev"; Offset = 40; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: __dev_t under LP64" }
-                  { Name = "st_size"; Offset = 48; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: __off_t under LP64" }
-                  { Name = "st_blksize"; Offset = 56; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: __blksize_t under LP64" }
-                  { Name = "st_blocks"; Offset = 64; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: __blkcnt_t under LP64" }
-                  { Name = "st_atim"; Offset = 72; Repr = Repr.U8; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; nested struct timespec by value, as bytes; see timespec.Descriptor" }
-                  { Name = "st_mtim"; Offset = 88; Repr = Repr.U8; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; nested struct timespec by value, as bytes; see timespec.Descriptor" }
-                  { Name = "st_ctim"; Offset = 104; Repr = Repr.U8; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; nested struct timespec by value, as bytes; see timespec.Descriptor" }
-                  { Name = "__glibc_reserved"; Offset = 120; Repr = Repr.I64; Count = 3; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: long under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
+    let Descriptor : Expr<StructDescriptor> =
+        <@
+            { Name = "stat"
+              Layout =
+                { Size = 144
+                  Alignment = 8
+                  Fields =
+                    [|
+                      { Name = "st_dev"; Offset = 0; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __dev_t under LP64" }
+                      { Name = "st_ino"; Offset = 8; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __ino_t under LP64" }
+                      { Name = "st_nlink"; Offset = 16; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __nlink_t under LP64" }
+                      { Name = "st_mode"; Offset = 24; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __mode_t under LP64" }
+                      { Name = "st_uid"; Offset = 28; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __uid_t under LP64" }
+                      { Name = "st_gid"; Offset = 32; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __gid_t under LP64" }
+                      { Name = "__pad0"; Offset = 36; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
+                      { Name = "st_rdev"; Offset = 40; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __dev_t under LP64" }
+                      { Name = "st_size"; Offset = 48; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __off_t under LP64" }
+                      { Name = "st_blksize"; Offset = 56; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __blksize_t under LP64" }
+                      { Name = "st_blocks"; Offset = 64; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __blkcnt_t under LP64" }
+                      { Name = "st_atim"; Offset = 72; Repr = Repr.U8; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; nested struct timespec by value, as bytes; see timespec.Descriptor" }
+                      { Name = "st_mtim"; Offset = 88; Repr = Repr.U8; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; nested struct timespec by value, as bytes; see timespec.Descriptor" }
+                      { Name = "st_ctim"; Offset = 104; Repr = Repr.U8; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; nested struct timespec by value, as bytes; see timespec.Descriptor" }
+                      { Name = "__glibc_reserved"; Offset = 120; Repr = Repr.I64; Count = 3; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: long under LP64" }
+                    |] }
+              MayAlias = false
+              FlexibleArray = None
+              Documentation = None }
+        @>
 
 
 
-/// C struct `iovec`: layout declared (natural alignment under LP64 from the declared field types).
+/// C struct `iovec`: layout measured (clang record layout dump).
 module iovec =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 16
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `iov_base` in bytes (declared).
-    [<Literal>]
-    let iov_baseOffset = 0
-    /// Offset of `iov_len` in bytes (declared).
-    [<Literal>]
-    let iov_lenOffset = 8
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "iovec"
-          Layout =
-            { Size = 16
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "iov_base"; Offset = 0; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: void * under LP64" }
-                  { Name = "iov_len"; Offset = 8; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: size_t under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C struct `__sigset_t`: layout declared (natural alignment under LP64 from the declared field types).
-module __sigset_t =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 128
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `__val` in bytes (declared).
-    [<Literal>]
-    let __valOffset = 0
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "__sigset_t"
-          Layout =
-            { Size = 128
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "__val"; Offset = 0; Repr = Repr.U64; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned long under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C struct `timeval`: layout declared (natural alignment under LP64 from the declared field types).
-module timeval =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 16
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `tv_sec` in bytes (declared).
-    [<Literal>]
-    let tv_secOffset = 0
-    /// Offset of `tv_usec` in bytes (declared).
-    [<Literal>]
-    let tv_usecOffset = 8
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "timeval"
-          Layout =
-            { Size = 16
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "tv_sec"; Offset = 0; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: __time_t under LP64" }
-                  { Name = "tv_usec"; Offset = 8; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: __suseconds_t under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C struct `fd_set`: layout declared (natural alignment under LP64 from the declared field types).
-module fd_set =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 128
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `__fds_bits` in bytes (declared).
-    [<Literal>]
-    let __fds_bitsOffset = 0
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "fd_set"
-          Layout =
-            { Size = 128
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "__fds_bits"; Offset = 0; Repr = Repr.I64; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: long under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C union `__atomic_wide_counter`: layout measured (clang record layout dump).
-module __atomic_wide_counter =
     /// Size in bytes (measured).
     [<Literal>]
-    let Size = 8
+    let Size : int = 16
     /// Alignment in bytes (measured).
     [<Literal>]
-    let Alignment = 8
-    /// Offset of `__value64` in bytes (measured).
+    let Alignment : int = 8
+    /// Offset of `iov_base` in bytes (measured).
     [<Literal>]
-    let __value64Offset = 0
-    /// Offset of `__value32` in bytes (measured).
+    let iov_baseOffset : int = 0
+    /// Offset of `iov_len` in bytes (measured).
     [<Literal>]
-    let __value32Offset = 0
+    let iov_lenOffset : int = 8
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "__atomic_wide_counter"
-          Layout =
-            { Size = 8
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "__value64"; Offset = 0; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned long long under LP64" }
-                  { Name = "__value32"; Offset = 0; Repr = Repr.U8; Count = 8; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; nested struct __atomic_wide_counter___value32 by value, as bytes; see __atomic_wide_counter___value32.Descriptor" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C struct `__atomic_wide_counter___value32`: layout measured (clang record layout dump).
-module __atomic_wide_counter___value32 =
-    /// Size in bytes (measured).
-    [<Literal>]
-    let Size = 8
-    /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment = 4
-    /// Offset of `__low` in bytes (measured).
-    [<Literal>]
-    let __lowOffset = 0
-    /// Offset of `__high` in bytes (measured).
-    [<Literal>]
-    let __highOffset = 4
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "__atomic_wide_counter___value32"
-          Layout =
-            { Size = 8
-              Alignment = 4
-              Fields =
-                [|
-                  { Name = "__low"; Offset = 0; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned int under LP64" }
-                  { Name = "__high"; Offset = 4; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned int under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C struct `__pthread_internal_list`: layout declared (natural alignment under LP64 from the declared field types).
-module __pthread_internal_list =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 16
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `__prev` in bytes (declared).
-    [<Literal>]
-    let __prevOffset = 0
-    /// Offset of `__next` in bytes (declared).
-    [<Literal>]
-    let __nextOffset = 8
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "__pthread_internal_list"
-          Layout =
-            { Size = 16
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "__prev"; Offset = 0; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: struct __pthread_internal_list * under LP64" }
-                  { Name = "__next"; Offset = 8; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: struct __pthread_internal_list * under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C struct `__pthread_internal_slist`: layout declared (natural alignment under LP64 from the declared field types).
-module __pthread_internal_slist =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 8
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `__next` in bytes (declared).
-    [<Literal>]
-    let __nextOffset = 0
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "__pthread_internal_slist"
-          Layout =
-            { Size = 8
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "__next"; Offset = 0; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: struct __pthread_internal_slist * under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C struct `__pthread_mutex_s`: layout declared (natural alignment under LP64 from the declared field types).
-module __pthread_mutex_s =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 40
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `__lock` in bytes (declared).
-    [<Literal>]
-    let __lockOffset = 0
-    /// Offset of `__count` in bytes (declared).
-    [<Literal>]
-    let __countOffset = 4
-    /// Offset of `__owner` in bytes (declared).
-    [<Literal>]
-    let __ownerOffset = 8
-    /// Offset of `__nusers` in bytes (declared).
-    [<Literal>]
-    let __nusersOffset = 12
-    /// Offset of `__kind` in bytes (declared).
-    [<Literal>]
-    let __kindOffset = 16
-    /// Offset of `__spins` in bytes (declared).
-    [<Literal>]
-    let __spinsOffset = 20
-    /// Offset of `__glibc_reserved` in bytes (declared).
-    [<Literal>]
-    let __glibc_reservedOffset = 22
-    /// Offset of `__list` in bytes (declared).
-    [<Literal>]
-    let __listOffset = 24
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "__pthread_mutex_s"
-          Layout =
-            { Size = 40
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "__lock"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                  { Name = "__count"; Offset = 4; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned int under LP64" }
-                  { Name = "__owner"; Offset = 8; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                  { Name = "__nusers"; Offset = 12; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned int under LP64" }
-                  { Name = "__kind"; Offset = 16; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                  { Name = "__spins"; Offset = 20; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: short under LP64" }
-                  { Name = "__glibc_reserved"; Offset = 22; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: short under LP64" }
-                  { Name = "__list"; Offset = 24; Repr = Repr.U8; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; nested struct __pthread_internal_list by value, as bytes; see __pthread_internal_list.Descriptor" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C struct `__pthread_rwlock_arch_t`: layout declared (natural alignment under LP64 from the declared field types).
-module __pthread_rwlock_arch_t =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 56
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `__readers` in bytes (declared).
-    [<Literal>]
-    let __readersOffset = 0
-    /// Offset of `__writers` in bytes (declared).
-    [<Literal>]
-    let __writersOffset = 4
-    /// Offset of `__wrphase_futex` in bytes (declared).
-    [<Literal>]
-    let __wrphase_futexOffset = 8
-    /// Offset of `__writers_futex` in bytes (declared).
-    [<Literal>]
-    let __writers_futexOffset = 12
-    /// Offset of `__pad3` in bytes (declared).
-    [<Literal>]
-    let __pad3Offset = 16
-    /// Offset of `__pad4` in bytes (declared).
-    [<Literal>]
-    let __pad4Offset = 20
-    /// Offset of `__cur_writer` in bytes (declared).
-    [<Literal>]
-    let __cur_writerOffset = 24
-    /// Offset of `__shared` in bytes (declared).
-    [<Literal>]
-    let __sharedOffset = 28
-    /// Offset of `__pad1` in bytes (declared).
-    [<Literal>]
-    let __pad1Offset = 32
-    /// Offset of `__pad2` in bytes (declared).
-    [<Literal>]
-    let __pad2Offset = 40
-    /// Offset of `__flags` in bytes (declared).
-    [<Literal>]
-    let __flagsOffset = 48
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "__pthread_rwlock_arch_t"
-          Layout =
-            { Size = 56
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "__readers"; Offset = 0; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned int under LP64" }
-                  { Name = "__writers"; Offset = 4; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned int under LP64" }
-                  { Name = "__wrphase_futex"; Offset = 8; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned int under LP64" }
-                  { Name = "__writers_futex"; Offset = 12; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned int under LP64" }
-                  { Name = "__pad3"; Offset = 16; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned int under LP64" }
-                  { Name = "__pad4"; Offset = 20; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned int under LP64" }
-                  { Name = "__cur_writer"; Offset = 24; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                  { Name = "__shared"; Offset = 28; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                  { Name = "__pad1"; Offset = 32; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned long under LP64" }
-                  { Name = "__pad2"; Offset = 40; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned long under LP64" }
-                  { Name = "__flags"; Offset = 48; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned int under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C struct `__pthread_cond_s`: layout declared (natural alignment under LP64 from the declared field types).
-module __pthread_cond_s =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 48
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `__wseq` in bytes (declared).
-    [<Literal>]
-    let __wseqOffset = 0
-    /// Offset of `__g1_start` in bytes (declared).
-    [<Literal>]
-    let __g1_startOffset = 8
-    /// Offset of `__g_size` in bytes (declared).
-    [<Literal>]
-    let __g_sizeOffset = 16
-    /// Offset of `__g1_orig_size` in bytes (declared).
-    [<Literal>]
-    let __g1_orig_sizeOffset = 24
-    /// Offset of `__wrefs` in bytes (declared).
-    [<Literal>]
-    let __wrefsOffset = 28
-    /// Offset of `__g_signals` in bytes (declared).
-    [<Literal>]
-    let __g_signalsOffset = 32
-    /// Offset of `__unused_initialized_1` in bytes (declared).
-    [<Literal>]
-    let __unused_initialized_1Offset = 40
-    /// Offset of `__unused_initialized_2` in bytes (declared).
-    [<Literal>]
-    let __unused_initialized_2Offset = 44
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "__pthread_cond_s"
-          Layout =
-            { Size = 48
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "__wseq"; Offset = 0; Repr = Repr.U8; Count = 8; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; nested struct __atomic_wide_counter by value, as bytes; see __atomic_wide_counter.Descriptor" }
-                  { Name = "__g1_start"; Offset = 8; Repr = Repr.U8; Count = 8; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; nested struct __atomic_wide_counter by value, as bytes; see __atomic_wide_counter.Descriptor" }
-                  { Name = "__g_size"; Offset = 16; Repr = Repr.U32; Count = 2; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned int under LP64" }
-                  { Name = "__g1_orig_size"; Offset = 24; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned int under LP64" }
-                  { Name = "__wrefs"; Offset = 28; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned int under LP64" }
-                  { Name = "__g_signals"; Offset = 32; Repr = Repr.U32; Count = 2; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned int under LP64" }
-                  { Name = "__unused_initialized_1"; Offset = 40; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned int under LP64" }
-                  { Name = "__unused_initialized_2"; Offset = 44; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned int under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C struct `__once_flag`: layout declared (natural alignment under LP64 from the declared field types).
-module __once_flag =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 4
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 4
-    /// Offset of `__data` in bytes (declared).
-    [<Literal>]
-    let __dataOffset = 0
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "__once_flag"
-          Layout =
-            { Size = 4
-              Alignment = 4
-              Fields =
-                [|
-                  { Name = "__data"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C union `pthread_mutexattr_t`: layout declared (natural alignment under LP64 from the declared field types).
-module pthread_mutexattr_t =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 4
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 4
-    /// Offset of `__size` in bytes (declared).
-    [<Literal>]
-    let __sizeOffset = 0
-    /// Offset of `__align` in bytes (declared).
-    [<Literal>]
-    let __alignOffset = 0
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "pthread_mutexattr_t"
-          Layout =
-            { Size = 4
-              Alignment = 4
-              Fields =
-                [|
-                  { Name = "__size"; Offset = 0; Repr = Repr.I8; Count = 4; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: char under LP64" }
-                  { Name = "__align"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C union `pthread_condattr_t`: layout declared (natural alignment under LP64 from the declared field types).
-module pthread_condattr_t =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 4
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 4
-    /// Offset of `__size` in bytes (declared).
-    [<Literal>]
-    let __sizeOffset = 0
-    /// Offset of `__align` in bytes (declared).
-    [<Literal>]
-    let __alignOffset = 0
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "pthread_condattr_t"
-          Layout =
-            { Size = 4
-              Alignment = 4
-              Fields =
-                [|
-                  { Name = "__size"; Offset = 0; Repr = Repr.I8; Count = 4; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: char under LP64" }
-                  { Name = "__align"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C union `pthread_attr_t`: layout declared (natural alignment under LP64 from the declared field types).
-module pthread_attr_t =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 56
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `__size` in bytes (declared).
-    [<Literal>]
-    let __sizeOffset = 0
-    /// Offset of `__align` in bytes (declared).
-    [<Literal>]
-    let __alignOffset = 0
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "pthread_attr_t"
-          Layout =
-            { Size = 56
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "__size"; Offset = 0; Repr = Repr.I8; Count = 56; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: char under LP64" }
-                  { Name = "__align"; Offset = 0; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: long under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C union `pthread_mutex_t`: layout declared (natural alignment under LP64 from the declared field types).
-module pthread_mutex_t =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 40
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `__data` in bytes (declared).
-    [<Literal>]
-    let __dataOffset = 0
-    /// Offset of `__size` in bytes (declared).
-    [<Literal>]
-    let __sizeOffset = 0
-    /// Offset of `__align` in bytes (declared).
-    [<Literal>]
-    let __alignOffset = 0
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "pthread_mutex_t"
-          Layout =
-            { Size = 40
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "__data"; Offset = 0; Repr = Repr.U8; Count = 40; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; nested struct __pthread_mutex_s by value, as bytes; see __pthread_mutex_s.Descriptor" }
-                  { Name = "__size"; Offset = 0; Repr = Repr.I8; Count = 40; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: char under LP64" }
-                  { Name = "__align"; Offset = 0; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: long under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C union `pthread_cond_t`: layout declared (natural alignment under LP64 from the declared field types).
-module pthread_cond_t =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 48
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `__data` in bytes (declared).
-    [<Literal>]
-    let __dataOffset = 0
-    /// Offset of `__size` in bytes (declared).
-    [<Literal>]
-    let __sizeOffset = 0
-    /// Offset of `__align` in bytes (declared).
-    [<Literal>]
-    let __alignOffset = 0
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "pthread_cond_t"
-          Layout =
-            { Size = 48
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "__data"; Offset = 0; Repr = Repr.U8; Count = 48; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; nested struct __pthread_cond_s by value, as bytes; see __pthread_cond_s.Descriptor" }
-                  { Name = "__size"; Offset = 0; Repr = Repr.I8; Count = 48; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: char under LP64" }
-                  { Name = "__align"; Offset = 0; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: long long under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C union `pthread_rwlock_t`: layout declared (natural alignment under LP64 from the declared field types).
-module pthread_rwlock_t =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 56
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `__data` in bytes (declared).
-    [<Literal>]
-    let __dataOffset = 0
-    /// Offset of `__size` in bytes (declared).
-    [<Literal>]
-    let __sizeOffset = 0
-    /// Offset of `__align` in bytes (declared).
-    [<Literal>]
-    let __alignOffset = 0
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "pthread_rwlock_t"
-          Layout =
-            { Size = 56
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "__data"; Offset = 0; Repr = Repr.U8; Count = 56; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; nested struct __pthread_rwlock_arch_t by value, as bytes; see __pthread_rwlock_arch_t.Descriptor" }
-                  { Name = "__size"; Offset = 0; Repr = Repr.I8; Count = 56; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: char under LP64" }
-                  { Name = "__align"; Offset = 0; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: long under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C union `pthread_rwlockattr_t`: layout declared (natural alignment under LP64 from the declared field types).
-module pthread_rwlockattr_t =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 8
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `__size` in bytes (declared).
-    [<Literal>]
-    let __sizeOffset = 0
-    /// Offset of `__align` in bytes (declared).
-    [<Literal>]
-    let __alignOffset = 0
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "pthread_rwlockattr_t"
-          Layout =
-            { Size = 8
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "__size"; Offset = 0; Repr = Repr.I8; Count = 8; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: char under LP64" }
-                  { Name = "__align"; Offset = 0; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: long under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C union `pthread_barrier_t`: layout declared (natural alignment under LP64 from the declared field types).
-module pthread_barrier_t =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 32
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `__size` in bytes (declared).
-    [<Literal>]
-    let __sizeOffset = 0
-    /// Offset of `__align` in bytes (declared).
-    [<Literal>]
-    let __alignOffset = 0
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "pthread_barrier_t"
-          Layout =
-            { Size = 32
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "__size"; Offset = 0; Repr = Repr.I8; Count = 32; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: char under LP64" }
-                  { Name = "__align"; Offset = 0; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: long under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C union `pthread_barrierattr_t`: layout declared (natural alignment under LP64 from the declared field types).
-module pthread_barrierattr_t =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 4
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 4
-    /// Offset of `__size` in bytes (declared).
-    [<Literal>]
-    let __sizeOffset = 0
-    /// Offset of `__align` in bytes (declared).
-    [<Literal>]
-    let __alignOffset = 0
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "pthread_barrierattr_t"
-          Layout =
-            { Size = 4
-              Alignment = 4
-              Fields =
-                [|
-                  { Name = "__size"; Offset = 0; Repr = Repr.I8; Count = 4; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: char under LP64" }
-                  { Name = "__align"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
+    let Descriptor : Expr<StructDescriptor> =
+        <@
+            { Name = "iovec"
+              Layout =
+                { Size = 16
+                  Alignment = 8
+                  Fields =
+                    [|
+                      { Name = "iov_base"; Offset = 0; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: void * under LP64" }
+                      { Name = "iov_len"; Offset = 8; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: size_t under LP64" }
+                    |] }
+              MayAlias = false
+              FlexibleArray = None
+              Documentation = None }
+        @>
 
 
 
@@ -935,1126 +220,1387 @@ module pthread_barrierattr_t =
 module sockaddr =
     /// Size in bytes (measured).
     [<Literal>]
-    let Size = 16
+    let Size : int = 16
     /// Alignment in bytes (measured).
     [<Literal>]
-    let Alignment = 2
+    let Alignment : int = 2
     /// Offset of `sa_family` in bytes (measured).
     [<Literal>]
-    let sa_familyOffset = 0
+    let sa_familyOffset : int = 0
     /// Offset of `sa_data` in bytes (measured).
     [<Literal>]
-    let sa_dataOffset = 2
+    let sa_dataOffset : int = 2
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "sockaddr"
-          Layout =
-            { Size = 16
-              Alignment = 2
-              Fields =
-                [|
-                  { Name = "sa_family"; Offset = 0; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
-                  { Name = "sa_data"; Offset = 2; Repr = Repr.I8; Count = 14; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: char under LP64" }
-                |] }
-          MayAlias = true
-          FlexibleArray = None
-          Documentation = Some "MayAliasAttr: no layout effect, confirmed by clang measuring this record and its copy without the attribute, in the same unit, at the same size, alignment and field offsets; aliasing: may_alias (clang MayAliasAttr); access through this type is exempt from type-based alias analysis and may alias an object of any type, so Layer 2 may reinterpret another record's storage through it." }
+    let Descriptor : Expr<StructDescriptor> =
+        <@
+            { Name = "sockaddr"
+              Layout =
+                { Size = 16
+                  Alignment = 2
+                  Fields =
+                    [|
+                      { Name = "sa_family"; Offset = 0; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
+                      { Name = "sa_data"; Offset = 2; Repr = Repr.I8; Count = 14; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: char under LP64" }
+                    |] }
+              MayAlias = true
+              FlexibleArray = None
+              Documentation = Some "MayAliasAttr: no layout effect, confirmed by clang measuring this record and its copy without the attribute, in the same unit, at the same size, alignment and field offsets; aliasing: may_alias (clang MayAliasAttr); access through this type is exempt from type-based alias analysis and may alias an object of any type, so Layer 2 may reinterpret another record's storage through it." }
+        @>
 
 
 
-/// C struct `sockaddr_storage`: layout measured (clang record layout dump).
-/// MayAliasAttr: no layout effect, confirmed by clang measuring this record and its copy without the attribute, in the same unit, at the same size, alignment and field offsets; aliasing: may_alias (clang MayAliasAttr); access through this type is exempt from type-based alias analysis and may alias an object of any type, so Layer 2 may reinterpret another record's storage through it.
-module sockaddr_storage =
+/// C struct `msghdr`: layout measured (clang record layout dump).
+module msghdr =
     /// Size in bytes (measured).
     [<Literal>]
-    let Size = 128
+    let Size : int = 56
     /// Alignment in bytes (measured).
     [<Literal>]
-    let Alignment = 8
-    /// Offset of `ss_family` in bytes (measured).
+    let Alignment : int = 8
+    /// Offset of `msg_name` in bytes (measured).
     [<Literal>]
-    let ss_familyOffset = 0
-    /// Offset of `__ss_padding` in bytes (measured).
+    let msg_nameOffset : int = 0
+    /// Offset of `msg_namelen` in bytes (measured).
     [<Literal>]
-    let __ss_paddingOffset = 2
-    /// Offset of `__ss_align` in bytes (measured).
+    let msg_namelenOffset : int = 8
+    /// Offset of `msg_iov` in bytes (measured).
     [<Literal>]
-    let __ss_alignOffset = 120
+    let msg_iovOffset : int = 16
+    /// Offset of `msg_iovlen` in bytes (measured).
+    [<Literal>]
+    let msg_iovlenOffset : int = 24
+    /// Offset of `msg_control` in bytes (measured).
+    [<Literal>]
+    let msg_controlOffset : int = 32
+    /// Offset of `msg_controllen` in bytes (measured).
+    [<Literal>]
+    let msg_controllenOffset : int = 40
+    /// Offset of `msg_flags` in bytes (measured).
+    [<Literal>]
+    let msg_flagsOffset : int = 48
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "sockaddr_storage"
-          Layout =
-            { Size = 128
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "ss_family"; Offset = 0; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
-                  { Name = "__ss_padding"; Offset = 2; Repr = Repr.I8; Count = 118; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: char under LP64" }
-                  { Name = "__ss_align"; Offset = 120; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned long under LP64" }
-                |] }
-          MayAlias = true
-          FlexibleArray = None
-          Documentation = Some "MayAliasAttr: no layout effect, confirmed by clang measuring this record and its copy without the attribute, in the same unit, at the same size, alignment and field offsets; aliasing: may_alias (clang MayAliasAttr); access through this type is exempt from type-based alias analysis and may alias an object of any type, so Layer 2 may reinterpret another record's storage through it." }
+    let Descriptor : Expr<StructDescriptor> =
+        <@
+            { Name = "msghdr"
+              Layout =
+                { Size = 56
+                  Alignment = 8
+                  Fields =
+                    [|
+                      { Name = "msg_name"; Offset = 0; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: void * under LP64" }
+                      { Name = "msg_namelen"; Offset = 8; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: socklen_t under LP64" }
+                      { Name = "msg_iov"; Offset = 16; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: struct iovec * under LP64" }
+                      { Name = "msg_iovlen"; Offset = 24; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: size_t under LP64" }
+                      { Name = "msg_control"; Offset = 32; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: void * under LP64" }
+                      { Name = "msg_controllen"; Offset = 40; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: size_t under LP64" }
+                      { Name = "msg_flags"; Offset = 48; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
+                    |] }
+              MayAlias = false
+              FlexibleArray = None
+              Documentation = None }
+        @>
 
 
 
-/// C struct `msghdr`: layout declared (natural alignment under LP64 from the declared field types).
-module msghdr =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 56
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `msg_name` in bytes (declared).
-    [<Literal>]
-    let msg_nameOffset = 0
-    /// Offset of `msg_namelen` in bytes (declared).
-    [<Literal>]
-    let msg_namelenOffset = 8
-    /// Offset of `msg_iov` in bytes (declared).
-    [<Literal>]
-    let msg_iovOffset = 16
-    /// Offset of `msg_iovlen` in bytes (declared).
-    [<Literal>]
-    let msg_iovlenOffset = 24
-    /// Offset of `msg_control` in bytes (declared).
-    [<Literal>]
-    let msg_controlOffset = 32
-    /// Offset of `msg_controllen` in bytes (declared).
-    [<Literal>]
-    let msg_controllenOffset = 40
-    /// Offset of `msg_flags` in bytes (declared).
-    [<Literal>]
-    let msg_flagsOffset = 48
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "msghdr"
-          Layout =
-            { Size = 56
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "msg_name"; Offset = 0; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: void * under LP64" }
-                  { Name = "msg_namelen"; Offset = 8; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: socklen_t under LP64" }
-                  { Name = "msg_iov"; Offset = 16; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: struct iovec * under LP64" }
-                  { Name = "msg_iovlen"; Offset = 24; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: size_t under LP64" }
-                  { Name = "msg_control"; Offset = 32; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: void * under LP64" }
-                  { Name = "msg_controllen"; Offset = 40; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: size_t under LP64" }
-                  { Name = "msg_flags"; Offset = 48; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C struct `cmsghdr`: layout declared (natural alignment under LP64 from the declared field types).
+/// C struct `cmsghdr`: layout measured (clang record layout dump).
 module cmsghdr =
-    /// Size in bytes (declared).
+    /// Size in bytes (measured).
     [<Literal>]
-    let Size = 16
-    /// Alignment in bytes (declared).
+    let Size : int = 16
+    /// Alignment in bytes (measured).
     [<Literal>]
-    let Alignment = 8
-    /// Offset of `cmsg_len` in bytes (declared).
+    let Alignment : int = 8
+    /// Offset of `cmsg_len` in bytes (measured).
     [<Literal>]
-    let cmsg_lenOffset = 0
-    /// Offset of `cmsg_level` in bytes (declared).
+    let cmsg_lenOffset : int = 0
+    /// Offset of `cmsg_level` in bytes (measured).
     [<Literal>]
-    let cmsg_levelOffset = 8
-    /// Offset of `cmsg_type` in bytes (declared).
+    let cmsg_levelOffset : int = 8
+    /// Offset of `cmsg_type` in bytes (measured).
     [<Literal>]
-    let cmsg_typeOffset = 12
-    /// Offset of `__cmsg_data` in bytes (declared).
+    let cmsg_typeOffset : int = 12
+    /// Offset of `__cmsg_data` in bytes (measured).
     [<Literal>]
-    let __cmsg_dataOffset = 16
+    let __cmsg_dataOffset : int = 16
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "cmsghdr"
-          Layout =
-            { Size = 16
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "cmsg_len"; Offset = 0; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: size_t under LP64" }
-                  { Name = "cmsg_level"; Offset = 8; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                  { Name = "cmsg_type"; Offset = 12; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = Some ({ Name = "__cmsg_data"; Offset = 16; Repr = Repr.U8; Access = AccessKind.ReadWrite; CountField = "cmsg_len"; CountRule = CountRule.RecordBytes; Documentation = Some "offset declared; repr declared: unsigned char under LP64; flexible array member, count from 'cmsg_len' (record bytes through the array's last element), declared by options.flexible_arrays: glibc bits/socket.h:285 cmsg_len: Length of data in cmsg_data plus length of cmsghdr structure; bits/socket.h:311 CMSG_LEN(len) = CMSG_ALIGN (sizeof (struct cmsghdr)) + (len)" })
-          Documentation = None }
+    let Descriptor : Expr<StructDescriptor> =
+        <@
+            { Name = "cmsghdr"
+              Layout =
+                { Size = 16
+                  Alignment = 8
+                  Fields =
+                    [|
+                      { Name = "cmsg_len"; Offset = 0; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: size_t under LP64" }
+                      { Name = "cmsg_level"; Offset = 8; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
+                      { Name = "cmsg_type"; Offset = 12; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
+                    |] }
+              MayAlias = false
+              FlexibleArray = Some ({ Name = "__cmsg_data"; Offset = 16; Repr = Repr.U8; Access = AccessKind.ReadWrite; CountField = "cmsg_len"; CountRule = CountRule.RecordBytes; Documentation = Some "offset measured; repr declared: unsigned char under LP64; flexible array member, count from 'cmsg_len' (record bytes through the array's last element), declared by options.flexible_arrays: glibc bits/socket.h:285 cmsg_len: Length of data in cmsg_data plus length of cmsghdr structure; bits/socket.h:311 CMSG_LEN(len) = CMSG_ALIGN (sizeof (struct cmsghdr)) + (len)" })
+              Documentation = None }
+        @>
 
 
 
-/// C struct `__kernel_fd_set`: layout declared (natural alignment under LP64 from the declared field types).
-module __kernel_fd_set =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 128
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `fds_bits` in bytes (declared).
-    [<Literal>]
-    let fds_bitsOffset = 0
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "__kernel_fd_set"
-          Layout =
-            { Size = 128
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "fds_bits"; Offset = 0; Repr = Repr.U64; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned long under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C struct `__kernel_fsid_t`: layout declared (natural alignment under LP64 from the declared field types).
-module __kernel_fsid_t =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 8
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 4
-    /// Offset of `val` in bytes (declared).
-    [<Literal>]
-    let valOffset = 0
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "__kernel_fsid_t"
-          Layout =
-            { Size = 8
-              Alignment = 4
-              Fields =
-                [|
-                  { Name = "val"; Offset = 0; Repr = Repr.I32; Count = 2; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C struct `linger`: layout declared (natural alignment under LP64 from the declared field types).
+/// C struct `linger`: layout measured (clang record layout dump).
 module linger =
-    /// Size in bytes (declared).
+    /// Size in bytes (measured).
     [<Literal>]
-    let Size = 8
-    /// Alignment in bytes (declared).
+    let Size : int = 8
+    /// Alignment in bytes (measured).
     [<Literal>]
-    let Alignment = 4
-    /// Offset of `l_onoff` in bytes (declared).
+    let Alignment : int = 4
+    /// Offset of `l_onoff` in bytes (measured).
     [<Literal>]
-    let l_onoffOffset = 0
-    /// Offset of `l_linger` in bytes (declared).
+    let l_onoffOffset : int = 0
+    /// Offset of `l_linger` in bytes (measured).
     [<Literal>]
-    let l_lingerOffset = 4
+    let l_lingerOffset : int = 4
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "linger"
-          Layout =
-            { Size = 8
-              Alignment = 4
-              Fields =
-                [|
-                  { Name = "l_onoff"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                  { Name = "l_linger"; Offset = 4; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
+    let Descriptor : Expr<StructDescriptor> =
+        <@
+            { Name = "linger"
+              Layout =
+                { Size = 8
+                  Alignment = 4
+                  Fields =
+                    [|
+                      { Name = "l_onoff"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
+                      { Name = "l_linger"; Offset = 4; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
+                    |] }
+              MayAlias = false
+              FlexibleArray = None
+              Documentation = None }
+        @>
 
 
 
-/// C struct `osockaddr`: layout declared (natural alignment under LP64 from the declared field types).
-module osockaddr =
-    /// Size in bytes (declared).
+/// C struct `sockaddr_un`: layout measured (clang record layout dump).
+/// MayAliasAttr: no layout effect, confirmed by clang measuring this record and its copy without the attribute, in the same unit, at the same size, alignment and field offsets; aliasing: may_alias (clang MayAliasAttr); access through this type is exempt from type-based alias analysis and may alias an object of any type, so Layer 2 may reinterpret another record's storage through it.
+/// Structure describing the address of an AF_LOCAL (aka AF_UNIX) socket.
+module sockaddr_un =
+    /// Size in bytes (measured).
     [<Literal>]
-    let Size = 16
-    /// Alignment in bytes (declared).
+    let Size : int = 110
+    /// Alignment in bytes (measured).
     [<Literal>]
-    let Alignment = 2
-    /// Offset of `sa_family` in bytes (declared).
+    let Alignment : int = 2
+    /// Offset of `sun_family` in bytes (measured).
     [<Literal>]
-    let sa_familyOffset = 0
-    /// Offset of `sa_data` in bytes (declared).
+    let sun_familyOffset : int = 0
+    /// Offset of `sun_path` in bytes (measured).
     [<Literal>]
-    let sa_dataOffset = 2
+    let sun_pathOffset : int = 2
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "osockaddr"
-          Layout =
-            { Size = 16
-              Alignment = 2
-              Fields =
-                [|
-                  { Name = "sa_family"; Offset = 0; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned short under LP64" }
-                  { Name = "sa_data"; Offset = 2; Repr = Repr.U8; Count = 14; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned char under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
+    let Descriptor : Expr<StructDescriptor> =
+        <@
+            { Name = "sockaddr_un"
+              Layout =
+                { Size = 110
+                  Alignment = 2
+                  Fields =
+                    [|
+                      { Name = "sun_family"; Offset = 0; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
+                      { Name = "sun_path"; Offset = 2; Repr = Repr.I8; Count = 108; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: char under LP64" }
+                    |] }
+              MayAlias = true
+              FlexibleArray = None
+              Documentation = Some "MayAliasAttr: no layout effect, confirmed by clang measuring this record and its copy without the attribute, in the same unit, at the same size, alignment and field offsets; aliasing: may_alias (clang MayAliasAttr); access through this type is exempt from type-based alias analysis and may alias an object of any type, so Layer 2 may reinterpret another record's storage through it. Structure describing the address of an AF_LOCAL (aka AF_UNIX) socket." }
+        @>
 
 
 
-/// C struct `winsize`: layout declared (natural alignment under LP64 from the declared field types).
-module winsize =
-    /// Size in bytes (declared).
+/// C struct `sockaddr_in`: layout measured (clang record layout dump).
+/// MayAliasAttr: no layout effect, confirmed by clang measuring this record and its copy without the attribute, in the same unit, at the same size, alignment and field offsets; aliasing: may_alias (clang MayAliasAttr); access through this type is exempt from type-based alias analysis and may alias an object of any type, so Layer 2 may reinterpret another record's storage through it.
+/// Structure describing an Internet socket address.
+module sockaddr_in =
+    /// Size in bytes (measured).
     [<Literal>]
-    let Size = 8
-    /// Alignment in bytes (declared).
+    let Size : int = 16
+    /// Alignment in bytes (measured).
     [<Literal>]
-    let Alignment = 2
-    /// Offset of `ws_row` in bytes (declared).
+    let Alignment : int = 4
+    /// Offset of `sin_family` in bytes (measured).
     [<Literal>]
-    let ws_rowOffset = 0
-    /// Offset of `ws_col` in bytes (declared).
+    let sin_familyOffset : int = 0
+    /// Offset of `sin_port` in bytes (measured).
     [<Literal>]
-    let ws_colOffset = 2
-    /// Offset of `ws_xpixel` in bytes (declared).
+    let sin_portOffset : int = 2
+    /// Offset of `sin_addr` in bytes (measured).
     [<Literal>]
-    let ws_xpixelOffset = 4
-    /// Offset of `ws_ypixel` in bytes (declared).
+    let sin_addrOffset : int = 4
+    /// Offset of `sin_zero` in bytes (measured).
     [<Literal>]
-    let ws_ypixelOffset = 6
+    let sin_zeroOffset : int = 8
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "winsize"
-          Layout =
-            { Size = 8
-              Alignment = 2
-              Fields =
-                [|
-                  { Name = "ws_row"; Offset = 0; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned short under LP64" }
-                  { Name = "ws_col"; Offset = 2; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned short under LP64" }
-                  { Name = "ws_xpixel"; Offset = 4; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned short under LP64" }
-                  { Name = "ws_ypixel"; Offset = 6; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned short under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
+    let Descriptor : Expr<StructDescriptor> =
+        <@
+            { Name = "sockaddr_in"
+              Layout =
+                { Size = 16
+                  Alignment = 4
+                  Fields =
+                    [|
+                      { Name = "sin_family"; Offset = 0; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
+                      { Name = "sin_port"; Offset = 2; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
+                      { Name = "sin_addr"; Offset = 4; Repr = Repr.U8; Count = 4; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; nested struct in_addr by value, as bytes; see in_addr.Descriptor" }
+                      { Name = "sin_zero"; Offset = 8; Repr = Repr.U8; Count = 8; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned char under LP64" }
+                    |] }
+              MayAlias = true
+              FlexibleArray = None
+              Documentation = Some "MayAliasAttr: no layout effect, confirmed by clang measuring this record and its copy without the attribute, in the same unit, at the same size, alignment and field offsets; aliasing: may_alias (clang MayAliasAttr); access through this type is exempt from type-based alias analysis and may alias an object of any type, so Layer 2 may reinterpret another record's storage through it. Structure describing an Internet socket address." }
+        @>
 
 
 
-/// C struct `pollfd`: layout declared (natural alignment under LP64 from the declared field types).
+/// C struct `sockaddr_in6`: layout measured (clang record layout dump).
+/// MayAliasAttr: no layout effect, confirmed by clang measuring this record and its copy without the attribute, in the same unit, at the same size, alignment and field offsets; aliasing: may_alias (clang MayAliasAttr); access through this type is exempt from type-based alias analysis and may alias an object of any type, so Layer 2 may reinterpret another record's storage through it.
+/// Ditto, for IPv6.
+module sockaddr_in6 =
+    /// Size in bytes (measured).
+    [<Literal>]
+    let Size : int = 28
+    /// Alignment in bytes (measured).
+    [<Literal>]
+    let Alignment : int = 4
+    /// Offset of `sin6_family` in bytes (measured).
+    [<Literal>]
+    let sin6_familyOffset : int = 0
+    /// Offset of `sin6_port` in bytes (measured).
+    [<Literal>]
+    let sin6_portOffset : int = 2
+    /// Offset of `sin6_flowinfo` in bytes (measured).
+    [<Literal>]
+    let sin6_flowinfoOffset : int = 4
+    /// Offset of `sin6_addr` in bytes (measured).
+    [<Literal>]
+    let sin6_addrOffset : int = 8
+    /// Offset of `sin6_scope_id` in bytes (measured).
+    [<Literal>]
+    let sin6_scope_idOffset : int = 24
+    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
+    let Descriptor : Expr<StructDescriptor> =
+        <@
+            { Name = "sockaddr_in6"
+              Layout =
+                { Size = 28
+                  Alignment = 4
+                  Fields =
+                    [|
+                      { Name = "sin6_family"; Offset = 0; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
+                      { Name = "sin6_port"; Offset = 2; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
+                      { Name = "sin6_flowinfo"; Offset = 4; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: uint32_t under LP64" }
+                      { Name = "sin6_addr"; Offset = 8; Repr = Repr.U8; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; nested struct in6_addr by value, as bytes; see in6_addr.Descriptor" }
+                      { Name = "sin6_scope_id"; Offset = 24; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: uint32_t under LP64" }
+                    |] }
+              MayAlias = true
+              FlexibleArray = None
+              Documentation = Some "MayAliasAttr: no layout effect, confirmed by clang measuring this record and its copy without the attribute, in the same unit, at the same size, alignment and field offsets; aliasing: may_alias (clang MayAliasAttr); access through this type is exempt from type-based alias analysis and may alias an object of any type, so Layer 2 may reinterpret another record's storage through it. Ditto, for IPv6." }
+        @>
+
+
+
+/// C struct `addrinfo`: layout measured (clang record layout dump).
+/// Structure to contain information about address of a service provider.
+module addrinfo =
+    /// Size in bytes (measured).
+    [<Literal>]
+    let Size : int = 48
+    /// Alignment in bytes (measured).
+    [<Literal>]
+    let Alignment : int = 8
+    /// Offset of `ai_flags` in bytes (measured).
+    [<Literal>]
+    let ai_flagsOffset : int = 0
+    /// Offset of `ai_family` in bytes (measured).
+    [<Literal>]
+    let ai_familyOffset : int = 4
+    /// Offset of `ai_socktype` in bytes (measured).
+    [<Literal>]
+    let ai_socktypeOffset : int = 8
+    /// Offset of `ai_protocol` in bytes (measured).
+    [<Literal>]
+    let ai_protocolOffset : int = 12
+    /// Offset of `ai_addrlen` in bytes (measured).
+    [<Literal>]
+    let ai_addrlenOffset : int = 16
+    /// Offset of `ai_addr` in bytes (measured).
+    [<Literal>]
+    let ai_addrOffset : int = 24
+    /// Offset of `ai_canonname` in bytes (measured).
+    [<Literal>]
+    let ai_canonnameOffset : int = 32
+    /// Offset of `ai_next` in bytes (measured).
+    [<Literal>]
+    let ai_nextOffset : int = 40
+    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
+    let Descriptor : Expr<StructDescriptor> =
+        <@
+            { Name = "addrinfo"
+              Layout =
+                { Size = 48
+                  Alignment = 8
+                  Fields =
+                    [|
+                      { Name = "ai_flags"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
+                      { Name = "ai_family"; Offset = 4; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
+                      { Name = "ai_socktype"; Offset = 8; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
+                      { Name = "ai_protocol"; Offset = 12; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
+                      { Name = "ai_addrlen"; Offset = 16; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: socklen_t under LP64" }
+                      { Name = "ai_addr"; Offset = 24; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: struct sockaddr * under LP64" }
+                      { Name = "ai_canonname"; Offset = 32; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: char * under LP64" }
+                      { Name = "ai_next"; Offset = 40; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: struct addrinfo * under LP64" }
+                    |] }
+              MayAlias = false
+              FlexibleArray = None
+              Documentation = Some "Structure to contain information about address of a service provider." }
+        @>
+
+
+
+/// C struct `pollfd`: layout measured (clang record layout dump).
 module pollfd =
-    /// Size in bytes (declared).
+    /// Size in bytes (measured).
     [<Literal>]
-    let Size = 8
-    /// Alignment in bytes (declared).
+    let Size : int = 8
+    /// Alignment in bytes (measured).
     [<Literal>]
-    let Alignment = 4
-    /// Offset of `fd` in bytes (declared).
+    let Alignment : int = 4
+    /// Offset of `fd` in bytes (measured).
     [<Literal>]
-    let fdOffset = 0
-    /// Offset of `events` in bytes (declared).
+    let fdOffset : int = 0
+    /// Offset of `events` in bytes (measured).
     [<Literal>]
-    let eventsOffset = 4
-    /// Offset of `revents` in bytes (declared).
+    let eventsOffset : int = 4
+    /// Offset of `revents` in bytes (measured).
     [<Literal>]
-    let reventsOffset = 6
+    let reventsOffset : int = 6
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "pollfd"
-          Layout =
-            { Size = 8
-              Alignment = 4
-              Fields =
-                [|
-                  { Name = "fd"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                  { Name = "events"; Offset = 4; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: short under LP64" }
-                  { Name = "revents"; Offset = 6; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: short under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C struct `__locale_struct`: layout declared (natural alignment under LP64 from the declared field types).
-module __locale_struct =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 232
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `__locales` in bytes (declared).
-    [<Literal>]
-    let __localesOffset = 0
-    /// Offset of `__ctype_b` in bytes (declared).
-    [<Literal>]
-    let __ctype_bOffset = 104
-    /// Offset of `__ctype_tolower` in bytes (declared).
-    [<Literal>]
-    let __ctype_tolowerOffset = 112
-    /// Offset of `__ctype_toupper` in bytes (declared).
-    [<Literal>]
-    let __ctype_toupperOffset = 120
-    /// Offset of `__names` in bytes (declared).
-    [<Literal>]
-    let __namesOffset = 128
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "__locale_struct"
-          Layout =
-            { Size = 232
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "__locales"; Offset = 0; Repr = Repr.Pointer; Count = 13; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: struct __locale_data * under LP64" }
-                  { Name = "__ctype_b"; Offset = 104; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadOnly; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned short * under LP64" }
-                  { Name = "__ctype_tolower"; Offset = 112; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadOnly; BitFields = [||]; Documentation = Some "offset declared; repr declared: int * under LP64" }
-                  { Name = "__ctype_toupper"; Offset = 120; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadOnly; BitFields = [||]; Documentation = Some "offset declared; repr declared: int * under LP64" }
-                  { Name = "__names"; Offset = 128; Repr = Repr.Pointer; Count = 13; Access = AccessKind.ReadOnly; BitFields = [||]; Documentation = Some "offset declared; repr declared: char * under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C struct `div_t`: layout declared (natural alignment under LP64 from the declared field types).
-/// Returned by `div'.
-module div_t =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 8
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 4
-    /// Offset of `quot` in bytes (declared).
-    [<Literal>]
-    let quotOffset = 0
-    /// Offset of `rem` in bytes (declared).
-    [<Literal>]
-    let remOffset = 4
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "div_t"
-          Layout =
-            { Size = 8
-              Alignment = 4
-              Fields =
-                [|
-                  { Name = "quot"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                  { Name = "rem"; Offset = 4; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = Some "Returned by `div'." }
-
-
-
-/// C struct `ldiv_t`: layout declared (natural alignment under LP64 from the declared field types).
-module ldiv_t =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 16
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `quot` in bytes (declared).
-    [<Literal>]
-    let quotOffset = 0
-    /// Offset of `rem` in bytes (declared).
-    [<Literal>]
-    let remOffset = 8
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "ldiv_t"
-          Layout =
-            { Size = 16
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "quot"; Offset = 0; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: long under LP64" }
-                  { Name = "rem"; Offset = 8; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: long under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = None }
-
-
-
-/// C struct `lldiv_t`: layout declared (natural alignment under LP64 from the declared field types).
-/// Returned by `lldiv'.
-module lldiv_t =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 16
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `quot` in bytes (declared).
-    [<Literal>]
-    let quotOffset = 0
-    /// Offset of `rem` in bytes (declared).
-    [<Literal>]
-    let remOffset = 8
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "lldiv_t"
-          Layout =
-            { Size = 16
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "quot"; Offset = 0; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: long long under LP64" }
-                  { Name = "rem"; Offset = 8; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: long long under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = Some "Returned by `lldiv'." }
-
-
-
-/// C struct `random_data`: layout declared (natural alignment under LP64 from the declared field types).
-/// Reentrant versions of the `random' family of functions. These functions all use the following data structure to contain state, rather than global state variables.
-module random_data =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 48
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `fptr` in bytes (declared).
-    [<Literal>]
-    let fptrOffset = 0
-    /// Offset of `rptr` in bytes (declared).
-    [<Literal>]
-    let rptrOffset = 8
-    /// Offset of `state` in bytes (declared).
-    [<Literal>]
-    let stateOffset = 16
-    /// Offset of `rand_type` in bytes (declared).
-    [<Literal>]
-    let rand_typeOffset = 24
-    /// Offset of `rand_deg` in bytes (declared).
-    [<Literal>]
-    let rand_degOffset = 28
-    /// Offset of `rand_sep` in bytes (declared).
-    [<Literal>]
-    let rand_sepOffset = 32
-    /// Offset of `end_ptr` in bytes (declared).
-    [<Literal>]
-    let end_ptrOffset = 40
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "random_data"
-          Layout =
-            { Size = 48
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "fptr"; Offset = 0; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int32_t * under LP64" }
-                  { Name = "rptr"; Offset = 8; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int32_t * under LP64" }
-                  { Name = "state"; Offset = 16; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int32_t * under LP64" }
-                  { Name = "rand_type"; Offset = 24; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                  { Name = "rand_deg"; Offset = 28; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                  { Name = "rand_sep"; Offset = 32; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int under LP64" }
-                  { Name = "end_ptr"; Offset = 40; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: int32_t * under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = Some "Reentrant versions of the `random' family of functions. These functions all use the following data structure to contain state, rather than global state variables." }
-
-
-
-/// C struct `drand48_data`: layout declared (natural alignment under LP64 from the declared field types).
-/// Data structure for communication with thread safe versions.  This type is to be regarded as opaque.  It's only exported because users have to allocate objects of this type.
-module drand48_data =
-    /// Size in bytes (declared).
-    [<Literal>]
-    let Size = 24
-    /// Alignment in bytes (declared).
-    [<Literal>]
-    let Alignment = 8
-    /// Offset of `__x` in bytes (declared).
-    [<Literal>]
-    let __xOffset = 0
-    /// Offset of `__old_x` in bytes (declared).
-    [<Literal>]
-    let __old_xOffset = 6
-    /// Offset of `__c` in bytes (declared).
-    [<Literal>]
-    let __cOffset = 12
-    /// Offset of `__init` in bytes (declared).
-    [<Literal>]
-    let __initOffset = 14
-    /// Offset of `__a` in bytes (declared).
-    [<Literal>]
-    let __aOffset = 16
-    /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
-    let Descriptor : StructDescriptor =
-        { Name = "drand48_data"
-          Layout =
-            { Size = 24
-              Alignment = 8
-              Fields =
-                [|
-                  { Name = "__x"; Offset = 0; Repr = Repr.U16; Count = 3; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned short under LP64" }
-                  { Name = "__old_x"; Offset = 6; Repr = Repr.U16; Count = 3; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned short under LP64" }
-                  { Name = "__c"; Offset = 12; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned short under LP64" }
-                  { Name = "__init"; Offset = 14; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned short under LP64" }
-                  { Name = "__a"; Offset = 16; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset declared; repr declared: unsigned long long under LP64" }
-                |] }
-          MayAlias = false
-          FlexibleArray = None
-          Documentation = Some "Data structure for communication with thread safe versions.  This type is to be regarded as opaque.  It's only exported because users have to allocate objects of this type." }
+    let Descriptor : Expr<StructDescriptor> =
+        <@
+            { Name = "pollfd"
+              Layout =
+                { Size = 8
+                  Alignment = 4
+                  Fields =
+                    [|
+                      { Name = "fd"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
+                      { Name = "events"; Offset = 4; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: short under LP64" }
+                      { Name = "revents"; Offset = 6; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: short under LP64" }
+                    |] }
+              MayAlias = false
+              FlexibleArray = None
+              Documentation = None }
+        @>
 
 
 
 // Macro constants
 [<Literal>]
-let F_LOCK = 1
+let F_LOCK : int = 1
 [<Literal>]
-let F_OK = 0
+let F_OK : int = 0
 [<Literal>]
-let F_TEST = 3
+let F_TEST : int = 3
 [<Literal>]
-let F_TLOCK = 2
+let F_TLOCK : int = 2
 [<Literal>]
-let F_ULOCK = 0
+let F_ULOCK : int = 0
 [<Literal>]
-let R_OK = 4
+let R_OK : int = 4
 [<Literal>]
-let SEEK_CUR = 1
+let SEEK_CUR : int = 1
 [<Literal>]
-let SEEK_END = 2
+let SEEK_END : int = 2
 [<Literal>]
-let SEEK_SET = 0
+let SEEK_SET : int = 0
 [<Literal>]
-let W_OK = 2
+let W_OK : int = 2
 [<Literal>]
-let X_OK = 1
+let X_OK : int = 1
 [<Literal>]
-let FD_CLOEXEC = 1
+let FD_CLOEXEC : int = 1
 [<Literal>]
-let F_DUPFD = 0
+let F_DUPFD : int = 0
 [<Literal>]
-let F_DUPFD_CLOEXEC = 1030
+let F_DUPFD_CLOEXEC : int = 1030
 [<Literal>]
-let F_EXLCK = 4
+let F_EXLCK : int = 4
 [<Literal>]
-let F_GETFD = 1
+let F_GETFD : int = 1
 [<Literal>]
-let F_GETFL = 3
+let F_GETFL : int = 3
 [<Literal>]
-let F_GETLK64 = 5
+let F_GETLK : int = 5
 [<Literal>]
-let F_RDLCK = 0
+let F_GETLK64 : int = 5
 [<Literal>]
-let F_SETFD = 2
+let F_GETOWN : int = 9
 [<Literal>]
-let F_SETFL = 4
+let F_RDLCK : int = 0
 [<Literal>]
-let F_SETLK64 = 6
+let F_SETFD : int = 2
 [<Literal>]
-let F_SETLKW64 = 7
+let F_SETFL : int = 4
 [<Literal>]
-let F_SHLCK = 8
+let F_SETLK : int = 6
 [<Literal>]
-let F_UNLCK = 2
+let F_SETLK64 : int = 6
 [<Literal>]
-let F_WRLCK = 1
+let F_SETLKW : int = 7
 [<Literal>]
-let O_ACCMODE = 3
+let F_SETLKW64 : int = 7
 [<Literal>]
-let O_APPEND = 1024
+let F_SETOWN : int = 8
 [<Literal>]
-let O_ASYNC = 8192
+let F_SHLCK : int = 8
 [<Literal>]
-let O_CREAT = 64
+let F_UNLCK : int = 2
 [<Literal>]
-let O_EXCL = 128
+let F_WRLCK : int = 1
 [<Literal>]
-let O_NOCTTY = 256
+let O_ACCMODE : int = 3
 [<Literal>]
-let O_NONBLOCK = 2048
+let O_APPEND : int = 1024
 [<Literal>]
-let O_RDONLY = 0
+let O_ASYNC : int = 8192
 [<Literal>]
-let O_RDWR = 2
+let O_CLOEXEC : int = 524288
 [<Literal>]
-let O_SYNC = 1052672
+let O_CREAT : int = 64
 [<Literal>]
-let O_TRUNC = 512
+let O_DIRECTORY : int = 65536
 [<Literal>]
-let O_WRONLY = 1
+let O_DSYNC : int = 4096
 [<Literal>]
-let MADV_COLD = 20
+let O_EXCL : int = 128
 [<Literal>]
-let MADV_COLLAPSE = 25
+let O_FSYNC : int = 1052672
 [<Literal>]
-let MADV_DODUMP = 17
+let O_NDELAY : int = 2048
 [<Literal>]
-let MADV_DOFORK = 11
+let O_NOCTTY : int = 256
 [<Literal>]
-let MADV_DONTDUMP = 16
+let O_NOFOLLOW : int = 131072
 [<Literal>]
-let MADV_DONTFORK = 10
+let O_NONBLOCK : int = 2048
 [<Literal>]
-let MADV_DONTNEED = 4
+let O_RDONLY : int = 0
 [<Literal>]
-let MADV_DONTNEED_LOCKED = 24
+let O_RDWR : int = 2
 [<Literal>]
-let MADV_FREE = 8
+let O_RSYNC : int = 1052672
 [<Literal>]
-let MADV_GUARD_INSTALL = 102
+let O_SYNC : int = 1052672
 [<Literal>]
-let MADV_GUARD_REMOVE = 103
+let O_TRUNC : int = 512
 [<Literal>]
-let MADV_HUGEPAGE = 14
+let O_WRONLY : int = 1
 [<Literal>]
-let MADV_HWPOISON = 100
+let S_IFBLK : int = 24576
 [<Literal>]
-let MADV_KEEPONFORK = 19
+let S_IFCHR : int = 8192
 [<Literal>]
-let MADV_MERGEABLE = 12
+let S_IFDIR : int = 16384
 [<Literal>]
-let MADV_NOHUGEPAGE = 15
+let S_IFIFO : int = 4096
 [<Literal>]
-let MADV_NORMAL = 0
+let S_IFLNK : int = 40960
 [<Literal>]
-let MADV_PAGEOUT = 21
+let S_IFMT : int = 61440
 [<Literal>]
-let MADV_POPULATE_READ = 22
+let S_IFREG : int = 32768
 [<Literal>]
-let MADV_POPULATE_WRITE = 23
+let S_IFSOCK : int = 49152
 [<Literal>]
-let MADV_RANDOM = 1
+let S_IRGRP : int = 32
 [<Literal>]
-let MADV_REMOVE = 9
+let S_IROTH : int = 4
 [<Literal>]
-let MADV_SEQUENTIAL = 2
+let S_IRUSR : int = 256
 [<Literal>]
-let MADV_UNMERGEABLE = 13
+let S_IRWXG : int = 56
 [<Literal>]
-let MADV_WILLNEED = 3
+let S_IRWXO : int = 7
 [<Literal>]
-let MADV_WIPEONFORK = 18
+let S_IRWXU : int = 448
 [<Literal>]
-let MAP_32BIT = 64
+let S_ISGID : int = 1024
 [<Literal>]
-let MAP_ABOVE4G = 128
+let S_ISUID : int = 2048
 [<Literal>]
-let MAP_ANONYMOUS = 32
+let S_ISVTX : int = 512
 [<Literal>]
-let MAP_DENYWRITE = 2048
+let S_IWGRP : int = 16
 [<Literal>]
-let MAP_DROPPABLE = 8
+let S_IWOTH : int = 2
 [<Literal>]
-let MAP_EXECUTABLE = 4096
+let S_IWUSR : int = 128
 [<Literal>]
-let MAP_FILE = 0
+let S_IXGRP : int = 8
 [<Literal>]
-let MAP_FIXED = 16
+let S_IXOTH : int = 1
 [<Literal>]
-let MAP_FIXED_NOREPLACE = 1048576
+let S_IXUSR : int = 64
 [<Literal>]
-let MAP_GROWSDOWN = 256
+let MADV_COLD : int = 20
 [<Literal>]
-let MAP_HUGETLB = 262144
+let MADV_COLLAPSE : int = 25
 [<Literal>]
-let MAP_HUGE_MASK = 63
+let MADV_DODUMP : int = 17
 [<Literal>]
-let MAP_HUGE_SHIFT = 26
+let MADV_DOFORK : int = 11
 [<Literal>]
-let MAP_LOCKED = 8192
+let MADV_DONTDUMP : int = 16
 [<Literal>]
-let MAP_NONBLOCK = 65536
+let MADV_DONTFORK : int = 10
 [<Literal>]
-let MAP_NORESERVE = 16384
+let MADV_DONTNEED : int = 4
 [<Literal>]
-let MAP_POPULATE = 32768
+let MADV_DONTNEED_LOCKED : int = 24
 [<Literal>]
-let MAP_PRIVATE = 2
+let MADV_FREE : int = 8
 [<Literal>]
-let MAP_SHARED = 1
+let MADV_GUARD_INSTALL : int = 102
 [<Literal>]
-let MAP_SHARED_VALIDATE = 3
+let MADV_GUARD_REMOVE : int = 103
 [<Literal>]
-let MAP_STACK = 131072
+let MADV_HUGEPAGE : int = 14
 [<Literal>]
-let MAP_SYNC = 524288
+let MADV_HWPOISON : int = 100
 [<Literal>]
-let MAP_TYPE = 15
+let MADV_KEEPONFORK : int = 19
 [<Literal>]
-let MS_ASYNC = 1
+let MADV_MERGEABLE : int = 12
 [<Literal>]
-let MS_INVALIDATE = 2
+let MADV_NOHUGEPAGE : int = 15
 [<Literal>]
-let MS_SYNC = 4
+let MADV_NORMAL : int = 0
 [<Literal>]
-let PROT_EXEC = 4
+let MADV_PAGEOUT : int = 21
 [<Literal>]
-let PROT_GROWSDOWN = 16777216
+let MADV_POPULATE_READ : int = 22
 [<Literal>]
-let PROT_GROWSUP = 33554432
+let MADV_POPULATE_WRITE : int = 23
 [<Literal>]
-let PROT_NONE = 0
+let MADV_RANDOM : int = 1
 [<Literal>]
-let PROT_READ = 1
+let MADV_REMOVE : int = 9
 [<Literal>]
-let PROT_WRITE = 2
+let MADV_SEQUENTIAL : int = 2
 [<Literal>]
-let PF_ALG = 38
+let MADV_UNMERGEABLE : int = 13
 [<Literal>]
-let PF_APPLETALK = 5
+let MADV_WILLNEED : int = 3
 [<Literal>]
-let PF_ASH = 18
+let MADV_WIPEONFORK : int = 18
 [<Literal>]
-let PF_ATMPVC = 8
+let MAP_32BIT : int = 64
 [<Literal>]
-let PF_ATMSVC = 20
+let MAP_ABOVE4G : int = 128
 [<Literal>]
-let PF_AX25 = 3
+let MAP_ANON : int = 32
 [<Literal>]
-let PF_BLUETOOTH = 31
+let MAP_ANONYMOUS : int = 32
 [<Literal>]
-let PF_BRIDGE = 7
+let MAP_DENYWRITE : int = 2048
 [<Literal>]
-let PF_CAIF = 37
+let MAP_DROPPABLE : int = 8
 [<Literal>]
-let PF_CAN = 29
+let MAP_EXECUTABLE : int = 4096
 [<Literal>]
-let PF_DECnet = 12
+let MAP_FILE : int = 0
 [<Literal>]
-let PF_ECONET = 19
+let MAP_FIXED : int = 16
 [<Literal>]
-let PF_IB = 27
+let MAP_FIXED_NOREPLACE : int = 1048576
 [<Literal>]
-let PF_IEEE802154 = 36
+let MAP_GROWSDOWN : int = 256
 [<Literal>]
-let PF_INET = 2
+let MAP_HUGETLB : int = 262144
 [<Literal>]
-let PF_INET6 = 10
+let MAP_HUGE_16GB : int64 = 2281701376L
 [<Literal>]
-let PF_IPX = 4
+let MAP_HUGE_16KB : int = 939524096
 [<Literal>]
-let PF_IRDA = 23
+let MAP_HUGE_16MB : int = 1610612736
 [<Literal>]
-let PF_ISDN = 34
+let MAP_HUGE_1GB : int = 2013265920
 [<Literal>]
-let PF_IUCV = 32
+let MAP_HUGE_1MB : int = 1342177280
 [<Literal>]
-let PF_KCM = 41
+let MAP_HUGE_256MB : int = 1879048192
 [<Literal>]
-let PF_KEY = 15
+let MAP_HUGE_2GB : int = 2080374784
 [<Literal>]
-let PF_LLC = 26
+let MAP_HUGE_2MB : int = 1409286144
 [<Literal>]
-let PF_LOCAL = 1
+let MAP_HUGE_32MB : int = 1677721600
 [<Literal>]
-let PF_MAX = 46
+let MAP_HUGE_512KB : int = 1275068416
 [<Literal>]
-let PF_MCTP = 45
+let MAP_HUGE_512MB : int = 1946157056
 [<Literal>]
-let PF_MPLS = 28
+let MAP_HUGE_64KB : int = 1073741824
 [<Literal>]
-let PF_NETBEUI = 13
+let MAP_HUGE_8MB : int = 1543503872
 [<Literal>]
-let PF_NETLINK = 16
+let MAP_HUGE_MASK : int = 63
 [<Literal>]
-let PF_NETROM = 6
+let MAP_HUGE_SHIFT : int = 26
 [<Literal>]
-let PF_NFC = 39
+let MAP_LOCKED : int = 8192
 [<Literal>]
-let PF_PACKET = 17
+let MAP_NONBLOCK : int = 65536
 [<Literal>]
-let PF_PHONET = 35
+let MAP_NORESERVE : int = 16384
 [<Literal>]
-let PF_PPPOX = 24
+let MAP_POPULATE : int = 32768
 [<Literal>]
-let PF_QIPCRTR = 42
+let MAP_PRIVATE : int = 2
 [<Literal>]
-let PF_RDS = 21
+let MAP_SHARED : int = 1
 [<Literal>]
-let PF_ROSE = 11
+let MAP_SHARED_VALIDATE : int = 3
 [<Literal>]
-let PF_RXRPC = 33
+let MAP_STACK : int = 131072
 [<Literal>]
-let PF_SECURITY = 14
+let MAP_SYNC : int = 524288
 [<Literal>]
-let PF_SMC = 43
+let MAP_TYPE : int = 15
 [<Literal>]
-let PF_SNA = 22
+let MS_ASYNC : int = 1
 [<Literal>]
-let PF_TIPC = 30
+let MS_INVALIDATE : int = 2
 [<Literal>]
-let PF_UNSPEC = 0
+let MS_SYNC : int = 4
 [<Literal>]
-let PF_VSOCK = 40
+let PROT_EXEC : int = 4
 [<Literal>]
-let PF_WANPIPE = 25
+let PROT_GROWSDOWN : int = 16777216
 [<Literal>]
-let PF_X25 = 9
+let PROT_GROWSUP : int = 33554432
 [<Literal>]
-let PF_XDP = 44
+let PROT_NONE : int = 0
 [<Literal>]
-let SOL_AAL = 265
+let PROT_READ : int = 1
 [<Literal>]
-let SOL_ALG = 279
+let PROT_WRITE : int = 2
 [<Literal>]
-let SOL_ATM = 264
+let AF_ALG : int = 38
 [<Literal>]
-let SOL_BLUETOOTH = 274
+let AF_APPLETALK : int = 5
 [<Literal>]
-let SOL_CAIF = 278
+let AF_ASH : int = 18
 [<Literal>]
-let SOL_DCCP = 269
+let AF_ATMPVC : int = 8
 [<Literal>]
-let SOL_DECNET = 261
+let AF_ATMSVC : int = 20
 [<Literal>]
-let SOL_IRDA = 266
+let AF_AX25 : int = 3
 [<Literal>]
-let SOL_IUCV = 277
+let AF_BLUETOOTH : int = 31
 [<Literal>]
-let SOL_KCM = 281
+let AF_BRIDGE : int = 7
 [<Literal>]
-let SOL_LLC = 268
+let AF_CAIF : int = 37
 [<Literal>]
-let SOL_MCTP = 285
+let AF_CAN : int = 29
 [<Literal>]
-let SOL_MPTCP = 284
+let AF_DECnet : int = 12
 [<Literal>]
-let SOL_NETBEUI = 267
+let AF_ECONET : int = 19
 [<Literal>]
-let SOL_NETLINK = 270
+let AF_FILE : int = 1
 [<Literal>]
-let SOL_NFC = 280
+let AF_IB : int = 27
 [<Literal>]
-let SOL_PACKET = 263
+let AF_IEEE802154 : int = 36
 [<Literal>]
-let SOL_PNPIPE = 275
+let AF_INET : int = 2
 [<Literal>]
-let SOL_PPPOL2TP = 273
+let AF_INET6 : int = 10
 [<Literal>]
-let SOL_RAW = 255
+let AF_IPX : int = 4
 [<Literal>]
-let SOL_RDS = 276
+let AF_IRDA : int = 23
 [<Literal>]
-let SOL_RXRPC = 272
+let AF_ISDN : int = 34
 [<Literal>]
-let SOL_SMC = 286
+let AF_IUCV : int = 32
 [<Literal>]
-let SOL_SOCKET = 1
+let AF_KCM : int = 41
 [<Literal>]
-let SOL_TIPC = 271
+let AF_KEY : int = 15
 [<Literal>]
-let SOL_TLS = 282
+let AF_LLC : int = 26
 [<Literal>]
-let SOL_VSOCK = 287
+let AF_LOCAL : int = 1
 [<Literal>]
-let SOL_X25 = 262
+let AF_MAX : int = 46
 [<Literal>]
-let SOL_XDP = 283
+let AF_MCTP : int = 45
 [<Literal>]
-let SO_ACCEPTCONN = 30
+let AF_MPLS : int = 28
 [<Literal>]
-let SO_ATTACH_BPF = 50
+let AF_NETBEUI : int = 13
 [<Literal>]
-let SO_ATTACH_FILTER = 26
+let AF_NETLINK : int = 16
 [<Literal>]
-let SO_ATTACH_REUSEPORT_CBPF = 51
+let AF_NETROM : int = 6
 [<Literal>]
-let SO_ATTACH_REUSEPORT_EBPF = 52
+let AF_NFC : int = 39
 [<Literal>]
-let SO_BINDTODEVICE = 25
+let AF_PACKET : int = 17
 [<Literal>]
-let SO_BINDTOIFINDEX = 62
+let AF_PHONET : int = 35
 [<Literal>]
-let SO_BPF_EXTENSIONS = 48
+let AF_PPPOX : int = 24
 [<Literal>]
-let SO_BROADCAST = 6
+let AF_QIPCRTR : int = 42
 [<Literal>]
-let SO_BSDCOMPAT = 14
+let AF_RDS : int = 21
 [<Literal>]
-let SO_BUF_LOCK = 72
+let AF_ROSE : int = 11
 [<Literal>]
-let SO_BUSY_POLL = 46
+let AF_ROUTE : int = 16
 [<Literal>]
-let SO_BUSY_POLL_BUDGET = 70
+let AF_RXRPC : int = 33
 [<Literal>]
-let SO_CNX_ADVICE = 53
+let AF_SECURITY : int = 14
 [<Literal>]
-let SO_COOKIE = 57
+let AF_SMC : int = 43
 [<Literal>]
-let SO_DEBUG = 1
+let AF_SNA : int = 22
 [<Literal>]
-let SO_DETACH_FILTER = 27
+let AF_TIPC : int = 30
 [<Literal>]
-let SO_DETACH_REUSEPORT_BPF = 68
+let AF_UNIX : int = 1
 [<Literal>]
-let SO_DEVMEM_DMABUF = 79
+let AF_UNSPEC : int = 0
 [<Literal>]
-let SO_DEVMEM_DONTNEED = 80
+let AF_VSOCK : int = 40
 [<Literal>]
-let SO_DEVMEM_LINEAR = 78
+let AF_WANPIPE : int = 25
 [<Literal>]
-let SO_DOMAIN = 39
+let AF_X25 : int = 9
 [<Literal>]
-let SO_DONTROUTE = 5
+let AF_XDP : int = 44
 [<Literal>]
-let SO_ERROR = 4
+let FD_SETSIZE : int = 1024
 [<Literal>]
-let SO_INCOMING_CPU = 49
+let MSG_BATCH : int = 262144
 [<Literal>]
-let SO_INCOMING_NAPI_ID = 56
+let MSG_CMSG_CLOEXEC : int = 1073741824
 [<Literal>]
-let SO_INQ = 84
+let MSG_CONFIRM : int = 2048
 [<Literal>]
-let SO_KEEPALIVE = 9
+let MSG_CTRUNC : int = 8
 [<Literal>]
-let SO_LINGER = 13
+let MSG_DONTROUTE : int = 4
 [<Literal>]
-let SO_LOCK_FILTER = 44
+let MSG_DONTWAIT : int = 64
 [<Literal>]
-let SO_MARK = 36
+let MSG_EOR : int = 128
 [<Literal>]
-let SO_MAX_PACING_RATE = 47
+let MSG_ERRQUEUE : int = 8192
 [<Literal>]
-let SO_MEMINFO = 55
+let MSG_FASTOPEN : int = 536870912
 [<Literal>]
-let SO_NETNS_COOKIE = 71
+let MSG_FIN : int = 512
 [<Literal>]
-let SO_NOFCS = 43
+let MSG_MORE : int = 32768
 [<Literal>]
-let SO_NO_CHECK = 11
+let MSG_NOSIGNAL : int = 16384
 [<Literal>]
-let SO_OOBINLINE = 10
+let MSG_OOB : int = 1
 [<Literal>]
-let SO_PASSCRED = 16
+let MSG_PEEK : int = 2
 [<Literal>]
-let SO_PASSPIDFD = 76
+let MSG_PROXY : int = 16
 [<Literal>]
-let SO_PASSRIGHTS = 83
+let MSG_RST : int = 4096
 [<Literal>]
-let SO_PASSSEC = 34
+let MSG_SOCK_DEVMEM : int = 33554432
 [<Literal>]
-let SO_PEEK_OFF = 42
+let MSG_SYN : int = 1024
 [<Literal>]
-let SO_PEERCRED = 17
+let MSG_TRUNC : int = 32
 [<Literal>]
-let SO_PEERGROUPS = 59
+let MSG_WAITALL : int = 256
 [<Literal>]
-let SO_PEERNAME = 28
+let MSG_WAITFORONE : int = 65536
 [<Literal>]
-let SO_PEERPIDFD = 77
+let MSG_ZEROCOPY : int = 67108864
 [<Literal>]
-let SO_PEERSEC = 31
+let PF_ALG : int = 38
 [<Literal>]
-let SO_PREFER_BUSY_POLL = 69
+let PF_APPLETALK : int = 5
 [<Literal>]
-let SO_PRIORITY = 12
+let PF_ASH : int = 18
 [<Literal>]
-let SO_PROTOCOL = 38
+let PF_ATMPVC : int = 8
 [<Literal>]
-let SO_RCVBUF = 8
+let PF_ATMSVC : int = 20
 [<Literal>]
-let SO_RCVBUFFORCE = 33
+let PF_AX25 : int = 3
 [<Literal>]
-let SO_RCVLOWAT = 18
+let PF_BLUETOOTH : int = 31
 [<Literal>]
-let SO_RCVMARK = 75
+let PF_BRIDGE : int = 7
 [<Literal>]
-let SO_RCVPRIORITY = 82
+let PF_CAIF : int = 37
 [<Literal>]
-let SO_RCVTIMEO_NEW = 66
+let PF_CAN : int = 29
 [<Literal>]
-let SO_RCVTIMEO_OLD = 20
+let PF_DECnet : int = 12
 [<Literal>]
-let SO_RESERVE_MEM = 73
+let PF_ECONET : int = 19
 [<Literal>]
-let SO_REUSEADDR = 2
+let PF_FILE : int = 1
 [<Literal>]
-let SO_REUSEPORT = 15
+let PF_IB : int = 27
 [<Literal>]
-let SO_RIGHTS_NOTRUNC = 85
+let PF_IEEE802154 : int = 36
 [<Literal>]
-let SO_RXQ_OVFL = 40
+let PF_INET : int = 2
 [<Literal>]
-let SO_SECURITY_AUTHENTICATION = 22
+let PF_INET6 : int = 10
 [<Literal>]
-let SO_SECURITY_ENCRYPTION_NETWORK = 24
+let PF_IPX : int = 4
 [<Literal>]
-let SO_SECURITY_ENCRYPTION_TRANSPORT = 23
+let PF_IRDA : int = 23
 [<Literal>]
-let SO_SELECT_ERR_QUEUE = 45
+let PF_ISDN : int = 34
 [<Literal>]
-let SO_SNDBUF = 7
+let PF_IUCV : int = 32
 [<Literal>]
-let SO_SNDBUFFORCE = 32
+let PF_KCM : int = 41
 [<Literal>]
-let SO_SNDLOWAT = 19
+let PF_KEY : int = 15
 [<Literal>]
-let SO_SNDTIMEO_NEW = 67
+let PF_LLC : int = 26
 [<Literal>]
-let SO_SNDTIMEO_OLD = 21
+let PF_LOCAL : int = 1
 [<Literal>]
-let SO_TIMESTAMPING_NEW = 65
+let PF_MAX : int = 46
 [<Literal>]
-let SO_TIMESTAMPING_OLD = 37
+let PF_MCTP : int = 45
 [<Literal>]
-let SO_TIMESTAMPNS_NEW = 64
+let PF_MPLS : int = 28
 [<Literal>]
-let SO_TIMESTAMPNS_OLD = 35
+let PF_NETBEUI : int = 13
 [<Literal>]
-let SO_TIMESTAMP_NEW = 63
+let PF_NETLINK : int = 16
 [<Literal>]
-let SO_TIMESTAMP_OLD = 29
+let PF_NETROM : int = 6
 [<Literal>]
-let SO_TXREHASH = 74
+let PF_NFC : int = 39
 [<Literal>]
-let SO_TXTIME = 61
+let PF_PACKET : int = 17
 [<Literal>]
-let SO_TYPE = 3
+let PF_PHONET : int = 35
 [<Literal>]
-let SO_WIFI_STATUS = 41
+let PF_PPPOX : int = 24
 [<Literal>]
-let SO_ZEROCOPY = 60
+let PF_QIPCRTR : int = 42
 [<Literal>]
-let SOCK_IOC_TYPE = 137
+let PF_RDS : int = 21
 [<Literal>]
-let POLLERR = 8
+let PF_ROSE : int = 11
 [<Literal>]
-let POLLHUP = 16
+let PF_ROUTE : int = 16
 [<Literal>]
-let POLLIN = 1
+let PF_RXRPC : int = 33
 [<Literal>]
-let POLLNVAL = 32
+let PF_SECURITY : int = 14
 [<Literal>]
-let POLLOUT = 4
+let PF_SMC : int = 43
 [<Literal>]
-let POLLPRI = 2
+let PF_SNA : int = 22
 [<Literal>]
-let POLLRDBAND = 128
+let PF_TIPC : int = 30
 [<Literal>]
-let POLLRDNORM = 64
+let PF_UNIX : int = 1
 [<Literal>]
-let POLLWRBAND = 512
+let PF_UNSPEC : int = 0
 [<Literal>]
-let POLLWRNORM = 256
+let PF_VSOCK : int = 40
 [<Literal>]
-let RTLD_BINDING_MASK = 3
+let PF_WANPIPE : int = 25
 [<Literal>]
-let RTLD_DEEPBIND = 8
+let PF_X25 : int = 9
 [<Literal>]
-let RTLD_GLOBAL = 256
+let PF_XDP : int = 44
 [<Literal>]
-let RTLD_LAZY = 1
+let SHUT_RD : int = 0
 [<Literal>]
-let RTLD_LOCAL = 0
+let SHUT_RDWR : int = 2
 [<Literal>]
-let RTLD_NODELETE = 4096
+let SHUT_WR : int = 1
 [<Literal>]
-let RTLD_NOLOAD = 4
+let SOCK_CLOEXEC : int = 524288
 [<Literal>]
-let RTLD_NOW = 2
+let SOCK_DCCP : int = 6
+[<Literal>]
+let SOCK_DGRAM : int = 2
+[<Literal>]
+let SOCK_NONBLOCK : int = 2048
+[<Literal>]
+let SOCK_PACKET : int = 10
+[<Literal>]
+let SOCK_RAW : int = 3
+[<Literal>]
+let SOCK_RDM : int = 4
+[<Literal>]
+let SOCK_SEQPACKET : int = 5
+[<Literal>]
+let SOCK_STREAM : int = 1
+[<Literal>]
+let SOL_AAL : int = 265
+[<Literal>]
+let SOL_ALG : int = 279
+[<Literal>]
+let SOL_ATM : int = 264
+[<Literal>]
+let SOL_BLUETOOTH : int = 274
+[<Literal>]
+let SOL_CAIF : int = 278
+[<Literal>]
+let SOL_DCCP : int = 269
+[<Literal>]
+let SOL_DECNET : int = 261
+[<Literal>]
+let SOL_IRDA : int = 266
+[<Literal>]
+let SOL_IUCV : int = 277
+[<Literal>]
+let SOL_KCM : int = 281
+[<Literal>]
+let SOL_LLC : int = 268
+[<Literal>]
+let SOL_MCTP : int = 285
+[<Literal>]
+let SOL_MPTCP : int = 284
+[<Literal>]
+let SOL_NETBEUI : int = 267
+[<Literal>]
+let SOL_NETLINK : int = 270
+[<Literal>]
+let SOL_NFC : int = 280
+[<Literal>]
+let SOL_PACKET : int = 263
+[<Literal>]
+let SOL_PNPIPE : int = 275
+[<Literal>]
+let SOL_PPPOL2TP : int = 273
+[<Literal>]
+let SOL_RAW : int = 255
+[<Literal>]
+let SOL_RDS : int = 276
+[<Literal>]
+let SOL_RXRPC : int = 272
+[<Literal>]
+let SOL_SMC : int = 286
+[<Literal>]
+let SOL_SOCKET : int = 1
+[<Literal>]
+let SOL_TIPC : int = 271
+[<Literal>]
+let SOL_TLS : int = 282
+[<Literal>]
+let SOL_VSOCK : int = 287
+[<Literal>]
+let SOL_X25 : int = 262
+[<Literal>]
+let SOL_XDP : int = 283
+[<Literal>]
+let SOMAXCONN : int = 4096
+[<Literal>]
+let SO_ACCEPTCONN : int = 30
+[<Literal>]
+let SO_ATTACH_BPF : int = 50
+[<Literal>]
+let SO_ATTACH_FILTER : int = 26
+[<Literal>]
+let SO_ATTACH_REUSEPORT_CBPF : int = 51
+[<Literal>]
+let SO_ATTACH_REUSEPORT_EBPF : int = 52
+[<Literal>]
+let SO_BINDTODEVICE : int = 25
+[<Literal>]
+let SO_BINDTOIFINDEX : int = 62
+[<Literal>]
+let SO_BPF_EXTENSIONS : int = 48
+[<Literal>]
+let SO_BROADCAST : int = 6
+[<Literal>]
+let SO_BSDCOMPAT : int = 14
+[<Literal>]
+let SO_BUF_LOCK : int = 72
+[<Literal>]
+let SO_BUSY_POLL : int = 46
+[<Literal>]
+let SO_BUSY_POLL_BUDGET : int = 70
+[<Literal>]
+let SO_CNX_ADVICE : int = 53
+[<Literal>]
+let SO_COOKIE : int = 57
+[<Literal>]
+let SO_DEBUG : int = 1
+[<Literal>]
+let SO_DETACH_BPF : int = 27
+[<Literal>]
+let SO_DETACH_FILTER : int = 27
+[<Literal>]
+let SO_DETACH_REUSEPORT_BPF : int = 68
+[<Literal>]
+let SO_DEVMEM_DMABUF : int = 79
+[<Literal>]
+let SO_DEVMEM_DONTNEED : int = 80
+[<Literal>]
+let SO_DEVMEM_LINEAR : int = 78
+[<Literal>]
+let SO_DOMAIN : int = 39
+[<Literal>]
+let SO_DONTROUTE : int = 5
+[<Literal>]
+let SO_ERROR : int = 4
+[<Literal>]
+let SO_GET_FILTER : int = 26
+[<Literal>]
+let SO_INCOMING_CPU : int = 49
+[<Literal>]
+let SO_INCOMING_NAPI_ID : int = 56
+[<Literal>]
+let SO_INQ : int = 84
+[<Literal>]
+let SO_KEEPALIVE : int = 9
+[<Literal>]
+let SO_LINGER : int = 13
+[<Literal>]
+let SO_LOCK_FILTER : int = 44
+[<Literal>]
+let SO_MARK : int = 36
+[<Literal>]
+let SO_MAX_PACING_RATE : int = 47
+[<Literal>]
+let SO_MEMINFO : int = 55
+[<Literal>]
+let SO_NETNS_COOKIE : int = 71
+[<Literal>]
+let SO_NOFCS : int = 43
+[<Literal>]
+let SO_NO_CHECK : int = 11
+[<Literal>]
+let SO_OOBINLINE : int = 10
+[<Literal>]
+let SO_PASSCRED : int = 16
+[<Literal>]
+let SO_PASSPIDFD : int = 76
+[<Literal>]
+let SO_PASSRIGHTS : int = 83
+[<Literal>]
+let SO_PASSSEC : int = 34
+[<Literal>]
+let SO_PEEK_OFF : int = 42
+[<Literal>]
+let SO_PEERCRED : int = 17
+[<Literal>]
+let SO_PEERGROUPS : int = 59
+[<Literal>]
+let SO_PEERNAME : int = 28
+[<Literal>]
+let SO_PEERPIDFD : int = 77
+[<Literal>]
+let SO_PEERSEC : int = 31
+[<Literal>]
+let SO_PREFER_BUSY_POLL : int = 69
+[<Literal>]
+let SO_PRIORITY : int = 12
+[<Literal>]
+let SO_PROTOCOL : int = 38
+[<Literal>]
+let SO_RCVBUF : int = 8
+[<Literal>]
+let SO_RCVBUFFORCE : int = 33
+[<Literal>]
+let SO_RCVLOWAT : int = 18
+[<Literal>]
+let SO_RCVMARK : int = 75
+[<Literal>]
+let SO_RCVPRIORITY : int = 82
+[<Literal>]
+let SO_RCVTIMEO : int = 20
+[<Literal>]
+let SO_RCVTIMEO_NEW : int = 66
+[<Literal>]
+let SO_RCVTIMEO_OLD : int = 20
+[<Literal>]
+let SO_RESERVE_MEM : int = 73
+[<Literal>]
+let SO_REUSEADDR : int = 2
+[<Literal>]
+let SO_REUSEPORT : int = 15
+[<Literal>]
+let SO_RIGHTS_NOTRUNC : int = 85
+[<Literal>]
+let SO_RXQ_OVFL : int = 40
+[<Literal>]
+let SO_SECURITY_AUTHENTICATION : int = 22
+[<Literal>]
+let SO_SECURITY_ENCRYPTION_NETWORK : int = 24
+[<Literal>]
+let SO_SECURITY_ENCRYPTION_TRANSPORT : int = 23
+[<Literal>]
+let SO_SELECT_ERR_QUEUE : int = 45
+[<Literal>]
+let SO_SNDBUF : int = 7
+[<Literal>]
+let SO_SNDBUFFORCE : int = 32
+[<Literal>]
+let SO_SNDLOWAT : int = 19
+[<Literal>]
+let SO_SNDTIMEO : int = 21
+[<Literal>]
+let SO_SNDTIMEO_NEW : int = 67
+[<Literal>]
+let SO_SNDTIMEO_OLD : int = 21
+[<Literal>]
+let SO_TIMESTAMP : int = 29
+[<Literal>]
+let SO_TIMESTAMPING : int = 37
+[<Literal>]
+let SO_TIMESTAMPING_NEW : int = 65
+[<Literal>]
+let SO_TIMESTAMPING_OLD : int = 37
+[<Literal>]
+let SO_TIMESTAMPNS : int = 35
+[<Literal>]
+let SO_TIMESTAMPNS_NEW : int = 64
+[<Literal>]
+let SO_TIMESTAMPNS_OLD : int = 35
+[<Literal>]
+let SO_TIMESTAMP_NEW : int = 63
+[<Literal>]
+let SO_TIMESTAMP_OLD : int = 29
+[<Literal>]
+let SO_TXREHASH : int = 74
+[<Literal>]
+let SO_TXTIME : int = 61
+[<Literal>]
+let SO_TYPE : int = 3
+[<Literal>]
+let SO_WIFI_STATUS : int = 41
+[<Literal>]
+let SO_ZEROCOPY : int = 60
+[<Literal>]
+let INADDR_ALLHOSTS_GROUP : int64 = 3758096385L
+[<Literal>]
+let INADDR_ALLRTRS_GROUP : int64 = 3758096386L
+[<Literal>]
+let INADDR_ALLSNOOPERS_GROUP : int64 = 3758096490L
+[<Literal>]
+let INADDR_ANY : int = 0
+[<Literal>]
+let INADDR_BROADCAST : int64 = 4294967295L
+[<Literal>]
+let INADDR_DUMMY : int64 = 3221225480L
+[<Literal>]
+let INADDR_LOOPBACK : int = 2130706433
+[<Literal>]
+let INADDR_MAX_LOCAL_GROUP : int64 = 3758096639L
+[<Literal>]
+let INADDR_NONE : int64 = 4294967295L
+[<Literal>]
+let INADDR_UNSPEC_GROUP : int64 = 3758096384L
+[<Literal>]
+let INET_ADDRSTRLEN : int = 16
+[<Literal>]
+let IPPROTO_AGGFRAG : int = 144
+[<Literal>]
+let IPPROTO_AH : int = 51
+[<Literal>]
+let IPPROTO_BEETPH : int = 94
+[<Literal>]
+let IPPROTO_COMP : int = 108
+[<Literal>]
+let IPPROTO_DCCP : int = 33
+[<Literal>]
+let IPPROTO_DSTOPTS : int = 60
+[<Literal>]
+let IPPROTO_EGP : int = 8
+[<Literal>]
+let IPPROTO_ENCAP : int = 98
+[<Literal>]
+let IPPROTO_ESP : int = 50
+[<Literal>]
+let IPPROTO_ETHERNET : int = 143
+[<Literal>]
+let IPPROTO_FRAGMENT : int = 44
+[<Literal>]
+let IPPROTO_GRE : int = 47
+[<Literal>]
+let IPPROTO_HOPOPTS : int = 0
+[<Literal>]
+let IPPROTO_ICMP : int = 1
+[<Literal>]
+let IPPROTO_ICMPV6 : int = 58
+[<Literal>]
+let IPPROTO_IDP : int = 22
+[<Literal>]
+let IPPROTO_IGMP : int = 2
+[<Literal>]
+let IPPROTO_IP : int = 0
+[<Literal>]
+let IPPROTO_IPIP : int = 4
+[<Literal>]
+let IPPROTO_IPV6 : int = 41
+[<Literal>]
+let IPPROTO_L2TP : int = 115
+[<Literal>]
+let IPPROTO_MH : int = 135
+[<Literal>]
+let IPPROTO_MPLS : int = 137
+[<Literal>]
+let IPPROTO_MPTCP : int = 262
+[<Literal>]
+let IPPROTO_MTP : int = 92
+[<Literal>]
+let IPPROTO_NONE : int = 59
+[<Literal>]
+let IPPROTO_PIM : int = 103
+[<Literal>]
+let IPPROTO_PUP : int = 12
+[<Literal>]
+let IPPROTO_RAW : int = 255
+[<Literal>]
+let IPPROTO_ROUTING : int = 43
+[<Literal>]
+let IPPROTO_RSVP : int = 46
+[<Literal>]
+let IPPROTO_SCTP : int = 132
+[<Literal>]
+let IPPROTO_SMC : int = 256
+[<Literal>]
+let IPPROTO_TCP : int = 6
+[<Literal>]
+let IPPROTO_TP : int = 29
+[<Literal>]
+let IPPROTO_UDP : int = 17
+[<Literal>]
+let IPPROTO_UDPLITE : int = 136
+[<Literal>]
+let SOL_ICMPV6 : int = 58
+[<Literal>]
+let SOL_IP : int = 0
+[<Literal>]
+let SOL_IPV6 : int = 41
+[<Literal>]
+let AI_ADDRCONFIG : int = 32
+[<Literal>]
+let AI_ALL : int = 16
+[<Literal>]
+let AI_CANONNAME : int = 2
+[<Literal>]
+let AI_NUMERICHOST : int = 4
+[<Literal>]
+let AI_NUMERICSERV : int = 1024
+[<Literal>]
+let AI_PASSIVE : int = 1
+[<Literal>]
+let AI_V4MAPPED : int = 8
+[<Literal>]
+let EAI_AGAIN : int = -3
+[<Literal>]
+let EAI_BADFLAGS : int = -1
+[<Literal>]
+let EAI_FAIL : int = -4
+[<Literal>]
+let EAI_FAMILY : int = -6
+[<Literal>]
+let EAI_MEMORY : int = -10
+[<Literal>]
+let EAI_NONAME : int = -2
+[<Literal>]
+let EAI_OVERFLOW : int = -12
+[<Literal>]
+let EAI_SERVICE : int = -8
+[<Literal>]
+let EAI_SOCKTYPE : int = -7
+[<Literal>]
+let EAI_SYSTEM : int = -11
+[<Literal>]
+let NI_DGRAM : int = 16
+[<Literal>]
+let NI_MAXHOST : int = 1025
+[<Literal>]
+let NI_MAXSERV : int = 32
+[<Literal>]
+let NI_NAMEREQD : int = 8
+[<Literal>]
+let NI_NOFQDN : int = 4
+[<Literal>]
+let NI_NUMERICHOST : int = 1
+[<Literal>]
+let NI_NUMERICSERV : int = 2
+[<Literal>]
+let S_IEXEC : int = 64
+[<Literal>]
+let S_IREAD : int = 256
+[<Literal>]
+let S_IWRITE : int = 128
+[<Literal>]
+let SOCK_IOC_TYPE : int = 137
+[<Literal>]
+let POLLERR : int = 8
+[<Literal>]
+let POLLHUP : int = 16
+[<Literal>]
+let POLLIN : int = 1
+[<Literal>]
+let POLLNVAL : int = 32
+[<Literal>]
+let POLLOUT : int = 4
+[<Literal>]
+let POLLPRI : int = 2
+[<Literal>]
+let POLLRDBAND : int = 128
+[<Literal>]
+let POLLRDNORM : int = 64
+[<Literal>]
+let POLLWRBAND : int = 512
+[<Literal>]
+let POLLWRNORM : int = 256
+[<Literal>]
+let RTLD_BINDING_MASK : int = 3
+[<Literal>]
+let RTLD_DEEPBIND : int = 8
+[<Literal>]
+let RTLD_GLOBAL : int = 256
+[<Literal>]
+let RTLD_LAZY : int = 1
+[<Literal>]
+let RTLD_LOCAL : int = 0
+[<Literal>]
+let RTLD_NODELETE : int = 4096
+[<Literal>]
+let RTLD_NOLOAD : int = 4
+[<Literal>]
+let RTLD_NOW : int = 2
+
+// Macros emitted as no constant (name: kind)
+//   MAP_FAILED: cast to data pointer type void*
+//   FD_CLR: function-like macro
+//   FD_ISSET: function-like macro
+//   FD_SET: function-like macro
+//   FD_ZERO: function-like macro
+//   S_ISBLK: function-like macro
+//   S_ISCHR: function-like macro
+//   S_ISDIR: function-like macro
+//   S_ISFIFO: function-like macro
+//   S_ISLNK: function-like macro
+//   S_ISREG: function-like macro
+//   S_ISSOCK: function-like macro
+//   RTLD_DEFAULT: cast to data pointer type void*
+//   RTLD_NEXT: cast to data pointer type void*

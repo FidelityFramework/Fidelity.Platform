@@ -5,6 +5,10 @@ headers = [
     "/usr/include/fcntl.h",
     "/usr/include/sys/mman.h",
     "/usr/include/sys/socket.h",
+    "/usr/include/sys/un.h",
+    "/usr/include/netinet/in.h",
+    "/usr/include/arpa/inet.h",
+    "/usr/include/netdb.h",
     "/usr/include/sys/stat.h",
     "/usr/include/sys/ioctl.h",
     "/usr/include/poll.h",
@@ -17,6 +21,7 @@ macro_prefixes = [
     "O_", "F_", "FD_",
     "PROT_", "MAP_", "MS_", "MADV_", "MREMAP_",
     "AF_", "PF_", "SOCK_", "SOL_", "SO_", "SHUT_", "MSG_",
+    "IPPROTO_", "INADDR_", "INET_", "AI_", "NI_", "EAI_", "SOMAXCONN",
     "POLL", "EPOLL",
     "S_I", "S_IS",
     "RTLD_",
@@ -33,6 +38,24 @@ default = "errno"
 
 [options]
 opaque_handles = false
+c_header_mode = true
+descriptor_only_dependencies = true
+generate_descriptors = true
+abi_critical_structs = [
+    "struct sockaddr",
+    "struct sockaddr_un",
+    "struct sockaddr_in",
+    "struct sockaddr_in6",
+    "struct addrinfo",
+    "struct linger",
+    "struct pollfd",
+    "struct msghdr",
+    "struct cmsghdr",
+    "struct iovec",
+    "struct timespec",
+    "struct stat",
+    "struct flock"
+]
 
 [[options.flexible_arrays]]
 record = "cmsghdr"
@@ -77,7 +100,10 @@ functions = [
     "setsockopt", "getsockopt",
     "shutdown",
     "getpeername", "getsockname",
-    "poll"
+    "poll",
+    "htons", "htonl", "ntohs", "ntohl",
+    "inet_pton", "inet_ntop",
+    "getaddrinfo", "freeaddrinfo", "gai_strerror", "getnameinfo"
 ]
 
 [[namespace]]
