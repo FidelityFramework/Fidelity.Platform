@@ -12,7 +12,7 @@ open BAREWire.Descriptors
 let socket (domain: int) (``type``: int) (protocol: int) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `socket` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+/// ABI descriptor of `socket` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let socketDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "socket"
@@ -24,7 +24,20 @@ let socketDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Undeclared }
+          OwnershipTransfer = CallerOwns }
+    @>
+
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let socketResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.Socket.socket"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.socket.fd-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 socket(2)" }
+          Lower = Constant (-1)
+          Upper = Constant 2147483647 }
     @>
 
 /// Create two new sockets, of type TYPE in domain DOMAIN and using protocol PROTOCOL, which are connected to each other, and put file descriptors for them in FDS[0] and FDS[1].  If PROTOCOL is zero, one will be chosen automatically.  Returns 0 on success, -1 for errors.
@@ -50,6 +63,19 @@ let socketpairDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = Undeclared }
     @>
 
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let socketpairResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.Socket.socketpair"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.socketpair.status-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 socketpair(2)" }
+          Lower = Constant (-1)
+          Upper = Constant 0 }
+    @>
+
 /// Give the socket FD the local address ADDR (which is LEN bytes long).
 ///
 /// C signature: int bind(int __fd, const struct sockaddr * __addr, socklen_t __len)
@@ -70,6 +96,19 @@ let bindDescriptor : Expr<FunctionDescriptor> =
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
+    @>
+
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let bindResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.Socket.bind"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.bind.status-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 bind(2)" }
+          Lower = Constant (-1)
+          Upper = Constant 0 }
     @>
 
 /// Put the local address of FD into *ADDR and its length in *LEN.
@@ -94,6 +133,19 @@ let getsocknameDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = Undeclared }
     @>
 
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let getsocknameResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.Socket.getsockname"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.getsockname.status-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 getsockname(2)" }
+          Lower = Constant (-1)
+          Upper = Constant 0 }
+    @>
+
 /// Open a connection on socket FD to peer at ADDR (which LEN bytes long). For connectionless socket types, just set the default address to send to and the only address from which to accept transmissions. Return 0 on success, -1 for errors. This function is a cancellation point and therefore not marked with __THROW.
 ///
 /// C signature: int connect(int __fd, const struct sockaddr * __addr, socklen_t __len)
@@ -114,6 +166,19 @@ let connectDescriptor : Expr<FunctionDescriptor> =
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
+    @>
+
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let connectResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.Socket.connect"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.connect.status-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 connect(2)" }
+          Lower = Constant (-1)
+          Upper = Constant 0 }
     @>
 
 /// Put the address of the peer connected to socket FD into *ADDR (which is *LEN bytes long), and its actual length into *LEN.
@@ -138,6 +203,19 @@ let getpeernameDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = Undeclared }
     @>
 
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let getpeernameResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.Socket.getpeername"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.getpeername.status-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 getpeername(2)" }
+          Lower = Constant (-1)
+          Upper = Constant 0 }
+    @>
+
 /// Send N bytes of BUF to socket FD.  Returns the number sent or -1. This function is a cancellation point and therefore not marked with __THROW.
 ///
 /// C signature: ssize_t send(int __fd, const void * __buf, size_t __n, int __flags)
@@ -159,6 +237,19 @@ let sendDescriptor : Expr<FunctionDescriptor> =
           ReturnType = Integer (Signed, 64) // width declared: ssize_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
+    @>
+
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let sendResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.Socket.send"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.send.relational-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 send(2)" }
+          Lower = Constant (-1)
+          Upper = Argument 2 }
     @>
 
 /// Read N bytes into BUF from socket FD. Returns the number read or -1 for errors. This function is a cancellation point and therefore not marked with __THROW.
@@ -207,6 +298,19 @@ let sendtoDescriptor : Expr<FunctionDescriptor> =
           ReturnType = Integer (Signed, 64) // width declared: ssize_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
+    @>
+
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let sendtoResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.Socket.sendto"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.sendto.relational-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 sendto(2)" }
+          Lower = Constant (-1)
+          Upper = Argument 2 }
     @>
 
 /// Read N bytes into BUF through socket FD. If ADDR is not NULL, fill in *ADDR_LEN bytes of it with the address of the sender, and store the actual size of the address in *ADDR_LEN. Returns the number of bytes read or -1 for errors. This function is a cancellation point and therefore not marked with __THROW.
@@ -296,6 +400,19 @@ let getsockoptDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = Undeclared }
     @>
 
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let getsockoptResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.Socket.getsockopt"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.getsockopt.status-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 getsockopt(2)" }
+          Lower = Constant (-1)
+          Upper = Constant 0 }
+    @>
+
 /// C signature: int setsockopt(int __fd, int __level, int __optname, const void * __optval, socklen_t __optlen)
 [<FidelityExtern("c", "setsockopt")>]
 let setsockopt (fd: int) (level: int) (optname: int) (optval: option<CHandle<unit>>) (optlen: int) : int =
@@ -316,6 +433,19 @@ let setsockoptDescriptor : Expr<FunctionDescriptor> =
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
+    @>
+
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let setsockoptResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.Socket.setsockopt"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.setsockopt.status-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 setsockopt(2)" }
+          Lower = Constant (-1)
+          Upper = Constant 0 }
     @>
 
 /// Prepare to accept connections on socket FD. N connection requests will be queued before further requests are refused. Returns 0 on success, -1 for errors.
@@ -339,6 +469,19 @@ let listenDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = Undeclared }
     @>
 
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let listenResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.Socket.listen"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.listen.status-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 listen(2)" }
+          Lower = Constant (-1)
+          Upper = Constant 0 }
+    @>
+
 /// Await a connection on socket FD. When a connection arrives, open a new socket to communicate with it, set *ADDR (which is *ADDR_LEN bytes long) to the address of the connecting peer and *ADDR_LEN to the address's actual length, and return the new socket's descriptor, or -1 for errors. This function is a cancellation point and therefore not marked with __THROW.
 ///
 /// C signature: int accept(int __fd, struct sockaddr *restrict __addr, socklen_t *restrict __addr_len)
@@ -346,7 +489,7 @@ let listenDescriptor : Expr<FunctionDescriptor> =
 let accept (fd: int) (addr: option<CHandle<sockaddr>>) (addr_len: option<CHandle<int>>) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `accept` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+/// ABI descriptor of `accept` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let acceptDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "accept"
@@ -358,7 +501,20 @@ let acceptDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Undeclared }
+          OwnershipTransfer = CallerOwns }
+    @>
+
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let acceptResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.Socket.accept"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.accept.fd-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 accept(2)" }
+          Lower = Constant (-1)
+          Upper = Constant 2147483647 }
     @>
 
 /// Shut down all or part of the connection open on socket FD. HOW determines what to shut down: SHUT_RD   = No more receptions; SHUT_WR   = No more transmissions; SHUT_RDWR = No more receptions or transmissions. Returns 0 on success, -1 for errors.
@@ -380,6 +536,19 @@ let shutdownDescriptor : Expr<FunctionDescriptor> =
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
+    @>
+
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let shutdownResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.Socket.shutdown"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.shutdown.status-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 shutdown(2)" }
+          Lower = Constant (-1)
+          Upper = Constant 0 }
     @>
 
 /// Functions to convert between host and network byte order. Please note that these functions normally take `unsigned long int' or `unsigned short int' values as arguments and also return them.  But this was a short-sighted decision since on different systems the types may have different representations but the values are always the same.
