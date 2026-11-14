@@ -220,7 +220,7 @@ let getpeernameResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: ssize_t send(int __fd, const void * __buf, size_t __n, int __flags)
 [<FidelityExtern("c", "send")>]
-let send (fd: int) (buf: option<CHandle<unit>>) (n: int) (flags: int) : int =
+let send (fd: int) (buf: ReadOnlyView<byte>) (n: int) (flags: int) : int =
     NativeDefault.zeroed ()
 
 /// ABI descriptor of `send` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
@@ -252,6 +252,20 @@ let sendResultRange : Expr<ResultRangeDescriptor> =
           Upper = Argument 2 }
     @>
 
+/// Read-only input buffer contract: call-bounded or owner-retained borrow over uncopied caller storage; requires independent source and discharge evidence.
+let sendReadOnlyBuffer1Descriptor : Expr<ReadOnlyBufferDescriptor> =
+    <@
+        { BAREWire.Descriptors.ReadOnlyBufferDescriptor.Binding = "Fidelity.Libc.Socket.send"
+          Parameter = 1
+          Extent = ExplicitCount 2
+          Content = RawBytes
+          Retention = DuringCall
+          Hypothesis =
+            { Identity = "libc.send.readonly-buffer"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 send(2)" } }
+    @>
+
 /// Read N bytes into BUF from socket FD. Returns the number read or -1 for errors. This function is a cancellation point and therefore not marked with __THROW.
 ///
 /// C signature: ssize_t recv(int __fd, void * __buf, size_t __n, int __flags)
@@ -279,7 +293,7 @@ let recvDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: ssize_t sendto(int __fd, const void * __buf, size_t __n, int __flags, const struct sockaddr * __addr, socklen_t __addr_len)
 [<FidelityExtern("c", "sendto")>]
-let sendto (fd: int) (buf: option<CHandle<unit>>) (n: int) (flags: int) (addr: option<CHandle<sockaddr>>) (addr_len: int) : int =
+let sendto (fd: int) (buf: ReadOnlyView<byte>) (n: int) (flags: int) (addr: option<CHandle<sockaddr>>) (addr_len: int) : int =
     NativeDefault.zeroed ()
 
 /// ABI descriptor of `sendto` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
@@ -311,6 +325,20 @@ let sendtoResultRange : Expr<ResultRangeDescriptor> =
               Source = "POSIX.1-2024 sendto(2)" }
           Lower = Constant (-1)
           Upper = Argument 2 }
+    @>
+
+/// Read-only input buffer contract: call-bounded or owner-retained borrow over uncopied caller storage; requires independent source and discharge evidence.
+let sendtoReadOnlyBuffer1Descriptor : Expr<ReadOnlyBufferDescriptor> =
+    <@
+        { BAREWire.Descriptors.ReadOnlyBufferDescriptor.Binding = "Fidelity.Libc.Socket.sendto"
+          Parameter = 1
+          Extent = ExplicitCount 2
+          Content = RawBytes
+          Retention = DuringCall
+          Hypothesis =
+            { Identity = "libc.sendto.readonly-buffer"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 sendto(2)" } }
     @>
 
 /// Read N bytes into BUF through socket FD. If ADDR is not NULL, fill in *ADDR_LEN bytes of it with the address of the sender, and store the actual size of the address in *ADDR_LEN. Returns the number of bytes read or -1 for errors. This function is a cancellation point and therefore not marked with __THROW.

@@ -365,3 +365,47 @@ let mkdiratDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = Undeclared }
     @>
 
+/// Rename file OLD to NEW.
+///
+/// C signature: int rename(const char * __old, const char * __new)
+[<FidelityExtern("c", "rename")>]
+let rename (old: CHandle<int>) (``new``: CHandle<int>) : int =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `rename` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let renameDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "rename"
+          Parameters =
+            [|
+              { Name = "old"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "new"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+
+/// Rename file OLD relative to OLDFD to NEW relative to NEWFD.
+///
+/// C signature: int renameat(int __oldfd, const char * __old, int __newfd, const char * __new)
+[<FidelityExtern("c", "renameat")>]
+let renameat (oldfd: int) (old: CHandle<int>) (newfd: int) (``new``: CHandle<int>) : int =
+    NativeDefault.zeroed ()
+
+/// ABI descriptor of `renameat` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+let renameatDescriptor : Expr<FunctionDescriptor> =
+    <@
+        { CName = "renameat"
+          Parameters =
+            [|
+              { Name = "oldfd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
+              { Name = "old"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+              { Name = "newfd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
+              { Name = "new"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
+            |]
+          ReturnType = Integer (Signed, 32) // width declared: int under LP64
+          CallingConvention = CDecl
+          OwnershipTransfer = Undeclared }
+    @>
+

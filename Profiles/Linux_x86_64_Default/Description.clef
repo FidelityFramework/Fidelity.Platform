@@ -23,6 +23,21 @@ let libcProcessLink: ProcessLinkContract = {
     ExportedLibrary = "Forbidden"
 }
 
+/// SQLite is linked at process startup and resolved as libsqlite3.so.0 on this profile.
+let sqliteProcessLink: ProcessLinkContract = {
+    Identity = "fidelity-linux-amd64-sqlite-process-link"
+    Version = "1"
+    Source = "Fidelity.Platform.Linux_x86_64.Description.sqliteProcessLink"
+    Library = "sqlite3"
+    Runtime = "libc"
+    Os = "linux"
+    Arch = "x86_64"
+    LoadAt = "ProcessStartup"
+    LiveUntil = "ProcessTermination"
+    Unloading = "Forbidden"
+    ExportedLibrary = "Forbidden"
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Buffers: the declared homes of the console's capacities.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -48,8 +63,8 @@ let consoleReadln: BufferSchema = {
 
 /// `Console.write`'s source: a `str` handed to write(2) with its own length,
 /// read from `rodata` when it is a literal. The write path allocates no
-/// buffer of its own, so the capacity is the `rodata` budget a literal is
-/// bounded by; program lifetime, read-only.
+/// buffer of its own. Its preserved 4096-byte console budget is bounded by
+/// `rodata`; program lifetime, read-only.
 let consoleWrite: BufferSchema = {
     Name = "consoleWrite"
     Schema = "str"
@@ -83,7 +98,7 @@ let description: PlatformDescription = {
         "arena: BAREWire docs/Arena_Design.md, the caller-provided 4096-byte scope arena"
         "heap: TASK_SIZE_MAX for 4-level paging, arch/x86/include/asm/page_64_types.h, with RLIMIT_DATA unlimited"
         "consoleReadln capacity: Console.READLINE_CAPACITY in Console.clef"
-        "section budgets: one page each, confirmed against HelloProof targets/helloworld (readelf -SW)"
+        "section budgets: one page each except 64 KiB rodata; HelloProof sizes confirmed with readelf -SW"
         "websocket unit: WebSocket/Server.clef MaxFrameSize"
     |]
     Limits = [||]

@@ -5,19 +5,46 @@ module Fidelity.Libc.Types
 open BAREWire.Hardware
 
 /// Opaque boundary marker; storage belongs to its declared handle or view.
-type addrinfo = private | Opaque_addrinfo
+type flock = private | Opaque_flock
 
 /// Opaque boundary marker; storage belongs to its declared handle or view.
-type msghdr = private | Opaque_msghdr
+type timespec = private | Opaque_timespec
 
 /// Opaque boundary marker; storage belongs to its declared handle or view.
-type pollfd = private | Opaque_pollfd
+type stat = private | Opaque_stat
+
+/// Opaque boundary marker; storage belongs to its declared handle or view.
+type iovec = private | Opaque_iovec
 
 /// Opaque boundary marker; storage belongs to its declared handle or view.
 type sockaddr = private | Opaque_sockaddr
 
 /// Opaque boundary marker; storage belongs to its declared handle or view.
-type stat = private | Opaque_stat
+type msghdr = private | Opaque_msghdr
+
+/// Opaque boundary marker; storage belongs to its declared handle or view.
+type cmsghdr = private | Opaque_cmsghdr
+
+/// Opaque boundary marker; storage belongs to its declared handle or view.
+type linger = private | Opaque_linger
+
+/// Opaque boundary marker; storage belongs to its declared handle or view.
+type sockaddr_un = private | Opaque_sockaddr_un
+
+/// Opaque boundary marker; storage belongs to its declared handle or view.
+type sockaddr_in = private | Opaque_sockaddr_in
+
+/// Opaque boundary marker; storage belongs to its declared handle or view.
+type sockaddr_in6 = private | Opaque_sockaddr_in6
+
+/// Opaque boundary marker; storage belongs to its declared handle or view.
+type addrinfo = private | Opaque_addrinfo
+
+/// Opaque boundary marker; storage belongs to its declared handle or view.
+type pollfd = private | Opaque_pollfd
+
+/// Opaque boundary marker; storage belongs to its declared handle or view.
+type FILE = private | Opaque_FILE
 
 /// C struct `flock`: layout measured (clang record layout dump).
 module flock =
