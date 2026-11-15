@@ -12,7 +12,35 @@ let core: TargetCore = {
     Representations = [|
         X86_64.repInt8; X86_64.repInt16; X86_64.repInt32; X86_64.repInt64
         X86_64.repUInt8; X86_64.repUInt16; X86_64.repUInt32; X86_64.repUInt64
+        X86_64.repFloat32; X86_64.repFloat64
     |]
+}
+
+let writeBound: Contract = {
+    Name = "write-bound"
+    Statement = "WriteFile reads at most count bytes from buf and returns the unsigned byte count written or -1 on error"
+    Logic = Logic.Assumed
+    Refs = [| "CWE-125" |]
+    Floor = -1
+    AtMost = "count"
+}
+
+let win32Write: Endpoint = {
+    Name = "write"
+    Location = EndpointKind.Symbol
+    Address = "WriteFile"
+    Contracts = [| writeBound |]
+    Signature = ""
+    Since = ""
+    Until = ""
+}
+
+let win32Console: BoundarySurface = {
+    Name = "win32-console"
+    Kind = SurfaceKind.HostApi
+    Endpoints = [| win32Write |]
+    Defaults = [||]
+    Contracts = [||]
 }
 
 let lifecycle: LifecycleFacts = {

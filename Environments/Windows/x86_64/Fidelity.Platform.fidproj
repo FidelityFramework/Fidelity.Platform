@@ -15,5 +15,5 @@ arch = "x86_64"
 architecture = { path = "../../../Hardware/Silicon/CPU/x86_64/Fidelity.Platform.fidproj" }
 
 [build]
-sources = ["Description.clef"]
+sources = ["Console.clef", "Description.clef"]
 output_kind = "library"

@@ -38,13 +38,26 @@ let stack: MemorySpace = {
     MapKind = ""; Since = ""; Until = ""
 }
 
+let consoleWrite: BufferSchema = {
+    Name = "consoleWrite"
+    Schema = "str"
+    Capacity = 4096
+    Framing = Framing.Fixed
+    Delimiter = -1
+    TrimDelimiter = false
+    Space = "rodata"
+    Lifetime = Lifetime.Program
+    Access = Access.ReadOnly
+    Slot = 0
+}
+
 let description: PlatformDescription = {
     Id = "cpu-windows-x86_64-console"
     DisplayName = "Windows AMD64 (Win32 scalar console)"
     Substrate = "CPU"
     Core = Some core
     ProgramLifetime = Some { Immutable = "rodata"; Mutable = Some "data" }
-    Spaces = [| rodata; data; stack |]; Surfaces = [||]; Buffers = [||]; Transports = [||]
+    Spaces = [| rodata; data; stack |]; Surfaces = [| win32Console |]; Buffers = [| consoleWrite |]; Transports = [||]
     Lifecycle = lifecycle
     Notes = [|
         "Entry ABI: no arguments, signed 32-bit exit status; startup calls main then Kernel32 ExitProcess."

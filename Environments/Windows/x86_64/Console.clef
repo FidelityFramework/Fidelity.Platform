@@ -1,0 +1,36 @@
+/// Console output operations for Windows AMD64 Win32 console programs.
+/// Writes explicitly borrow immutable string bytes with that string's extent.
+/// CCS/Baker settles storage, bounds and the selected Win32 WriteFile endpoint ABI.
+module Console
+
+/// Standard output stream selectors mapped by the Win32 Sys.write realization
+/// to GetStdHandle(STD_OUTPUT_HANDLE = -11) and GetStdHandle(STD_ERROR_HANDLE = -12).
+[<Literal>]
+let STDOUT = 1
+
+[<Literal>]
+let STDERR = 2
+
+/// Write a string to stdout.
+let write (s: string) : unit =
+    let _ = Sys.write STDOUT s.Bytes s.Length
+    ()
+
+/// Write a string to stdout followed by newline.
+let writeln (s: string) : unit =
+    write s
+    let newline = "\n"
+    let _ = Sys.write STDOUT newline.Bytes newline.Length
+    ()
+
+/// Write a string to stderr.
+let error (s: string) : unit =
+    let _ = Sys.write STDERR s.Bytes s.Length
+    ()
+
+/// Write a string to stderr followed by newline.
+let errorln (s: string) : unit =
+    error s
+    let newline = "\n"
+    let _ = Sys.write STDERR newline.Bytes newline.Length
+    ()
