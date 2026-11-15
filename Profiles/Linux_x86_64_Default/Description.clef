@@ -87,10 +87,10 @@ let description: PlatformDescription = {
     Substrate = "CPU"
     Core = Some core
     ProgramLifetime = Some { Immutable = "rodata"; Mutable = Some "data" }
-    Spaces = [| text; rodata; data; bss; stack; arena; heap |]
+    Spaces = [| text; rodata; data; bss; stack; arena; heap; hostShared; deviceUnified; fileMapped |]
     Surfaces = [| syscalls |]
-    Buffers = [| consoleReadln; consoleWrite |]
-    Transports = [| websocket; wayland |]
+    Buffers = [| consoleReadln; consoleWrite; sharedTensorTileHost; sharedTensorTileDevice; sharedTensorTileFile |]
+    Transports = [| websocket; wayland; posixSharedMemory |]
     Lifecycle = lifecycle
     Notes = [|
         "syscall numbers: arch/x86/entry/syscalls/syscall_64.tbl"
@@ -100,6 +100,7 @@ let description: PlatformDescription = {
         "consoleReadln capacity: Console.READLINE_CAPACITY in Console.clef"
         "section budgets: one page each except 64 KiB rodata; HelloProof sizes confirmed with readelf -SW"
         "websocket unit: WebSocket/Server.clef MaxFrameSize"
+        "shared buffers: POSIX mmap/munmap/msync/shm_open zero-copy regions in HostShared, DeviceUnified, and FileMapped (Farscape #122, #123)"
     |]
     Limits = [||]
 }

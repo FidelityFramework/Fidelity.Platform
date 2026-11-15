@@ -225,6 +225,8 @@ send = [1]
 sendto = [1]
 rename = [0, 1]
 renameat = [1, 3]
+shm_open = [0]
+shm_unlink = [0]
 
 [[options.bindings]]
 name = "fopen"
@@ -260,3 +262,29 @@ result_range = { identity = "libc.write.relational-result", version = "posix-1-2
 name = "pwrite"
 read_only_buffers = [{ parameter = 1, content = "bytes", extent = { count_parameter = 2 }, retention = { kind = "during_call" }, hypothesis = { identity = "libc.pwrite.readonly-buffer", version = "posix-1-2024", source = "POSIX.1-2024 pwrite(2)" } }]
 result_range = { identity = "libc.pwrite.relational-result", version = "posix-1-2024", source = "POSIX.1-2024 pwrite(2)", lower = { constant = -1 }, upper = { argument = 2 } }
+
+# --- Shared-memory mapping and POSIX shm contracts (Farscape#122 / #123 / #205, Fidelity.Platform#5) ---
+
+[[options.bindings]]
+name = "mmap"
+ownership = "caller_owns"
+
+[[options.bindings]]
+name = "munmap"
+ownership = "callee_owns"
+result_range = { identity = "libc.munmap.status-result", version = "posix-1-2024", source = "POSIX.1-2024 munmap(2)", lower = { constant = -1 }, upper = { constant = 0 } }
+
+[[options.bindings]]
+name = "msync"
+result_range = { identity = "libc.msync.status-result", version = "posix-1-2024", source = "POSIX.1-2024 msync(2)", lower = { constant = -1 }, upper = { constant = 0 } }
+
+[[options.bindings]]
+name = "shm_open"
+ownership = "caller_owns"
+read_only_buffers = [{ parameter = 0, content = "text", extent = { nul_terminated = true }, retention = { kind = "during_call" }, hypothesis = { identity = "libc.shm_open.name", version = "posix-1-2024", source = "POSIX.1-2024 shm_open(3)" } }]
+result_range = { identity = "libc.shm_open.fd-result", version = "posix-1-2024", source = "POSIX.1-2024 shm_open(3)", lower = { constant = -1 }, upper = { constant = 2147483647 } }
+
+[[options.bindings]]
+name = "shm_unlink"
+read_only_buffers = [{ parameter = 0, content = "text", extent = { nul_terminated = true }, retention = { kind = "during_call" }, hypothesis = { identity = "libc.shm_unlink.name", version = "posix-1-2024", source = "POSIX.1-2024 shm_unlink(3)" } }]
+result_range = { identity = "libc.shm_unlink.status-result", version = "posix-1-2024", source = "POSIX.1-2024 shm_unlink(3)", lower = { constant = -1 }, upper = { constant = 0 } }

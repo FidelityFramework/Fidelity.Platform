@@ -48,6 +48,53 @@ let writeBound: Contract = {
     AtMost = "count"
 }
 
+/// Negated Linux `MAX_ERRNO` floor (`-4095`) for kernel syscall error returns on x86-64.
+[<Literal>]
+let LinuxMaxErrnoNegated : int = -4095
+
+/// Maximum shared-memory transport unit in bytes (`65536` bytes = 16 pages at 4096-byte granularity).
+[<Literal>]
+let SharedMemoryMaxUnitBytes : int = 65536
+
+/// Undeclared transport rate sentinel (`0` Hz for demand-driven mappings).
+[<Literal>]
+let UndeclaredTransportRateHz : int = 0
+
+/// mmap(2): maps `length` bytes at a 4096-byte page-aligned boundary for the
+/// declared shared space and protection flags, or returns a negative errno
+/// (man 2 mmap; Farscape #122, #123).
+let mmapRegionContract: Contract = {
+    Name = "mmap-region"
+    Statement = "maps length bytes at a 4096-byte page-aligned boundary for the declared space and access permissions, or returns a negative errno"
+    Logic = Logic.Assumed
+    Refs = [| "CWE-119"; "CWE-787" |]
+    Floor = LinuxMaxErrnoNegated
+    AtMost = ""
+}
+
+/// munmap(2): unmaps the shared region [addr, addr + length) after all borrows
+/// and foreign library retentions have retired, returning 0 or a negative errno
+/// (man 2 munmap; Farscape #122, #123).
+let munmapReleaseContract: Contract = {
+    Name = "munmap-release"
+    Statement = "unmaps the page-aligned shared region of length bytes after all foreign library retentions retire and returns 0 or a negative errno"
+    Logic = Logic.Assumed
+    Refs = [| "CWE-416"; "CWE-401" |]
+    Floor = LinuxMaxErrnoNegated
+    AtMost = ""
+}
+
+/// msync(2): synchronizes a mapped shared region of `length` bytes with its
+/// backing object or filesystem, returning 0 or a negative errno (man 2 msync).
+let msyncCoherencyContract: Contract = {
+    Name = "msync-coherency"
+    Statement = "synchronizes the mapped shared region of length bytes with its backing store and returns 0 or a negative errno"
+    Logic = Logic.Assumed
+    Refs = [| "CWE-662" |]
+    Floor = LinuxMaxErrnoNegated
+    AtMost = ""
+}
+
 /// `read`, syscall 0.
 let sysRead: Endpoint = {
     Name = "read"
@@ -75,8 +122,8 @@ let sysMmap: Endpoint = {
     Name = "mmap"
     Location = EndpointKind.SyscallNumber
     Address = "9"
-    Contracts = [||]
-    Signature = ""
+    Contracts = [| mmapRegionContract |]
+    Signature = "addr * length * prot * flags * fd * offset -> ptr"
     Since = ""
     Until = ""
 }
@@ -86,8 +133,19 @@ let sysMunmap: Endpoint = {
     Name = "munmap"
     Location = EndpointKind.SyscallNumber
     Address = "11"
-    Contracts = [||]
-    Signature = ""
+    Contracts = [| munmapReleaseContract |]
+    Signature = "addr * length -> status"
+    Since = ""
+    Until = ""
+}
+
+/// `msync`, syscall 26.
+let sysMsync: Endpoint = {
+    Name = "msync"
+    Location = EndpointKind.SyscallNumber
+    Address = "26"
+    Contracts = [| msyncCoherencyContract |]
+    Signature = "addr * length * flags -> status"
     Since = ""
     Until = ""
 }
@@ -124,7 +182,7 @@ let errnoConvention: Default = {
 let syscalls: BoundarySurface = {
     Name = "syscalls"
     Kind = SurfaceKind.Syscall
-    Endpoints = [| sysRead; sysWrite; sysMmap; sysMunmap; sysExitGroup; sysClockGettime |]
+    Endpoints = [| sysRead; sysWrite; sysMmap; sysMunmap; sysMsync; sysExitGroup; sysClockGettime |]
     Defaults = [| errnoConvention |]
     Contracts = [||]
 }
@@ -133,6 +191,21 @@ let syscalls: BoundarySurface = {
 // Transports: declared surfaces of this platform, not bound to endpoints
 // until the socket and Wayland syscalls are described on the surface above.
 // ═══════════════════════════════════════════════════════════════════════════
+
+/// POSIX shared-memory mapping over `mmap`, `munmap`, and `msync` (Farscape #122, #123):
+/// page-aligned zero-copy regions up to 65536 bytes per mapped budget, bound to the
+/// kernel `mmap`, `munmap`, and `msync` endpoints on `syscalls`.
+let posixSharedMemory: Transport = {
+    Name = "posix-shared-memory"
+    Kind = TransportKind.SharedMemory
+    Endpoints = [| "mmap"; "munmap"; "msync" |]
+    RateHz = UndeclaredTransportRateHz
+    MaxUnit = SharedMemoryMaxUnitBytes
+    Ordered = true
+    Schema = "BAREWire.SharedTensorTile"
+    Since = ""
+    Until = ""
+}
 
 /// WebSocket over TCP: `WebSocket/Server.clef` caps a frame at `MaxFrameSize`,
 /// 65536 bytes; frames arrive in order. Declared, not yet bound.

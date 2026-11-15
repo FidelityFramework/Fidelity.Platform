@@ -60,15 +60,16 @@ let description: PlatformDescription = {
     Substrate = "CPU"
     Core = Some core
     ProgramLifetime = Some { Immutable = "rodata"; Mutable = Some "data" }
-    Spaces = [| text; rodataWren; data; bss; stack; arena; heap |]
+    Spaces = [| text; rodataWren; data; bss; stack; arena; heap; hostShared; deviceUnified; fileMapped |]
     Surfaces = [| syscalls |]
-    Buffers = [| consoleReadln; consoleWrite |]
-    Transports = [| websocket; wayland |]
+    Buffers = [| consoleReadln; consoleWrite; sharedTensorTileHost; sharedTensorTileDevice; sharedTensorTileFile |]
+    Transports = [| websocket; wayland; posixSharedMemory |]
     Lifecycle = lifecycle
     Notes = [|
         "budgets: Linux_x86_64_Default/CompatibilityBudgets.clef, except rodata"
         "rodata: 32 pages for the welded UI bundle in WrenHello/src/Backend/EmbeddedAssets.fs"
         "consoleReadln capacity: Console.READLINE_CAPACITY in Console.clef"
+        "shared buffers: POSIX mmap/munmap/msync/shm_open zero-copy regions in HostShared, DeviceUnified, and FileMapped (Farscape #122, #123)"
     |]
     Limits = [||]
 }

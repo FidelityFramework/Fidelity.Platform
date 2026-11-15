@@ -2,6 +2,8 @@
 /// These values are explicit compatibility policy, not universal x86-64 or Linux capacities.
 module Fidelity.Platform.Profiles.Linux_x86_64_Default.CompatibilityBudgets
 
+open BAREWire.Hardware
+open BAREWire.Descriptors
 open BAREWire.Platform
 
 /// `.text`: the program's code, mapped read-execute in whole pages. The
@@ -134,3 +136,376 @@ let heap: MemorySpace = {
     Until = ""
 }
 
+// ===========================================================================
+// M10 zero-copy shared-memory spaces, buffer schemas, BAREWire layout
+// descriptors, and placements (Farscape #122, #123; Fidelity.Platform #5).
+// Shared across Linux x86-64 profiles that import CompatibilityBudgets.
+// ===========================================================================
+
+/// 64 KiB (16 pages at 4096-byte page granularity) budget per shared memory space.
+[<Literal>]
+let SharedSpaceCapacityBytes : int = 65536
+
+/// Page alignment in bytes required by POSIX `mmap(2)` / `shm_open(3)` regions on x86-64.
+[<Literal>]
+let SharedPageAlignmentBytes : int = 4096
+
+/// Page allocation granularity in bytes for `mmap(2)` regions on x86-64.
+[<Literal>]
+let SharedPageGranularityBytes : int = 4096
+
+/// Element byte width of one 8xf64 cache-line-aligned shared tensor tile row.
+[<Literal>]
+let SharedTileElementSizeBytes : int = 64
+
+/// Number of 64-byte tile elements per 4096-byte page-aligned shared buffer.
+[<Literal>]
+let SharedTileElementCount : int = 64
+
+/// Total byte extent of one 4096-byte page-aligned shared buffer region.
+[<Literal>]
+let SharedTileByteExtent : int = 4096
+
+/// Declared buffer schema capacity in bytes for one 4096-byte shared tensor tile buffer.
+[<Literal>]
+let SharedTileCapacityBytes : int = 4096
+
+/// Alignment in bytes of each 64-byte cache-line-aligned tile element.
+[<Literal>]
+let SharedTileAlignmentBytes : int = 64
+
+/// Number of `f64` lanes in one 64-byte shared tensor tile element.
+[<Literal>]
+let SharedTileFloat64Lanes : int = 8
+
+/// Byte offset of the first field in a `BAREWire.SharedTensorTile` struct.
+[<Literal>]
+let SharedTileFieldOffsetZero : int = 0
+
+/// Maximum valid zero-based element index (`SharedTileElementCount - 1`) in a 64-element tile buffer.
+[<Literal>]
+let SharedTileMaxElementIndex : int = 63
+
+/// Region lifetime lexical depth in `MemorySpaceDescriptor` (`RegionLifetimeDepth <= LibraryRetentionDepth`).
+[<Literal>]
+let SharedRegionLifetimeDepth : int = 1
+
+/// Foreign library retention lexical depth in `MemorySpaceDescriptor`.
+[<Literal>]
+let SharedLibraryRetentionDepth : int = 2
+
+/// Lexical depth at which the shared region is mapped via `mmap` / `shm_open`.
+[<Literal>]
+let SharedPlacementMapDepth : int = 1
+
+/// Lexical depth of first read/write use of the mapped shared buffer.
+[<Literal>]
+let SharedPlacementFirstUseDepth : int = 2
+
+/// Lexical depth of last read/write use of the mapped shared buffer before foreign retention ends.
+[<Literal>]
+let SharedPlacementLastUseDepth : int = 3
+
+/// Lexical depth at which foreign library retention of the shared buffer retires.
+[<Literal>]
+let SharedPlacementRetentionEndDepth : int = 4
+
+/// Lexical depth at which `munmap` releases the shared mapping (`UnmapDepth > LibraryRetentionEndDepth`).
+[<Literal>]
+let SharedPlacementUnmapDepth : int = 5
+
+/// Byte offset at the start of a shared memory space.
+[<Literal>]
+let SharedSpaceZeroOffset : int = 0
+
+/// Sentinel delimiter value for fixed-framing buffers (`Framing.Fixed`).
+[<Literal>]
+let UnframedDelimiterSentinel : int = -1
+
+/// Default slot index for unslotted buffer declarations.
+[<Literal>]
+let UnslottedBufferSlot : int = 0
+
+/// Host shared-memory region (`Fidelity.Platform.HostShared`): POSIX `shm_open(3)`
+/// and `mmap(2)` page-aligned zero-copy backing store (Farscape #122, #123).
+/// 64 KiB (16 pages at 4096-byte page granularity) read-write budget for shared
+/// BAREWire struct/tensor views across process and foreign C/C++ library calls.
+let hostShared: MemorySpace = {
+    Name = "Fidelity.Platform.HostShared"
+    Kind = MemoryKind.ViewBacked
+    Capacity = SharedSpaceCapacityBytes
+    Alignment = SharedPageAlignmentBytes
+    Granularity = SharedPageGranularityBytes
+    Growth = Growth.Fixed
+    Access = Access.ReadWrite
+    Base = None
+    Notes = "POSIX mmap/shm_open page-aligned host shared-memory region (4096-byte page granularity; Farscape #122, #123)"
+    MapKind = ""
+    Since = ""
+    Until = ""
+}
+
+/// Unified host/device shared-memory region (`Fidelity.Platform.DeviceUnified`):
+/// zero-copy page-aligned view-backed memory region for foreign C/C++ accelerator
+/// and library handoffs without intermediate staging copies (Farscape #122, #123).
+let deviceUnified: MemorySpace = {
+    Name = "Fidelity.Platform.DeviceUnified"
+    Kind = MemoryKind.ViewBacked
+    Capacity = SharedSpaceCapacityBytes
+    Alignment = SharedPageAlignmentBytes
+    Granularity = SharedPageGranularityBytes
+    Growth = Growth.Fixed
+    Access = Access.ReadWrite
+    Base = None
+    Notes = "zero-copy unified host/device shared memory region (4096-byte page granularity; Farscape #122, #123)"
+    MapKind = ""
+    Since = ""
+    Until = ""
+}
+
+/// Read-only file-mapped shared region (`Fidelity.Platform.FileMapped`):
+/// POSIX `mmap(2)` read-only file-backed page-aligned region for immutable
+/// BAREWire zero-copy views over mapped files (Farscape #122, #123).
+let fileMapped: MemorySpace = {
+    Name = "Fidelity.Platform.FileMapped"
+    Kind = MemoryKind.Flash
+    Capacity = SharedSpaceCapacityBytes
+    Alignment = SharedPageAlignmentBytes
+    Granularity = SharedPageGranularityBytes
+    Growth = Growth.Fixed
+    Access = Access.ReadOnly
+    Base = None
+    Notes = "read-only mmap file-backed shared buffer region (4096-byte page granularity; Farscape #122, #123)"
+    MapKind = ""
+    Since = ""
+    Until = ""
+}
+
+/// Host shared-memory buffer (`Fidelity.Platform.HostShared`): one 4096-byte
+/// page-aligned `BAREWire.SharedTensorTile` mapped read-write via `shm_open` + `mmap`
+/// for zero-copy C/C++ library sharing without copying (Farscape #122, #123).
+let sharedTensorTileHost: BufferSchema = {
+    Name = "sharedTensorTileHost"
+    Schema = "BAREWire.SharedTensorTile"
+    Capacity = SharedTileCapacityBytes
+    Framing = Framing.Fixed
+    Delimiter = UnframedDelimiterSentinel
+    TrimDelimiter = false
+    Space = "Fidelity.Platform.HostShared"
+    Lifetime = Lifetime.Session
+    Access = Access.ReadWrite
+    Slot = UnslottedBufferSlot
+}
+
+/// Unified host/device shared-memory buffer (`Fidelity.Platform.DeviceUnified`):
+/// one 4096-byte page-aligned `BAREWire.SharedTensorTile` mapped read-write for
+/// zero-copy foreign library and accelerator handoff (Farscape #122, #123).
+let sharedTensorTileDevice: BufferSchema = {
+    Name = "sharedTensorTileDevice"
+    Schema = "BAREWire.SharedTensorTile"
+    Capacity = SharedTileCapacityBytes
+    Framing = Framing.Fixed
+    Delimiter = UnframedDelimiterSentinel
+    TrimDelimiter = false
+    Space = "Fidelity.Platform.DeviceUnified"
+    Lifetime = Lifetime.Session
+    Access = Access.ReadWrite
+    Slot = UnslottedBufferSlot
+}
+
+/// Read-only file-mapped shared buffer (`Fidelity.Platform.FileMapped`): one
+/// 4096-byte page-aligned `BAREWire.SharedTensorTile` mapped read-only via `mmap`
+/// over an open file descriptor (Farscape #122, #123).
+let sharedTensorTileFile: BufferSchema = {
+    Name = "sharedTensorTileFile"
+    Schema = "BAREWire.SharedTensorTile"
+    Capacity = SharedTileCapacityBytes
+    Framing = Framing.Fixed
+    Delimiter = UnframedDelimiterSentinel
+    TrimDelimiter = false
+    Space = "Fidelity.Platform.FileMapped"
+    Lifetime = Lifetime.Session
+    Access = Access.ReadOnly
+    Slot = UnslottedBufferSlot
+}
+
+/// Pointer-free BAREWire `StructDescriptor` for a mutable 64-byte shared tensor tile
+/// element (8 contiguous `f64` lanes, 64-byte cache-line alignment).
+let sharedTensorTileStructRw: StructDescriptor = {
+    Name = "BAREWire.SharedTensorTile"
+    Layout = {
+        Size = SharedTileElementSizeBytes
+        Alignment = SharedTileAlignmentBytes
+        Fields = [|
+            { Name = "lanes"
+              Offset = SharedTileFieldOffsetZero
+              Repr = Repr.F64
+              Count = SharedTileFloat64Lanes
+              Access = AccessKind.ReadWrite
+              BitFields = [||]
+              Documentation = Some "offset measured; 8 contiguous f64 lanes (64 bytes, cache-line aligned)" }
+        |]
+    }
+    MayAlias = false
+    FlexibleArray = None
+    Documentation = Some "Pointer-free 64-byte shared tensor tile element for zero-copy M10 shared buffers"
+}
+
+/// Pointer-free BAREWire `StructDescriptor` for a read-only 64-byte shared tensor tile
+/// element mapped over `Fidelity.Platform.FileMapped`.
+let sharedTensorTileStructRo: StructDescriptor = {
+    Name = "BAREWire.SharedTensorTile"
+    Layout = {
+        Size = SharedTileElementSizeBytes
+        Alignment = SharedTileAlignmentBytes
+        Fields = [|
+            { Name = "lanes"
+              Offset = SharedTileFieldOffsetZero
+              Repr = Repr.F64
+              Count = SharedTileFloat64Lanes
+              Access = AccessKind.ReadOnly
+              BitFields = [||]
+              Documentation = Some "offset measured; 8 contiguous read-only f64 lanes (64 bytes, cache-line aligned)" }
+        |]
+    }
+    MayAlias = false
+    FlexibleArray = None
+    Documentation = Some "Pointer-free read-only 64-byte shared tensor tile element for file-mapped M10 shared buffers"
+}
+
+/// Read-write BAREWire `ViewLayoutDescriptor` for `BAREWire.SharedTensorTile`.
+let sharedTensorTileViewRw: ViewLayoutDescriptor = {
+    Schema = "BAREWire.SharedTensorTile"
+    Element = Repr.F64
+    Alignment = SharedTileAlignmentBytes
+    Access = AccessKind.ReadWrite
+}
+
+/// Read-only BAREWire `ViewLayoutDescriptor` for `BAREWire.SharedTensorTile`.
+let sharedTensorTileViewRo: ViewLayoutDescriptor = {
+    Schema = "BAREWire.SharedTensorTile"
+    Element = Repr.F64
+    Alignment = SharedTileAlignmentBytes
+    Access = AccessKind.ReadOnly
+}
+
+/// `MemorySpaceDescriptor` binding `Fidelity.Platform.HostShared` (`SRAM`, `ReadWrite`).
+let hostSharedSpaceDescriptor: MemorySpaceDescriptor = {
+    Space = "Fidelity.Platform.HostShared"
+    MemoryRegion = MemoryRegionKind.SRAM
+    Access = "ReadWrite"
+    ByteOrder = "little"
+    ElementSize = SharedTileElementSizeBytes
+    ElementCount = SharedTileElementCount
+    RegionByteExtent = SharedTileByteExtent
+    RegionAlignment = SharedPageAlignmentBytes
+    RegionLifetimeDepth = SharedRegionLifetimeDepth
+    LibraryRetentionDepth = SharedLibraryRetentionDepth
+}
+
+/// `MemorySpaceDescriptor` binding `Fidelity.Platform.DeviceUnified` (`DMA`, `ExclusiveMutable`).
+let deviceUnifiedSpaceDescriptor: MemorySpaceDescriptor = {
+    Space = "Fidelity.Platform.DeviceUnified"
+    MemoryRegion = MemoryRegionKind.DMA
+    Access = "ExclusiveMutable"
+    ByteOrder = "little"
+    ElementSize = SharedTileElementSizeBytes
+    ElementCount = SharedTileElementCount
+    RegionByteExtent = SharedTileByteExtent
+    RegionAlignment = SharedPageAlignmentBytes
+    RegionLifetimeDepth = SharedRegionLifetimeDepth
+    LibraryRetentionDepth = SharedLibraryRetentionDepth
+}
+
+/// `MemorySpaceDescriptor` binding `Fidelity.Platform.FileMapped` (`Flash`, `ReadOnly`).
+let fileMappedSpaceDescriptor: MemorySpaceDescriptor = {
+    Space = "Fidelity.Platform.FileMapped"
+    MemoryRegion = MemoryRegionKind.Flash
+    Access = "ReadOnly"
+    ByteOrder = "little"
+    ElementSize = SharedTileElementSizeBytes
+    ElementCount = SharedTileElementCount
+    RegionByteExtent = SharedTileByteExtent
+    RegionAlignment = SharedPageAlignmentBytes
+    RegionLifetimeDepth = SharedRegionLifetimeDepth
+    LibraryRetentionDepth = SharedLibraryRetentionDepth
+}
+
+/// Zero-copy shared-buffer placement in `Fidelity.Platform.HostShared` (Farscape #122, #123).
+let hostSharedTilePlacement: SharedBufferPlacement = {
+    Name = "hostSharedTilePlacement"
+    SpaceDescriptor = hostSharedSpaceDescriptor
+    SpaceOffset = SharedSpaceZeroOffset
+    StructLayout = sharedTensorTileStructRw
+    ViewLayout = sharedTensorTileViewRw
+    MeasuredElementSize = SharedTileElementSizeBytes
+    LayoutAlignment = SharedTileAlignmentBytes
+    LayoutByteOrder = "little"
+    HasRawPointerFields = false
+    HasVerifiedExports = true
+    MappedDepth = SharedPlacementMapDepth
+    FirstUseDepth = SharedPlacementFirstUseDepth
+    LastUseDepth = SharedPlacementLastUseDepth
+    LibraryRetentionEndDepth = SharedPlacementRetentionEndDepth
+    UnmapDepth = SharedPlacementUnmapDepth
+    LeakedAtExit = false
+    ConcurrentClefMutation = false
+    LibraryMutatesBuffer = true
+    OverlappingMutableShare = false
+    MaxAccessedElementIndex = SharedTileMaxElementIndex
+}
+
+/// Zero-copy shared-buffer placement in `Fidelity.Platform.DeviceUnified` (Farscape #122, #123).
+let deviceUnifiedTilePlacement: SharedBufferPlacement = {
+    Name = "deviceUnifiedTilePlacement"
+    SpaceDescriptor = deviceUnifiedSpaceDescriptor
+    SpaceOffset = SharedSpaceZeroOffset
+    StructLayout = sharedTensorTileStructRw
+    ViewLayout = sharedTensorTileViewRw
+    MeasuredElementSize = SharedTileElementSizeBytes
+    LayoutAlignment = SharedTileAlignmentBytes
+    LayoutByteOrder = "little"
+    HasRawPointerFields = false
+    HasVerifiedExports = true
+    MappedDepth = SharedPlacementMapDepth
+    FirstUseDepth = SharedPlacementFirstUseDepth
+    LastUseDepth = SharedPlacementLastUseDepth
+    LibraryRetentionEndDepth = SharedPlacementRetentionEndDepth
+    UnmapDepth = SharedPlacementUnmapDepth
+    LeakedAtExit = false
+    ConcurrentClefMutation = false
+    LibraryMutatesBuffer = true
+    OverlappingMutableShare = false
+    MaxAccessedElementIndex = SharedTileMaxElementIndex
+}
+
+/// Zero-copy shared-buffer placement in `Fidelity.Platform.FileMapped` (Farscape #122, #123).
+let fileMappedTilePlacement: SharedBufferPlacement = {
+    Name = "fileMappedTilePlacement"
+    SpaceDescriptor = fileMappedSpaceDescriptor
+    SpaceOffset = SharedSpaceZeroOffset
+    StructLayout = sharedTensorTileStructRo
+    ViewLayout = sharedTensorTileViewRo
+    MeasuredElementSize = SharedTileElementSizeBytes
+    LayoutAlignment = SharedTileAlignmentBytes
+    LayoutByteOrder = "little"
+    HasRawPointerFields = false
+    HasVerifiedExports = true
+    MappedDepth = SharedPlacementMapDepth
+    FirstUseDepth = SharedPlacementFirstUseDepth
+    LastUseDepth = SharedPlacementLastUseDepth
+    LibraryRetentionEndDepth = SharedPlacementRetentionEndDepth
+    UnmapDepth = SharedPlacementUnmapDepth
+    LeakedAtExit = false
+    ConcurrentClefMutation = false
+    LibraryMutatesBuffer = false
+    OverlappingMutableShare = false
+    MaxAccessedElementIndex = SharedTileMaxElementIndex
+}
+
+/// All M10 shared-buffer placements declared for Linux x86-64 profiles (`Fidelity.Platform #5`).
+let sharedBufferPlacements: SharedBufferPlacement array = [|
+    hostSharedTilePlacement
+    deviceUnifiedTilePlacement
+    fileMappedTilePlacement
+|]
