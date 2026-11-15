@@ -32,7 +32,7 @@ Fidelity.Platform/
 │   │   ├── arm_cortex_m7/
 │   │   ├── xtensa_esp32s3/
 │   │   └── x86_64/
-│   ├── Windows/                  # eBPF reference contract; no native target
+│   ├── Windows/                  # x86_64 Win32 console bindings; eBPF reference contract
 │   ├── macOS/                    # BPF/Metal reference contracts; no native target
 │   ├── Android/                  # Reserved
 │   └── iOS/                      # Reserved
@@ -90,6 +90,7 @@ and deployment; OCI would be an orchestration selection, not a hardware branch.
 | [STM32H747I_DISCO_HelloDISCO_Interactive](Profiles/STM32H747I_DISCO_HelloDISCO_Interactive) | Interactive banner/joystick/LED workload and independent cold start accepted; audio, touch, storage and optional radio remain scaffold work |
 | [Linux_x86_64_Default](Profiles/Linux_x86_64_Default) | Hosted Linux/libc selection; architecture facts, services/bindings and preserved application budgets have separate owners |
 | [Linux_x86_64_WrenHello](Profiles/Linux_x86_64_WrenHello) | The default Linux selection with a 32-page constant-section budget for WrenHello's embedded UI bundle |
+| [Windows_x86_64_Console](Profiles/Windows_x86_64_Console) | Hosted Win32/kernel32 console selection; x86_64 architecture facts, Win32 handle/write bindings and application PE/stack budgets have separate owners |
 | [ArtyA7_HelloArty](Profiles/ArtyA7_HelloArty) | Application report/buffer/UART requirements over [Digilent product wiring](Hardware/Products/Digilent/ArtyA7_100T) and [Xilinx part facts](Hardware/Silicon/FPGA/Xilinx/Artix7/XC7A100T_CSG324); Contracts still supplies the operative pin map |
 | [RestrictedGuest64](Profiles/RestrictedGuest64) | Synthetic 64-bit-pointer/32-bit-MMIO compiler fixture using a [synthetic machine](Hardware/VirtualMachines/Synthetic/RestrictedGuest64) and freestanding x86_64 facts; no VM boot or virtio |
 | [MeadowF7](Hardware/Products/WildernessLabs/MeadowF7) | Product scaffold and reference pack; no accepted MCU bring-up |

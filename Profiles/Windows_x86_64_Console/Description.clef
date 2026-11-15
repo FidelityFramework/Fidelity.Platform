@@ -18,7 +18,7 @@ let rodata: MemorySpace = {
     Name = "rodata"; Kind = MemoryKind.Rodata; Capacity = 65536
     Alignment = 4096; Granularity = 4096; Growth = Growth.Fixed
     Access = Access.ReadOnly; Base = None
-    Notes = "source-owned PE string pool"; MapKind = ""; Since = ""; Until = ""
+    Notes = "source-owned PE read-only literal and string pool"; MapKind = ""; Since = ""; Until = ""
 }
 
 let data: MemorySpace = {
@@ -34,7 +34,7 @@ let stack: MemorySpace = {
     Name = "stack"; Kind = MemoryKind.Stack; Capacity = 1024
     Alignment = 16; Granularity = 16; Growth = Growth.Fixed
     Access = Access.ReadWrite; Base = None
-    Notes = "bounded local array backing; excludes ABI frame overhead"
+    Notes = "bounded local activation backing; excludes ABI frame overhead"
     MapKind = ""; Since = ""; Until = ""
 }
 
@@ -53,7 +53,7 @@ let consoleWrite: BufferSchema = {
 
 let description: PlatformDescription = {
     Id = "cpu-windows-x86_64-console"
-    DisplayName = "Windows AMD64 (Win32 scalar console)"
+    DisplayName = "Windows AMD64 (Win32 console)"
     Substrate = "CPU"
     Core = Some core
     ProgramLifetime = Some { Immutable = "rodata"; Mutable = Some "data" }
@@ -61,7 +61,7 @@ let description: PlatformDescription = {
     Lifecycle = lifecycle
     Notes = [|
         "Entry ABI: no arguments, signed 32-bit exit status; startup calls main then Kernel32 ExitProcess."
-        "Target baseline is x86_64-pc-windows-msvc; no CPU override, CRT, allocator or foreign C aggregate ABI is declared."
+        "Target baseline is x86_64-pc-windows-msvc; kernel32 process link owns console I/O and explicit Win32 foreign imports, while CRT, heap allocator and aggregate C ABI remain undeclared."
         "Source storage requires exact PE section correspondence; argument/environment access and heap allocation remain unadmitted."
     |]
     Limits = [||]
