@@ -194,7 +194,7 @@ let syscalls: BoundarySurface = {
 
 /// POSIX shared-memory mapping over `mmap`, `munmap`, and `msync` (Farscape #122, #123):
 /// page-aligned zero-copy regions up to 65536 bytes per mapped budget, bound to the
-/// kernel `mmap`, `munmap`, and `msync` endpoints on `syscalls`.
+/// kernel `mmap`, `munmap`, and `msync` endpoints on `syscalls` for `SharedTensorTileHost`.
 let posixSharedMemory: Transport = {
     Name = "posix-shared-memory"
     Kind = TransportKind.SharedMemory
@@ -202,7 +202,33 @@ let posixSharedMemory: Transport = {
     RateHz = UndeclaredTransportRateHz
     MaxUnit = SharedMemoryMaxUnitBytes
     Ordered = true
-    Schema = "BAREWire.SharedTensorTile"
+    Schema = "SharedTensorTileHost"
+    Since = ""
+    Until = ""
+}
+
+/// POSIX shared-memory mapping over `mmap`, `munmap`, and `msync` for `SharedTensorTileDevice` (Farscape #122, #123).
+let posixSharedMemoryDevice: Transport = {
+    Name = "posix-shared-memory-device"
+    Kind = TransportKind.SharedMemory
+    Endpoints = [| "mmap"; "munmap"; "msync" |]
+    RateHz = UndeclaredTransportRateHz
+    MaxUnit = SharedMemoryMaxUnitBytes
+    Ordered = true
+    Schema = "SharedTensorTileDevice"
+    Since = ""
+    Until = ""
+}
+
+/// POSIX read-only file-backed shared-memory mapping over `mmap` and `munmap` for `SharedTensorTileFile` (Farscape #122, #123).
+let posixSharedMemoryFile: Transport = {
+    Name = "posix-shared-memory-file"
+    Kind = TransportKind.SharedMemory
+    Endpoints = [| "mmap"; "munmap" |]
+    RateHz = UndeclaredTransportRateHz
+    MaxUnit = SharedMemoryMaxUnitBytes
+    Ordered = true
+    Schema = "SharedTensorTileFile"
     Since = ""
     Until = ""
 }

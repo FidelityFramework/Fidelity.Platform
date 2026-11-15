@@ -154,13 +154,13 @@ let SharedPageAlignmentBytes : int = 4096
 [<Literal>]
 let SharedPageGranularityBytes : int = 4096
 
-/// Element byte width of one 8xf64 cache-line-aligned shared tensor tile row.
+/// Element byte width of one 32-byte 4-field 64-bit integer shared tensor tile descriptor.
 [<Literal>]
-let SharedTileElementSizeBytes : int = 64
+let SharedTileElementSizeBytes : int = 32
 
-/// Number of 64-byte tile elements per 4096-byte page-aligned shared buffer.
+/// Number of 32-byte tile elements per 4096-byte page-aligned shared buffer.
 [<Literal>]
-let SharedTileElementCount : int = 64
+let SharedTileElementCount : int = 128
 
 /// Total byte extent of one 4096-byte page-aligned shared buffer region.
 [<Literal>]
@@ -170,21 +170,33 @@ let SharedTileByteExtent : int = 4096
 [<Literal>]
 let SharedTileCapacityBytes : int = 4096
 
-/// Alignment in bytes of each 64-byte cache-line-aligned tile element.
+/// Natural System V AMD64 ABI alignment in bytes of a 64-bit integer field (`Repr.I64`).
 [<Literal>]
-let SharedTileAlignmentBytes : int = 64
+let SharedTileAlignmentBytes : int = 8
 
-/// Number of `f64` lanes in one 64-byte shared tensor tile element.
+/// Scalar element count (`1`) for each 64-bit field of a shared tensor tile record.
 [<Literal>]
-let SharedTileFloat64Lanes : int = 8
+let SharedTileScalarFieldCount : int = 1
 
-/// Byte offset of the first field in a `BAREWire.SharedTensorTile` struct.
+/// Byte offset (`0`) of the `Seq` field in a shared tensor tile record.
 [<Literal>]
-let SharedTileFieldOffsetZero : int = 0
+let SharedTileSeqOffsetBytes : int = 0
 
-/// Maximum valid zero-based element index (`SharedTileElementCount - 1`) in a 64-element tile buffer.
+/// Byte offset (`8`) of the `Extent` field in a shared tensor tile record.
 [<Literal>]
-let SharedTileMaxElementIndex : int = 63
+let SharedTileExtentOffsetBytes : int = 8
+
+/// Byte offset (`16`) of the `Checksum` field in a shared tensor tile record.
+[<Literal>]
+let SharedTileChecksumOffsetBytes : int = 16
+
+/// Byte offset (`24`) of the `Flags` field in a shared tensor tile record.
+[<Literal>]
+let SharedTileFlagsOffsetBytes : int = 24
+
+/// Maximum valid zero-based element index (`SharedTileElementCount - 1`) in a 128-element tile buffer.
+[<Literal>]
+let SharedTileMaxElementIndex : int = 127
 
 /// Region lifetime lexical depth in `MemorySpaceDescriptor` (`RegionLifetimeDepth <= LibraryRetentionDepth`).
 [<Literal>]
@@ -226,6 +238,30 @@ let UnframedDelimiterSentinel : int = -1
 [<Literal>]
 let UnslottedBufferSlot : int = 0
 
+/// Pointer-free 32-byte Clef record type for host shared-memory tensor tile views (`Fidelity.Platform.HostShared`).
+type SharedTensorTileHost = {
+    Seq: int
+    Extent: int
+    Checksum: int
+    Flags: int
+}
+
+/// Pointer-free 32-byte Clef record type for unified shared-memory tensor tile views (`Fidelity.Platform.DeviceUnified`).
+type SharedTensorTileDevice = {
+    Seq: int
+    Extent: int
+    Checksum: int
+    Flags: int
+}
+
+/// Pointer-free 32-byte Clef record type for read-only file-mapped tensor tile views (`Fidelity.Platform.FileMapped`).
+type SharedTensorTileFile = {
+    Seq: int
+    Extent: int
+    Checksum: int
+    Flags: int
+}
+
 /// Host shared-memory region (`Fidelity.Platform.HostShared`): POSIX `shm_open(3)`
 /// and `mmap(2)` page-aligned zero-copy backing store (Farscape #122, #123).
 /// 64 KiB (16 pages at 4096-byte page granularity) read-write budget for shared
@@ -246,8 +282,8 @@ let hostShared: MemorySpace = {
 }
 
 /// Unified host/device shared-memory region (`Fidelity.Platform.DeviceUnified`):
-/// zero-copy page-aligned view-backed memory region for foreign C/C++ accelerator
-/// and library handoffs without intermediate staging copies (Farscape #122, #123).
+/// zero-copy page-aligned view-backed memory region for foreign C/C++ library
+/// handoffs without intermediate staging copies (Farscape #122, #123).
 let deviceUnified: MemorySpace = {
     Name = "Fidelity.Platform.DeviceUnified"
     Kind = MemoryKind.ViewBacked
@@ -257,36 +293,36 @@ let deviceUnified: MemorySpace = {
     Growth = Growth.Fixed
     Access = Access.ReadWrite
     Base = None
-    Notes = "zero-copy unified host/device shared memory region (4096-byte page granularity; Farscape #122, #123)"
+    Notes = "zero-copy unified shared memory region (4096-byte page granularity; Farscape #122, #123)"
     MapKind = ""
     Since = ""
     Until = ""
 }
 
 /// Read-only file-mapped shared region (`Fidelity.Platform.FileMapped`):
-/// POSIX `mmap(2)` read-only file-backed page-aligned region for immutable
-/// BAREWire zero-copy views over mapped files (Farscape #122, #123).
+/// POSIX `mmap(2)` read-only file-backed page-aligned view-backed region for
+/// immutable BAREWire zero-copy views over mapped files (Farscape #122, #123).
 let fileMapped: MemorySpace = {
     Name = "Fidelity.Platform.FileMapped"
-    Kind = MemoryKind.Flash
+    Kind = MemoryKind.ViewBacked
     Capacity = SharedSpaceCapacityBytes
     Alignment = SharedPageAlignmentBytes
     Granularity = SharedPageGranularityBytes
     Growth = Growth.Fixed
     Access = Access.ReadOnly
     Base = None
-    Notes = "read-only mmap file-backed shared buffer region (4096-byte page granularity; Farscape #122, #123)"
+    Notes = "read-only mmap file-backed view-backed shared buffer region (4096-byte page granularity; Farscape #122, #123)"
     MapKind = ""
     Since = ""
     Until = ""
 }
 
 /// Host shared-memory buffer (`Fidelity.Platform.HostShared`): one 4096-byte
-/// page-aligned `BAREWire.SharedTensorTile` mapped read-write via `shm_open` + `mmap`
+/// page-aligned `SharedTensorTileHost` mapped read-write via `shm_open` + `mmap`
 /// for zero-copy C/C++ library sharing without copying (Farscape #122, #123).
 let sharedTensorTileHost: BufferSchema = {
     Name = "sharedTensorTileHost"
-    Schema = "BAREWire.SharedTensorTile"
+    Schema = "SharedTensorTileHost"
     Capacity = SharedTileCapacityBytes
     Framing = Framing.Fixed
     Delimiter = UnframedDelimiterSentinel
@@ -297,12 +333,12 @@ let sharedTensorTileHost: BufferSchema = {
     Slot = UnslottedBufferSlot
 }
 
-/// Unified host/device shared-memory buffer (`Fidelity.Platform.DeviceUnified`):
-/// one 4096-byte page-aligned `BAREWire.SharedTensorTile` mapped read-write for
-/// zero-copy foreign library and accelerator handoff (Farscape #122, #123).
+/// Unified shared-memory buffer (`Fidelity.Platform.DeviceUnified`):
+/// one 4096-byte page-aligned `SharedTensorTileDevice` mapped read-write for
+/// zero-copy foreign library handoff (Farscape #122, #123).
 let sharedTensorTileDevice: BufferSchema = {
     Name = "sharedTensorTileDevice"
-    Schema = "BAREWire.SharedTensorTile"
+    Schema = "SharedTensorTileDevice"
     Capacity = SharedTileCapacityBytes
     Framing = Framing.Fixed
     Delimiter = UnframedDelimiterSentinel
@@ -314,11 +350,11 @@ let sharedTensorTileDevice: BufferSchema = {
 }
 
 /// Read-only file-mapped shared buffer (`Fidelity.Platform.FileMapped`): one
-/// 4096-byte page-aligned `BAREWire.SharedTensorTile` mapped read-only via `mmap`
+/// 4096-byte page-aligned `SharedTensorTileFile` mapped read-only via `mmap`
 /// over an open file descriptor (Farscape #122, #123).
 let sharedTensorTileFile: BufferSchema = {
     Name = "sharedTensorTileFile"
-    Schema = "BAREWire.SharedTensorTile"
+    Schema = "SharedTensorTileFile"
     Capacity = SharedTileCapacityBytes
     Framing = Framing.Fixed
     Delimiter = UnframedDelimiterSentinel
@@ -329,183 +365,409 @@ let sharedTensorTileFile: BufferSchema = {
     Slot = UnslottedBufferSlot
 }
 
-/// Pointer-free BAREWire `StructDescriptor` for a mutable 64-byte shared tensor tile
-/// element (8 contiguous `f64` lanes, 64-byte cache-line alignment).
-let sharedTensorTileStructRw: StructDescriptor = {
-    Name = "BAREWire.SharedTensorTile"
-    Layout = {
-        Size = SharedTileElementSizeBytes
-        Alignment = SharedTileAlignmentBytes
-        Fields = [|
-            { Name = "lanes"
-              Offset = SharedTileFieldOffsetZero
-              Repr = Repr.F64
-              Count = SharedTileFloat64Lanes
-              Access = AccessKind.ReadWrite
-              BitFields = [||]
-              Documentation = Some "offset measured; 8 contiguous f64 lanes (64 bytes, cache-line aligned)" }
-        |]
-    }
-    MayAlias = false
-    FlexibleArray = None
-    Documentation = Some "Pointer-free 64-byte shared tensor tile element for zero-copy M10 shared buffers"
-}
+/// Pointer-free BAREWire `StructDescriptor` for `SharedTensorTileHost`
+/// (4 `Repr.I64` fields, 32 bytes, 8-byte System V AMD64 ABI alignment).
+let sharedTensorTileHostStruct : Expr<StructDescriptor> =
+    <@
+        { Name = "SharedTensorTileHost"
+          Layout =
+            { Size = SharedTileElementSizeBytes
+              Alignment = SharedTileAlignmentBytes
+              Fields =
+                [|
+                  { Name = "Seq"
+                    Offset = SharedTileSeqOffsetBytes
+                    Repr = Repr.I64
+                    Count = SharedTileScalarFieldCount
+                    Access = AccessKind.ReadWrite
+                    BitFields = [||]
+                    Documentation = Some "offset measured; 64-bit sequence number under LP64" }
+                  { Name = "Extent"
+                    Offset = SharedTileExtentOffsetBytes
+                    Repr = Repr.I64
+                    Count = SharedTileScalarFieldCount
+                    Access = AccessKind.ReadWrite
+                    BitFields = [||]
+                    Documentation = Some "offset measured; 64-bit byte extent under LP64" }
+                  { Name = "Checksum"
+                    Offset = SharedTileChecksumOffsetBytes
+                    Repr = Repr.I64
+                    Count = SharedTileScalarFieldCount
+                    Access = AccessKind.ReadWrite
+                    BitFields = [||]
+                    Documentation = Some "offset measured; 64-bit integrity checksum under LP64" }
+                  { Name = "Flags"
+                    Offset = SharedTileFlagsOffsetBytes
+                    Repr = Repr.I64
+                    Count = SharedTileScalarFieldCount
+                    Access = AccessKind.ReadWrite
+                    BitFields = [||]
+                    Documentation = Some "offset measured; 64-bit status flags under LP64" }
+                |] }
+          MayAlias = false
+          FlexibleArray = None
+          Documentation = Some "Pointer-free 32-byte host shared tensor tile record (System V AMD64 ABI aligned)" }
+    @>
 
-/// Pointer-free BAREWire `StructDescriptor` for a read-only 64-byte shared tensor tile
-/// element mapped over `Fidelity.Platform.FileMapped`.
-let sharedTensorTileStructRo: StructDescriptor = {
-    Name = "BAREWire.SharedTensorTile"
-    Layout = {
-        Size = SharedTileElementSizeBytes
-        Alignment = SharedTileAlignmentBytes
-        Fields = [|
-            { Name = "lanes"
-              Offset = SharedTileFieldOffsetZero
-              Repr = Repr.F64
-              Count = SharedTileFloat64Lanes
-              Access = AccessKind.ReadOnly
-              BitFields = [||]
-              Documentation = Some "offset measured; 8 contiguous read-only f64 lanes (64 bytes, cache-line aligned)" }
-        |]
-    }
-    MayAlias = false
-    FlexibleArray = None
-    Documentation = Some "Pointer-free read-only 64-byte shared tensor tile element for file-mapped M10 shared buffers"
-}
+/// Pointer-free BAREWire `StructDescriptor` for `SharedTensorTileDevice`
+/// (4 `Repr.I64` fields, 32 bytes, 8-byte System V AMD64 ABI alignment).
+let sharedTensorTileDeviceStruct : Expr<StructDescriptor> =
+    <@
+        { Name = "SharedTensorTileDevice"
+          Layout =
+            { Size = SharedTileElementSizeBytes
+              Alignment = SharedTileAlignmentBytes
+              Fields =
+                [|
+                  { Name = "Seq"
+                    Offset = SharedTileSeqOffsetBytes
+                    Repr = Repr.I64
+                    Count = SharedTileScalarFieldCount
+                    Access = AccessKind.ReadWrite
+                    BitFields = [||]
+                    Documentation = Some "offset measured; 64-bit sequence number under LP64" }
+                  { Name = "Extent"
+                    Offset = SharedTileExtentOffsetBytes
+                    Repr = Repr.I64
+                    Count = SharedTileScalarFieldCount
+                    Access = AccessKind.ReadWrite
+                    BitFields = [||]
+                    Documentation = Some "offset measured; 64-bit byte extent under LP64" }
+                  { Name = "Checksum"
+                    Offset = SharedTileChecksumOffsetBytes
+                    Repr = Repr.I64
+                    Count = SharedTileScalarFieldCount
+                    Access = AccessKind.ReadWrite
+                    BitFields = [||]
+                    Documentation = Some "offset measured; 64-bit integrity checksum under LP64" }
+                  { Name = "Flags"
+                    Offset = SharedTileFlagsOffsetBytes
+                    Repr = Repr.I64
+                    Count = SharedTileScalarFieldCount
+                    Access = AccessKind.ReadWrite
+                    BitFields = [||]
+                    Documentation = Some "offset measured; 64-bit status flags under LP64" }
+                |] }
+          MayAlias = false
+          FlexibleArray = None
+          Documentation = Some "Pointer-free 32-byte unified shared tensor tile record (System V AMD64 ABI aligned)" }
+    @>
 
-/// Read-write BAREWire `ViewLayoutDescriptor` for `BAREWire.SharedTensorTile`.
-let sharedTensorTileViewRw: ViewLayoutDescriptor = {
-    Schema = "BAREWire.SharedTensorTile"
-    Element = Repr.F64
-    Alignment = SharedTileAlignmentBytes
-    Access = AccessKind.ReadWrite
-}
-
-/// Read-only BAREWire `ViewLayoutDescriptor` for `BAREWire.SharedTensorTile`.
-let sharedTensorTileViewRo: ViewLayoutDescriptor = {
-    Schema = "BAREWire.SharedTensorTile"
-    Element = Repr.F64
-    Alignment = SharedTileAlignmentBytes
-    Access = AccessKind.ReadOnly
-}
-
-/// `MemorySpaceDescriptor` binding `Fidelity.Platform.HostShared` (`SRAM`, `ReadWrite`).
-let hostSharedSpaceDescriptor: MemorySpaceDescriptor = {
-    Space = "Fidelity.Platform.HostShared"
-    MemoryRegion = MemoryRegionKind.SRAM
-    Access = "ReadWrite"
-    ByteOrder = "little"
-    ElementSize = SharedTileElementSizeBytes
-    ElementCount = SharedTileElementCount
-    RegionByteExtent = SharedTileByteExtent
-    RegionAlignment = SharedPageAlignmentBytes
-    RegionLifetimeDepth = SharedRegionLifetimeDepth
-    LibraryRetentionDepth = SharedLibraryRetentionDepth
-}
-
-/// `MemorySpaceDescriptor` binding `Fidelity.Platform.DeviceUnified` (`DMA`, `ExclusiveMutable`).
-let deviceUnifiedSpaceDescriptor: MemorySpaceDescriptor = {
-    Space = "Fidelity.Platform.DeviceUnified"
-    MemoryRegion = MemoryRegionKind.DMA
-    Access = "ExclusiveMutable"
-    ByteOrder = "little"
-    ElementSize = SharedTileElementSizeBytes
-    ElementCount = SharedTileElementCount
-    RegionByteExtent = SharedTileByteExtent
-    RegionAlignment = SharedPageAlignmentBytes
-    RegionLifetimeDepth = SharedRegionLifetimeDepth
-    LibraryRetentionDepth = SharedLibraryRetentionDepth
-}
-
-/// `MemorySpaceDescriptor` binding `Fidelity.Platform.FileMapped` (`Flash`, `ReadOnly`).
-let fileMappedSpaceDescriptor: MemorySpaceDescriptor = {
-    Space = "Fidelity.Platform.FileMapped"
-    MemoryRegion = MemoryRegionKind.Flash
-    Access = "ReadOnly"
-    ByteOrder = "little"
-    ElementSize = SharedTileElementSizeBytes
-    ElementCount = SharedTileElementCount
-    RegionByteExtent = SharedTileByteExtent
-    RegionAlignment = SharedPageAlignmentBytes
-    RegionLifetimeDepth = SharedRegionLifetimeDepth
-    LibraryRetentionDepth = SharedLibraryRetentionDepth
-}
+/// Pointer-free BAREWire `StructDescriptor` for `SharedTensorTileFile`
+/// (4 read-only `Repr.I64` fields, 32 bytes, 8-byte System V AMD64 ABI alignment).
+let sharedTensorTileFileStruct : Expr<StructDescriptor> =
+    <@
+        { Name = "SharedTensorTileFile"
+          Layout =
+            { Size = SharedTileElementSizeBytes
+              Alignment = SharedTileAlignmentBytes
+              Fields =
+                [|
+                  { Name = "Seq"
+                    Offset = SharedTileSeqOffsetBytes
+                    Repr = Repr.I64
+                    Count = SharedTileScalarFieldCount
+                    Access = AccessKind.ReadOnly
+                    BitFields = [||]
+                    Documentation = Some "offset measured; read-only 64-bit sequence number under LP64" }
+                  { Name = "Extent"
+                    Offset = SharedTileExtentOffsetBytes
+                    Repr = Repr.I64
+                    Count = SharedTileScalarFieldCount
+                    Access = AccessKind.ReadOnly
+                    BitFields = [||]
+                    Documentation = Some "offset measured; read-only 64-bit byte extent under LP64" }
+                  { Name = "Checksum"
+                    Offset = SharedTileChecksumOffsetBytes
+                    Repr = Repr.I64
+                    Count = SharedTileScalarFieldCount
+                    Access = AccessKind.ReadOnly
+                    BitFields = [||]
+                    Documentation = Some "offset measured; read-only 64-bit integrity checksum under LP64" }
+                  { Name = "Flags"
+                    Offset = SharedTileFlagsOffsetBytes
+                    Repr = Repr.I64
+                    Count = SharedTileScalarFieldCount
+                    Access = AccessKind.ReadOnly
+                    BitFields = [||]
+                    Documentation = Some "offset measured; read-only 64-bit status flags under LP64" }
+                |] }
+          MayAlias = false
+          FlexibleArray = None
+          Documentation = Some "Pointer-free read-only 32-byte file-mapped shared tensor tile record (System V AMD64 ABI aligned)" }
+    @>
 
 /// Zero-copy shared-buffer placement in `Fidelity.Platform.HostShared` (Farscape #122, #123).
-let hostSharedTilePlacement: SharedBufferPlacement = {
-    Name = "hostSharedTilePlacement"
-    SpaceDescriptor = hostSharedSpaceDescriptor
-    SpaceOffset = SharedSpaceZeroOffset
-    StructLayout = sharedTensorTileStructRw
-    ViewLayout = sharedTensorTileViewRw
-    MeasuredElementSize = SharedTileElementSizeBytes
-    LayoutAlignment = SharedTileAlignmentBytes
-    LayoutByteOrder = "little"
-    HasRawPointerFields = false
-    HasVerifiedExports = true
-    MappedDepth = SharedPlacementMapDepth
-    FirstUseDepth = SharedPlacementFirstUseDepth
-    LastUseDepth = SharedPlacementLastUseDepth
-    LibraryRetentionEndDepth = SharedPlacementRetentionEndDepth
-    UnmapDepth = SharedPlacementUnmapDepth
-    LeakedAtExit = false
-    ConcurrentClefMutation = false
-    LibraryMutatesBuffer = true
-    OverlappingMutableShare = false
-    MaxAccessedElementIndex = SharedTileMaxElementIndex
-}
+let hostSharedTilePlacement : Expr<SharedBufferPlacement> =
+    <@
+        { Name = "hostSharedTilePlacement"
+          SpaceDescriptor =
+            { Space = "Fidelity.Platform.HostShared"
+              MemoryRegion = MemoryRegionKind.SRAM
+              Access = "ReadWrite"
+              ByteOrder = "little"
+              ElementSize = SharedTileElementSizeBytes
+              ElementCount = SharedTileElementCount
+              RegionByteExtent = SharedTileByteExtent
+              RegionAlignment = SharedPageAlignmentBytes
+              RegionLifetimeDepth = SharedRegionLifetimeDepth
+              LibraryRetentionDepth = SharedLibraryRetentionDepth }
+          SpaceOffset = SharedSpaceZeroOffset
+          StructLayout =
+            { Name = "SharedTensorTileHost"
+              Layout =
+                { Size = SharedTileElementSizeBytes
+                  Alignment = SharedTileAlignmentBytes
+                  Fields =
+                    [|
+                      { Name = "Seq"
+                        Offset = SharedTileSeqOffsetBytes
+                        Repr = Repr.I64
+                        Count = SharedTileScalarFieldCount
+                        Access = AccessKind.ReadWrite
+                        BitFields = [||]
+                        Documentation = Some "offset measured; 64-bit sequence number under LP64" }
+                      { Name = "Extent"
+                        Offset = SharedTileExtentOffsetBytes
+                        Repr = Repr.I64
+                        Count = SharedTileScalarFieldCount
+                        Access = AccessKind.ReadWrite
+                        BitFields = [||]
+                        Documentation = Some "offset measured; 64-bit byte extent under LP64" }
+                      { Name = "Checksum"
+                        Offset = SharedTileChecksumOffsetBytes
+                        Repr = Repr.I64
+                        Count = SharedTileScalarFieldCount
+                        Access = AccessKind.ReadWrite
+                        BitFields = [||]
+                        Documentation = Some "offset measured; 64-bit integrity checksum under LP64" }
+                      { Name = "Flags"
+                        Offset = SharedTileFlagsOffsetBytes
+                        Repr = Repr.I64
+                        Count = SharedTileScalarFieldCount
+                        Access = AccessKind.ReadWrite
+                        BitFields = [||]
+                        Documentation = Some "offset measured; 64-bit status flags under LP64" }
+                    |] }
+              MayAlias = false
+              FlexibleArray = None
+              Documentation = Some "Pointer-free 32-byte host shared tensor tile record (System V AMD64 ABI aligned)" }
+          ViewLayout =
+            { Schema = "sharedTensorTileHost"
+              Element = Repr.I64
+              Alignment = SharedTileAlignmentBytes
+              Access = AccessKind.ReadWrite }
+          MeasuredElementSize = SharedTileElementSizeBytes
+          LayoutAlignment = SharedTileAlignmentBytes
+          LayoutByteOrder = "little"
+          HasRawPointerFields = false
+          HasVerifiedExports = true
+          MappedDepth = SharedPlacementMapDepth
+          FirstUseDepth = SharedPlacementFirstUseDepth
+          LastUseDepth = SharedPlacementLastUseDepth
+          LibraryRetentionEndDepth = SharedPlacementRetentionEndDepth
+          UnmapDepth = SharedPlacementUnmapDepth
+          LeakedAtExit = false
+          ConcurrentClefMutation = false
+          LibraryMutatesBuffer = true
+          OverlappingMutableShare = false
+          MaxAccessedElementIndex = SharedTileMaxElementIndex }
+    @>
 
 /// Zero-copy shared-buffer placement in `Fidelity.Platform.DeviceUnified` (Farscape #122, #123).
-let deviceUnifiedTilePlacement: SharedBufferPlacement = {
-    Name = "deviceUnifiedTilePlacement"
-    SpaceDescriptor = deviceUnifiedSpaceDescriptor
-    SpaceOffset = SharedSpaceZeroOffset
-    StructLayout = sharedTensorTileStructRw
-    ViewLayout = sharedTensorTileViewRw
-    MeasuredElementSize = SharedTileElementSizeBytes
-    LayoutAlignment = SharedTileAlignmentBytes
-    LayoutByteOrder = "little"
-    HasRawPointerFields = false
-    HasVerifiedExports = true
-    MappedDepth = SharedPlacementMapDepth
-    FirstUseDepth = SharedPlacementFirstUseDepth
-    LastUseDepth = SharedPlacementLastUseDepth
-    LibraryRetentionEndDepth = SharedPlacementRetentionEndDepth
-    UnmapDepth = SharedPlacementUnmapDepth
-    LeakedAtExit = false
-    ConcurrentClefMutation = false
-    LibraryMutatesBuffer = true
-    OverlappingMutableShare = false
-    MaxAccessedElementIndex = SharedTileMaxElementIndex
-}
+let deviceUnifiedTilePlacement : Expr<SharedBufferPlacement> =
+    <@
+        { Name = "deviceUnifiedTilePlacement"
+          SpaceDescriptor =
+            { Space = "Fidelity.Platform.DeviceUnified"
+              MemoryRegion = MemoryRegionKind.SRAM
+              Access = "ExclusiveMutable"
+              ByteOrder = "little"
+              ElementSize = SharedTileElementSizeBytes
+              ElementCount = SharedTileElementCount
+              RegionByteExtent = SharedTileByteExtent
+              RegionAlignment = SharedPageAlignmentBytes
+              RegionLifetimeDepth = SharedRegionLifetimeDepth
+              LibraryRetentionDepth = SharedLibraryRetentionDepth }
+          SpaceOffset = SharedSpaceZeroOffset
+          StructLayout =
+            { Name = "SharedTensorTileDevice"
+              Layout =
+                { Size = SharedTileElementSizeBytes
+                  Alignment = SharedTileAlignmentBytes
+                  Fields =
+                    [|
+                      { Name = "Seq"
+                        Offset = SharedTileSeqOffsetBytes
+                        Repr = Repr.I64
+                        Count = SharedTileScalarFieldCount
+                        Access = AccessKind.ReadWrite
+                        BitFields = [||]
+                        Documentation = Some "offset measured; 64-bit sequence number under LP64" }
+                      { Name = "Extent"
+                        Offset = SharedTileExtentOffsetBytes
+                        Repr = Repr.I64
+                        Count = SharedTileScalarFieldCount
+                        Access = AccessKind.ReadWrite
+                        BitFields = [||]
+                        Documentation = Some "offset measured; 64-bit byte extent under LP64" }
+                      { Name = "Checksum"
+                        Offset = SharedTileChecksumOffsetBytes
+                        Repr = Repr.I64
+                        Count = SharedTileScalarFieldCount
+                        Access = AccessKind.ReadWrite
+                        BitFields = [||]
+                        Documentation = Some "offset measured; 64-bit integrity checksum under LP64" }
+                      { Name = "Flags"
+                        Offset = SharedTileFlagsOffsetBytes
+                        Repr = Repr.I64
+                        Count = SharedTileScalarFieldCount
+                        Access = AccessKind.ReadWrite
+                        BitFields = [||]
+                        Documentation = Some "offset measured; 64-bit status flags under LP64" }
+                    |] }
+              MayAlias = false
+              FlexibleArray = None
+              Documentation = Some "Pointer-free 32-byte unified shared tensor tile record (System V AMD64 ABI aligned)" }
+          ViewLayout =
+            { Schema = "sharedTensorTileDevice"
+              Element = Repr.I64
+              Alignment = SharedTileAlignmentBytes
+              Access = AccessKind.ReadWrite }
+          MeasuredElementSize = SharedTileElementSizeBytes
+          LayoutAlignment = SharedTileAlignmentBytes
+          LayoutByteOrder = "little"
+          HasRawPointerFields = false
+          HasVerifiedExports = true
+          MappedDepth = SharedPlacementMapDepth
+          FirstUseDepth = SharedPlacementFirstUseDepth
+          LastUseDepth = SharedPlacementLastUseDepth
+          LibraryRetentionEndDepth = SharedPlacementRetentionEndDepth
+          UnmapDepth = SharedPlacementUnmapDepth
+          LeakedAtExit = false
+          ConcurrentClefMutation = false
+          LibraryMutatesBuffer = true
+          OverlappingMutableShare = false
+          MaxAccessedElementIndex = SharedTileMaxElementIndex }
+    @>
 
 /// Zero-copy shared-buffer placement in `Fidelity.Platform.FileMapped` (Farscape #122, #123).
-let fileMappedTilePlacement: SharedBufferPlacement = {
-    Name = "fileMappedTilePlacement"
-    SpaceDescriptor = fileMappedSpaceDescriptor
-    SpaceOffset = SharedSpaceZeroOffset
-    StructLayout = sharedTensorTileStructRo
-    ViewLayout = sharedTensorTileViewRo
-    MeasuredElementSize = SharedTileElementSizeBytes
-    LayoutAlignment = SharedTileAlignmentBytes
-    LayoutByteOrder = "little"
-    HasRawPointerFields = false
-    HasVerifiedExports = true
-    MappedDepth = SharedPlacementMapDepth
-    FirstUseDepth = SharedPlacementFirstUseDepth
-    LastUseDepth = SharedPlacementLastUseDepth
-    LibraryRetentionEndDepth = SharedPlacementRetentionEndDepth
-    UnmapDepth = SharedPlacementUnmapDepth
-    LeakedAtExit = false
-    ConcurrentClefMutation = false
-    LibraryMutatesBuffer = false
-    OverlappingMutableShare = false
-    MaxAccessedElementIndex = SharedTileMaxElementIndex
-}
+let fileMappedTilePlacement : Expr<SharedBufferPlacement> =
+    <@
+        { Name = "fileMappedTilePlacement"
+          SpaceDescriptor =
+            { Space = "Fidelity.Platform.FileMapped"
+              MemoryRegion = MemoryRegionKind.SRAM
+              Access = "ReadOnly"
+              ByteOrder = "little"
+              ElementSize = SharedTileElementSizeBytes
+              ElementCount = SharedTileElementCount
+              RegionByteExtent = SharedTileByteExtent
+              RegionAlignment = SharedPageAlignmentBytes
+              RegionLifetimeDepth = SharedRegionLifetimeDepth
+              LibraryRetentionDepth = SharedLibraryRetentionDepth }
+          SpaceOffset = SharedSpaceZeroOffset
+          StructLayout =
+            { Name = "SharedTensorTileFile"
+              Layout =
+                { Size = SharedTileElementSizeBytes
+                  Alignment = SharedTileAlignmentBytes
+                  Fields =
+                    [|
+                      { Name = "Seq"
+                        Offset = SharedTileSeqOffsetBytes
+                        Repr = Repr.I64
+                        Count = SharedTileScalarFieldCount
+                        Access = AccessKind.ReadOnly
+                        BitFields = [||]
+                        Documentation = Some "offset measured; read-only 64-bit sequence number under LP64" }
+                      { Name = "Extent"
+                        Offset = SharedTileExtentOffsetBytes
+                        Repr = Repr.I64
+                        Count = SharedTileScalarFieldCount
+                        Access = AccessKind.ReadOnly
+                        BitFields = [||]
+                        Documentation = Some "offset measured; read-only 64-bit byte extent under LP64" }
+                      { Name = "Checksum"
+                        Offset = SharedTileChecksumOffsetBytes
+                        Repr = Repr.I64
+                        Count = SharedTileScalarFieldCount
+                        Access = AccessKind.ReadOnly
+                        BitFields = [||]
+                        Documentation = Some "offset measured; read-only 64-bit integrity checksum under LP64" }
+                      { Name = "Flags"
+                        Offset = SharedTileFlagsOffsetBytes
+                        Repr = Repr.I64
+                        Count = SharedTileScalarFieldCount
+                        Access = AccessKind.ReadOnly
+                        BitFields = [||]
+                        Documentation = Some "offset measured; read-only 64-bit status flags under LP64" }
+                    |] }
+              MayAlias = false
+              FlexibleArray = None
+              Documentation = Some "Pointer-free read-only 32-byte file-mapped shared tensor tile record (System V AMD64 ABI aligned)" }
+          ViewLayout =
+            { Schema = "sharedTensorTileFile"
+              Element = Repr.I64
+              Alignment = SharedTileAlignmentBytes
+              Access = AccessKind.ReadOnly }
+          MeasuredElementSize = SharedTileElementSizeBytes
+          LayoutAlignment = SharedTileAlignmentBytes
+          LayoutByteOrder = "little"
+          HasRawPointerFields = false
+          HasVerifiedExports = true
+          MappedDepth = SharedPlacementMapDepth
+          FirstUseDepth = SharedPlacementFirstUseDepth
+          LastUseDepth = SharedPlacementLastUseDepth
+          LibraryRetentionEndDepth = SharedPlacementRetentionEndDepth
+          UnmapDepth = SharedPlacementUnmapDepth
+          LeakedAtExit = false
+          ConcurrentClefMutation = false
+          LibraryMutatesBuffer = false
+          OverlappingMutableShare = false
+          MaxAccessedElementIndex = SharedTileMaxElementIndex }
+    @>
 
-/// All M10 shared-buffer placements declared for Linux x86-64 profiles (`Fidelity.Platform #5`).
-let sharedBufferPlacements: SharedBufferPlacement array = [|
-    hostSharedTilePlacement
-    deviceUnifiedTilePlacement
-    fileMappedTilePlacement
-|]
+/// Declared foreign call-role bindings (`Acquire`, `Release`, `Sync`, `ForeignUses`)
+/// for `hostSharedTilePlacement` in `Fidelity.Platform.HostShared` (`Fidelity.Libc.Memory`).
+let hostSharedRegionDescriptor : Expr<SharedBufferRegionDescriptor> =
+    <@
+        { Placement = "hostSharedTilePlacement"
+          Acquire = "Fidelity.Libc.Memory.mmap"
+          Release = Some "Fidelity.Libc.Memory.munmap"
+          Sync = [| "Fidelity.Libc.Memory.msync" |]
+          ForeignUses =
+            [|
+              "Fidelity.Libc.Memory.mlock"
+              "Fidelity.Libc.Memory.munlock"
+            |] }
+    @>
+
+/// Declared foreign call-role bindings (`Acquire`, `Release`, `Sync`, `ForeignUses`)
+/// for `deviceUnifiedTilePlacement` in `Fidelity.Platform.DeviceUnified` (`Fidelity.Libc.Memory`).
+let deviceUnifiedRegionDescriptor : Expr<SharedBufferRegionDescriptor> =
+    <@
+        { Placement = "deviceUnifiedTilePlacement"
+          Acquire = "Fidelity.Libc.Memory.mmapDeviceUnified"
+          Release = Some "Fidelity.Libc.Memory.munmapDeviceUnified"
+          Sync = [| "Fidelity.Libc.Memory.msyncDeviceUnified" |]
+          ForeignUses =
+            [|
+              "Fidelity.Libc.Memory.mprotect"
+              "Fidelity.Libc.Memory.mincore"
+            |] }
+    @>
+
+/// Declared foreign call-role bindings (`Acquire`, `Release`, `Sync`, `ForeignUses`)
+/// for `fileMappedTilePlacement` in `Fidelity.Platform.FileMapped` (`Fidelity.Libc.Memory`).
+let fileMappedRegionDescriptor : Expr<SharedBufferRegionDescriptor> =
+    <@
+        { Placement = "fileMappedTilePlacement"
+          Acquire = "Fidelity.Libc.Memory.mmapFileMapped"
+          Release = Some "Fidelity.Libc.Memory.munmapFileMapped"
+          Sync = [||]
+          ForeignUses =
+            [|
+              "Fidelity.Libc.Memory.madvise"
+            |] }
+    @>

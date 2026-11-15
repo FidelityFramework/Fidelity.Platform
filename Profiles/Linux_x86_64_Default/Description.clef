@@ -90,7 +90,7 @@ let description: PlatformDescription = {
     Spaces = [| text; rodata; data; bss; stack; arena; heap; hostShared; deviceUnified; fileMapped |]
     Surfaces = [| syscalls |]
     Buffers = [| consoleReadln; consoleWrite; sharedTensorTileHost; sharedTensorTileDevice; sharedTensorTileFile |]
-    Transports = [| websocket; wayland; posixSharedMemory |]
+    Transports = [| websocket; wayland; posixSharedMemory; posixSharedMemoryDevice; posixSharedMemoryFile |]
     Lifecycle = lifecycle
     Notes = [|
         "syscall numbers: arch/x86/entry/syscalls/syscall_64.tbl"

@@ -28,7 +28,19 @@ let ExpectedSharedPageGranularityBytes : int = 4096
 let ExpectedSharedBufferCapacityBytes : int64 = 4096L
 
 [<Literal>]
-let ExpectedTileElementCount : int = 64
+let ExpectedTileElementCount : int = 128
+
+[<Literal>]
+let ExpectedTileElementSizeBytes : int = 32
+
+[<Literal>]
+let ExpectedTileAlignmentBytes : int = 8
+
+[<Literal>]
+let ExpectedTileFieldCount : int = 4
+
+[<Literal>]
+let InvalidOverAlignedStructAlignmentBytes : int = 64
 
 [<Literal>]
 let ExpectedSharedPlacementCount : int = 3
@@ -37,10 +49,16 @@ let ExpectedSharedPlacementCount : int = 3
 let ExpectedSharedSpaceDescriptorCount : int = 3
 
 [<Literal>]
-let ExpectedSharedStructDescriptorCount : int = 2
+let ExpectedSharedStructDescriptorCount : int = 3
 
 [<Literal>]
-let ExpectedSharedViewDescriptorCount : int = 2
+let ExpectedInlinedPlacementStructDescriptorCount : int = 6
+
+[<Literal>]
+let ExpectedSharedViewDescriptorCount : int = 3
+
+[<Literal>]
+let ExpectedSharedRegionDescriptorCount : int = 3
 
 [<Literal>]
 let ExpectedSharedObligationsCount : int = 15
@@ -279,6 +297,38 @@ let private extractPlatformDescription (graph: SemanticGraph) (expectedId: strin
               | None -> failwith "Expected string Note")
           Limits = reqArray graph f "Limits" readLimit }
 
+let private unionCaseNameOf (graph: SemanticGraph) (id: NodeId) : string option =
+    match PlatformResolution.valueOf graph id with
+    | Some ({ Kind = SemanticKind.UnionCase (caseName, _, _) } : SemanticNode)
+    | Some ({ Kind = SemanticKind.DUConstruct (caseName, _, _, _) } : SemanticNode) -> Some caseName
+    | _ -> None
+
+let private resolveQuotedBindingNode (graph: SemanticGraph) (bindingName: string) : NodeId =
+    let bindingOpt =
+        graph.Nodes
+        |> Map.toList
+        |> List.tryPick (fun (_, node) ->
+            match node.Kind with
+            | SemanticKind.Binding (name, isMutable, _, _)
+                when name = bindingName || name.EndsWith("." + bindingName, StringComparison.Ordinal) ->
+                require (not isMutable) ("Descriptor binding '" + bindingName + "' must be immutable")
+                node.Children |> List.tryLast
+            | _ -> None)
+    match bindingOpt with
+    | None -> failwith ("Binding '" + bindingName + "' not found in PSG")
+    | Some rhsId ->
+        match PlatformResolution.valuePath graph rhsId with
+        | None -> failwith ("Binding '" + bindingName + "' did not resolve via PlatformResolution.valuePath")
+        | Some (valueNode, path) ->
+            let hasQuote =
+                path
+                |> List.exists (fun id ->
+                    match graph.Nodes.TryFind id |> Option.map _.Kind with
+                    | Some (SemanticKind.Quote _) -> true
+                    | _ -> false)
+            require hasQuote ("Descriptor binding '" + bindingName + "' must be an immutable quotation (<@ ... @>) in PSG")
+            valueNode.Id
+
 let private extractSharedBufferPlacements (graph: SemanticGraph) : SharedBufferPlacement array =
     let readBitFieldDescriptor id : BitFieldDescriptor =
         let f = reqRecord graph id
@@ -365,21 +415,46 @@ let private extractSharedBufferPlacements (graph: SemanticGraph) : SharedBufferP
           LibraryMutatesBuffer = reqBool graph f "LibraryMutatesBuffer"
           OverlappingMutableShare = reqBool graph f "OverlappingMutableShare"
           MaxAccessedElementIndex = reqInt graph f "MaxAccessedElementIndex" }
-    let placementsBindingOpt =
-        graph.Nodes
-        |> Map.toList
-        |> List.tryPick (fun (_, node) ->
-            match node.Kind with
-            | SemanticKind.Binding (name, _, _, _)
-                when name = "sharedBufferPlacements" || name.EndsWith(".sharedBufferPlacements", StringComparison.Ordinal) ->
-                node.Children |> List.tryLast
-            | _ -> None)
-    match placementsBindingOpt with
-    | None -> failwith "Binding 'sharedBufferPlacements' not found in PSG"
-    | Some arrayNodeId ->
-        match PlatformResolution.elementsOf graph arrayNodeId with
-        | None -> failwith "Binding 'sharedBufferPlacements' is not an array literal in PSG"
-        | Some elemIds -> elemIds |> List.map readPlacement |> List.toArray
+    let standaloneStructsByName =
+        [ "sharedTensorTileHostStruct"
+          "sharedTensorTileDeviceStruct"
+          "sharedTensorTileFileStruct" ]
+        |> List.map (fun structBinding ->
+            let structNodeId = resolveQuotedBindingNode graph structBinding
+            let sd = readStructDescriptor structNodeId
+            sd.Name, sd)
+        |> Map.ofList
+    [| "hostSharedTilePlacement"
+       "deviceUnifiedTilePlacement"
+       "fileMappedTilePlacement" |]
+    |> Array.map (fun bindingName ->
+        let nodeId = resolveQuotedBindingNode graph bindingName
+        let placement = readPlacement nodeId
+        match Map.tryFind placement.StructLayout.Name standaloneStructsByName with
+        | None -> failwith ("Missing standalone quoted StructDescriptor for '" + placement.StructLayout.Name + "'")
+        | Some standaloneStruct ->
+            require (standaloneStruct = placement.StructLayout)
+                ("Standalone quoted StructDescriptor '" + standaloneStruct.Name + "' diverged from inlined placement.StructLayout on '" + placement.Name + "'")
+        placement)
+
+let private extractSharedBufferRegions (graph: SemanticGraph) : SharedBufferRegionDescriptor array =
+    let readStringElem inner =
+        match PlatformResolution.stringOf graph inner with
+        | Some s -> s
+        | None -> failwith "Expected string element in SharedBufferRegionDescriptor array"
+    let readRegion id : SharedBufferRegionDescriptor =
+        let f = reqRecord graph id
+        { Placement = reqString graph f "Placement"
+          Acquire = reqString graph f "Acquire"
+          Release = reqOption graph f "Release" readStringElem
+          Sync = reqArray graph f "Sync" readStringElem
+          ForeignUses = reqArray graph f "ForeignUses" readStringElem }
+    [| "hostSharedRegionDescriptor"
+       "deviceUnifiedRegionDescriptor"
+       "fileMappedRegionDescriptor" |]
+    |> Array.map (fun bindingName ->
+        let nodeId = resolveQuotedBindingNode graph bindingName
+        readRegion nodeId)
 
 do
     test "exact-budget-boundary" (fun () -> require (run profile report |> Array.isEmpty) "Consistent fixture rejected")
@@ -473,6 +548,76 @@ do
             if proc.ExitCode <> 0 then failwith ("cvc5 failed: " + stderr + " " + stdout)
             stdout
         let root = Path.GetFullPath(Path.Combine(__SOURCE_DIRECTORY__, "../.."))
+        // Compile Fidelity.Libc.fidproj once to cross-check every foreign call-role binding in sharedBufferRegions
+        let libcPath = Path.Combine(root, "Environments/Linux/x86_64/Fidelity.Libc.fidproj")
+        let libcGraph, libcDescriptors =
+            match ProjectChecker.checkProject libcPath with
+            | Error message -> failwith ("Failed to check Fidelity.Libc.fidproj: " + message)
+            | Ok libcProj ->
+                require (not (ProjectChecker.hasErrors libcProj)) ("Fidelity.Libc.fidproj had errors: " + String.concat "\n" (ProjectChecker.getErrorMessages libcProj))
+                let g = libcProj.CheckResult.Graph
+                let d = PlatformResolution.readDescriptors g
+                require (List.isEmpty d.Findings) ("PlatformResolution.readDescriptors reported findings on Fidelity.Libc.fidproj: " + string d.Findings.Length)
+                g, d
+        let pilotTomlText = File.ReadAllText(Path.Combine(root, "Environments/Linux/x86_64/pilot/libc.pilot.toml"))
+        require (pilotTomlText.Contains("nonnull_returns = [\"mmap\", \"mmapDeviceUnified\", \"mmapFileMapped\"]"))
+            "libc.pilot.toml must declare nonnull_returns for mmap, mmapDeviceUnified, and mmapFileMapped"
+        let libcExternContractsByQualifiedName =
+            libcGraph.Nodes
+            |> Map.toList
+            |> List.choose (fun (_, node) ->
+                if node.Metadata.ContainsKey "FidelityExtern.Library" || node.Metadata.ContainsKey "FidelityExtern.Symbol" then
+                    PlatformResolution.qualifiedExportName libcGraph node
+                    |> Option.bind (fun qName ->
+                        let bodyOpt =
+                            match PlatformResolution.lambdaOfBinding libcGraph node.Id with
+                            | Some (_, bodyId) -> Some bodyId
+                            | None -> None
+                        let funcDescOpt =
+                            libcDescriptors.Functions
+                            |> List.tryFind (fun f -> f.Body = bodyOpt && bodyOpt.IsSome)
+                        match funcDescOpt with
+                        | None -> None
+                        | Some funcDesc ->
+                            let funcFields = reqRecord libcGraph funcDesc.Node
+                            let hasPointerParam =
+                                match PlatformResolution.elementsOf libcGraph (reqField libcGraph funcFields "Parameters") with
+                                | None -> failwith ("Expected Parameters array on FunctionDescriptor for " + qName)
+                                | Some paramIds ->
+                                    paramIds
+                                    |> List.exists (fun pId ->
+                                        let pf = reqRecord libcGraph pId
+                                        unionCaseNameOf libcGraph (reqField libcGraph pf "Type") = Some "Pointer")
+                            let returnCase =
+                                match unionCaseNameOf libcGraph (reqField libcGraph funcFields "ReturnType") with
+                                | Some c -> c
+                                | None -> failwith ("Expected ReturnType union case on FunctionDescriptor for " + qName)
+                            let ownershipCase =
+                                match unionCaseNameOf libcGraph (reqField libcGraph funcFields "OwnershipTransfer") with
+                                | Some c -> c
+                                | None -> failwith ("Expected OwnershipTransfer union case on FunctionDescriptor for " + qName)
+                            let resultRangeOpt =
+                                libcDescriptors.ResultRanges
+                                |> List.tryFind (fun rr -> rr.Declaration.Binding = node.Id && rr.AbiDescriptor = funcDesc.Node)
+                            Some (qName, (node.Id, funcDesc, hasPointerParam, returnCase, ownershipCase, resultRangeOpt)))
+                else None)
+            |> Map.ofList
+        // Verify auxiliary POSIX fd/shm contracts in Fidelity.Libc.fidproj and libc.pilot.toml
+        for auxBinding, expectedCName, expectedOwnership, expectedHypIdentity in [
+            "Fidelity.Libc.Memory.shm_open", "shm_open", "CallerOwns", "libc.shm_open.fd-result"
+            "Fidelity.Libc.Memory.shm_unlink", "shm_unlink", "Undeclared", "libc.shm_unlink.status-result"
+            "Fidelity.Libc.IO.open", "open", "CallerOwns", "libc.open.fd-result"
+            "Fidelity.Libc.IO.close", "close", "CalleeOwns", "libc.close.status-result"
+            "Fidelity.Libc.IO.fsync", "fsync", "Undeclared", "libc.fsync.status-result"
+            "Fidelity.Libc.IO.pread", "pread", "Undeclared", "libc.pread.relational-result"
+        ] do
+            match Map.tryFind auxBinding libcExternContractsByQualifiedName with
+            | None -> failwith ("Auxiliary POSIX contract '" + auxBinding + "' not found in Fidelity.Libc.fidproj")
+            | Some (_, fd, _, retCase, ownCase, rrOpt) ->
+                require (fd.CName = expectedCName && retCase = "Integer" && ownCase = expectedOwnership && rrOpt.IsSome)
+                    ("Unexpected FunctionDescriptor/ResultRangeDescriptor contract on '" + auxBinding + "'")
+                require (rrOpt.Value.Hypothesis.Identity = expectedHypIdentity && pilotTomlText.Contains("identity = \"" + expectedHypIdentity + "\""))
+                    ("Expected ResultRangeDescriptor hypothesis '" + expectedHypIdentity + "' in Fidelity.Libc.fidproj and libc.pilot.toml")
         for relative, expectedId, requireZeroRawProjectErrors in [
             "Profiles/Linux_x86_64_Default/Fidelity.Platform.fidproj", "cpu-linux-x86_64", true
             "Profiles/Linux_x86_64_WrenHello/Fidelity.Platform.fidproj", "cpu-linux-x86_64-wrenhello", false
@@ -496,6 +641,8 @@ do
                 let graph = project.CheckResult.Graph
                 let resolved = PlatformResolution.read graph
                 require (List.isEmpty resolved.Findings) ("PlatformResolution reported findings on " + relative)
+                let descriptors = PlatformResolution.readDescriptors graph
+                require (List.isEmpty descriptors.Findings) ("PlatformResolution.readDescriptors reported findings on " + relative)
                 let declaredPlatform =
                     match resolved.Platform with
                     | Some p -> p
@@ -511,16 +658,31 @@ do
                     let sp = spaceOpt.Value
                     require (sp.Capacity = ExpectedSharedSpaceCapacityBytes && sp.Alignment = ExpectedSharedPageAlignmentBytes && sp.Granularity = ExpectedSharedPageGranularityBytes && sp.Access = expectedAccess)
                         ("Unexpected shared space attributes on " + spaceName + " in " + relative)
-                for bufName, expectedSpace in [
-                    "sharedTensorTileHost", "Fidelity.Platform.HostShared"
-                    "sharedTensorTileDevice", "Fidelity.Platform.DeviceUnified"
-                    "sharedTensorTileFile", "Fidelity.Platform.FileMapped"
+                for bufName, expectedSpace, expectedSchema in [
+                    "sharedTensorTileHost", "Fidelity.Platform.HostShared", "SharedTensorTileHost"
+                    "sharedTensorTileDevice", "Fidelity.Platform.DeviceUnified", "SharedTensorTileDevice"
+                    "sharedTensorTileFile", "Fidelity.Platform.FileMapped", "SharedTensorTileFile"
                 ] do
                     let bufOpt = declaredPlatform.Buffers |> List.tryFind (fun (b: PlatformResolution.DeclaredBuffer) -> b.Name = bufName)
                     require bufOpt.IsSome ("Missing shared buffer " + bufName + " in " + relative)
                     let bf = bufOpt.Value
-                    require (bf.Capacity = ExpectedSharedBufferCapacityBytes && bf.Space = expectedSpace && bf.Framing = "fixed" && not bf.TrimDelimiter)
+                    require (bf.Capacity = ExpectedSharedBufferCapacityBytes && bf.Space = expectedSpace && bf.Schema = expectedSchema && bf.Framing = "fixed" && not bf.TrimDelimiter)
                         ("Unexpected shared buffer attributes on " + bufName + " in " + relative)
+                // Verify each StructDescriptor resolves to a real Clef record type in descriptors.Layouts
+                for structName in [ "SharedTensorTileHost"; "SharedTensorTileDevice"; "SharedTensorTileFile" ] do
+                    let layoutOpt = descriptors.Layouts |> List.tryFind (fun l -> l.Name = structName)
+                    require layoutOpt.IsSome ("Missing DeclaredLayout for " + structName + " in " + relative)
+                    let declLayout = layoutOpt.Value
+                    require declLayout.RecordType.IsSome ("DeclaredLayout " + structName + " did not resolve to a Clef record type in " + relative)
+                    require (declLayout.Fields.Length = ExpectedTileFieldCount) ("Expected 4 integer fields on " + structName + ", found " + string declLayout.Fields.Length)
+                    require (declLayout.Size = Some ExpectedTileElementSizeBytes && declLayout.Alignment = Some ExpectedTileAlignmentBytes)
+                        ("Unexpected Size/Alignment on DeclaredLayout " + structName)
+                // Verify descriptors.SharedBufferPlacements resolves every placement and its ViewLayout.Schema matches a BufferSchema.Name
+                require (descriptors.SharedBufferPlacements.Length = ExpectedSharedPlacementCount)
+                    ("Expected 3 DeclaredSharedBufferPlacement entries in " + relative + ", found " + string descriptors.SharedBufferPlacements.Length)
+                for sp in descriptors.SharedBufferPlacements do
+                    let matchedBuf = declaredPlatform.Buffers |> List.tryFind (fun b -> b.Name = sp.Placement.ViewLayout.Schema)
+                    require matchedBuf.IsSome ("ViewLayout.Schema '" + sp.Placement.ViewLayout.Schema + "' did not match any BufferSchema.Name in " + relative)
                 let recordNodesOfType shortTypeName =
                     graph.Nodes
                     |> Map.toList
@@ -532,28 +694,101 @@ do
                 let tileStructs =
                     recordNodesOfType "StructDescriptor"
                     |> List.filter (fun (_, fields) ->
-                        PlatformResolution.field "Name" fields |> Option.bind (PlatformResolution.stringOf graph) = Some "BAREWire.SharedTensorTile")
-                require (tileStructs.Length = ExpectedSharedStructDescriptorCount) "Expected 2 BAREWire.SharedTensorTile StructDescriptor records in PSG"
+                        match PlatformResolution.field "Name" fields |> Option.bind (PlatformResolution.stringOf graph) with
+                        | Some ("SharedTensorTileHost" | "SharedTensorTileDevice" | "SharedTensorTileFile") -> true
+                        | _ -> false)
+                require (tileStructs.Length = ExpectedInlinedPlacementStructDescriptorCount) "Expected 6 SharedTensorTile* StructDescriptor records in PSG (3 module-level quotations + 3 inlined inside SharedBufferPlacement quotations)"
                 let tileViews =
                     recordNodesOfType "ViewLayoutDescriptor"
                     |> List.filter (fun (_, fields) ->
-                        PlatformResolution.field "Schema" fields |> Option.bind (PlatformResolution.stringOf graph) = Some "BAREWire.SharedTensorTile")
-                require (tileViews.Length = ExpectedSharedViewDescriptorCount) "Expected 2 BAREWire.SharedTensorTile ViewLayoutDescriptor records in PSG"
-                // Extract full PlatformDescription and SharedBufferPlacement[] directly from the compiled PSG
+                        match PlatformResolution.field "Schema" fields |> Option.bind (PlatformResolution.stringOf graph) with
+                        | Some ("sharedTensorTileHost" | "sharedTensorTileDevice" | "sharedTensorTileFile") -> true
+                        | _ -> false)
+                require (tileViews.Length = ExpectedSharedViewDescriptorCount) "Expected 3 sharedTensorTile* ViewLayoutDescriptor records in PSG"
+                require ((recordNodesOfType "SharedBufferRegionDescriptor").Length = ExpectedSharedRegionDescriptorCount) "Expected 3 SharedBufferRegionDescriptor records in PSG"
+                // Extract full PlatformDescription, SharedBufferPlacement[], and SharedBufferRegionDescriptor[] directly from the compiled PSG quotations
                 let desc = extractPlatformDescription graph expectedId
                 let placements = extractSharedBufferPlacements graph
-                require (placements.Length = ExpectedSharedPlacementCount) ("Expected 3 SharedBufferPlacement elements in sharedBufferPlacements, found " + string placements.Length)
+                let regions = extractSharedBufferRegions graph
+                require (placements.Length = ExpectedSharedPlacementCount) ("Expected 3 SharedBufferPlacement elements, found " + string placements.Length)
                 require (placements.[0].Name = "hostSharedTilePlacement" && placements.[1].Name = "deviceUnifiedTilePlacement" && placements.[2].Name = "fileMappedTilePlacement")
-                    "Unexpected placement order or names in sharedBufferPlacements"
+                    "Unexpected placement order or names"
+                let resolvedPlacementsByName =
+                    descriptors.SharedBufferPlacements
+                    |> List.map _.Placement
+                    |> List.sortBy _.Name
+                    |> List.toArray
+                require (resolvedPlacementsByName = (placements |> Array.sortBy _.Name))
+                    "PlatformResolution.readDescriptors SharedBufferPlacements diverged from PSG-extracted placements"
+                require (regions.Length = ExpectedSharedRegionDescriptorCount) ("Expected 3 SharedBufferRegionDescriptor elements, found " + string regions.Length)
+                // Validate every placement's StructDescriptor against System V AMD64 ABI (BAREWire.Hardware.Validator)
+                for p in placements do
+                    let verdict = BAREWire.Hardware.Validator.validate Abi.sysvAmd64 p.StructLayout
+                    require (verdict.Agrees && Array.isEmpty verdict.Findings)
+                        ("StructDescriptor " + p.StructLayout.Name + " failed SysV AMD64 ABI validation with " + string verdict.Findings.Length + " findings")
+                // Validate SharedBufferRegionDescriptor call roles and cross-check every binding against Fidelity.Libc.fidproj and libc.pilot.toml
+                let regionFindings = BAREWire.Platform.Check.checkSharedBufferRegions placements regions
+                require (Array.isEmpty regionFindings) ("SharedBufferRegionDescriptor check failed on " + relative + ": " + BAREWire.Platform.Check.explain regionFindings)
+                for reg in regions do
+                    let roleBindings =
+                        [ reg.Acquire
+                          yield! Option.toList reg.Release
+                          yield! reg.Sync
+                          yield! reg.ForeignUses ]
+                    for roleBinding in roleBindings do
+                        let shortName =
+                            let idx = roleBinding.LastIndexOf '.'
+                            if idx >= 0 then roleBinding.Substring(idx + 1) else roleBinding
+                        require (pilotTomlText.Contains("\"" + shortName + "\"") && pilotTomlText.Contains("name = \"" + shortName + "\""))
+                            ("Region role binding '" + roleBinding + "' is missing from namespace functions or [[options.bindings]] in libc.pilot.toml")
+                        match Map.tryFind roleBinding libcExternContractsByQualifiedName with
+                        | None ->
+                            failwith ("Region role binding '" + roleBinding + "' on placement '" + reg.Placement + "' is not a verified [<FidelityExtern>] with FunctionDescriptor in Fidelity.Libc.fidproj")
+                        | Some (_, funcDesc, hasPointerParam, returnCase, ownershipCase, resultRangeOpt) ->
+                            require hasPointerParam
+                                ("Region role binding '" + roleBinding + "' on placement '" + reg.Placement + "' must declare a Pointer parameter in FunctionDescriptor.Parameters")
+                            if shortName <> funcDesc.CName then
+                                require (pilotTomlText.Contains("name = \"" + shortName + "\"\nsymbol = \"" + funcDesc.CName + "\""))
+                                    ("Aliased region role binding '" + roleBinding + "' must declare symbol = \"" + funcDesc.CName + "\" in libc.pilot.toml")
+                            if roleBinding = reg.Acquire then
+                                require (returnCase = "Pointer" && ownershipCase = "CallerOwns" && funcDesc.CName = "mmap")
+                                    ("Acquire role '" + roleBinding + "' on placement '" + reg.Placement + "' must be a CallerOwns pointer-returning mmap binding")
+                            elif reg.Release = Some roleBinding then
+                                require (returnCase = "Integer" && ownershipCase = "CalleeOwns" && funcDesc.CName = "munmap")
+                                    ("Release role '" + roleBinding + "' on placement '" + reg.Placement + "' must be a CalleeOwns integer-returning munmap binding")
+                            else
+                                require (returnCase = "Integer" && ownershipCase = "Undeclared")
+                                    ("Sync / ForeignUses role '" + roleBinding + "' on placement '" + reg.Placement + "' must be an Undeclared integer-returning live-region borrower")
+                            match returnCase with
+                            | "Integer" ->
+                                require resultRangeOpt.IsSome
+                                    ("Integer-returning region role binding '" + roleBinding + "' is missing a ResultRangeDescriptor in Fidelity.Libc.fidproj")
+                                let rr = resultRangeOpt.Value
+                                require (pilotTomlText.Contains("identity = \"" + rr.Hypothesis.Identity + "\""))
+                                    ("ResultRangeDescriptor hypothesis '" + rr.Hypothesis.Identity + "' for '" + roleBinding + "' is missing from libc.pilot.toml")
+                            | "Pointer" ->
+                                require (roleBinding = reg.Acquire && funcDesc.Return.IsNone)
+                                    ("Pointer-returning region role binding '" + roleBinding + "' is only permitted for virtual-memory Acquire")
+                            | other ->
+                                failwith ("Unexpected ReturnType case '" + other + "' on region role binding '" + roleBinding + "'")
                 let descFindings =
                     BAREWire.Platform.Check.runWithLayouts desc (fun schema ->
                         placements
-                        |> Array.tryFind (fun p -> p.StructLayout.Name = schema)
+                        |> Array.tryFind (fun p ->
+                            p.StructLayout.Name = schema
+                            || p.ViewLayout.Schema = schema)
                         |> Option.map (fun p -> p.StructLayout.Layout))
                 require (Array.isEmpty descFindings) ("PlatformDescription check failed on " + relative + ": " + BAREWire.Platform.Check.explain descFindings)
                 let sharedFindings = BAREWire.Platform.Check.checkSharedBuffers desc placements
                 require (Array.isEmpty sharedFindings) ("SharedBufferPlacement check failed on " + relative + ": " + BAREWire.Platform.Check.explain sharedFindings)
                 let descObligations = BAREWire.Platform.Obligations.ofDescription desc
+                for expectedTransportObId in [
+                    "fits_posix_shared_memory_sharedtensortilehost"
+                    "fits_posix_shared_memory_device_sharedtensortiledevice"
+                    "fits_posix_shared_memory_file_sharedtensortilefile"
+                ] do
+                    require (descObligations |> Array.exists (fun ob -> ob.Id = expectedTransportObId && ob.Kind = ObligationKind.TransportUnit))
+                        ("Missing expected transport-unit obligation '" + expectedTransportObId + "' in " + relative)
                 let sharedObligations = BAREWire.Platform.Obligations.sharedBufferObligations desc placements
                 require (sharedObligations.Length = ExpectedSharedObligationsCount) "Expected 15 shared-buffer obligations (5 per placement)"
                 for ob in Array.append descObligations sharedObligations do
@@ -561,18 +796,47 @@ do
                     let negatedGoal = "(assert (not " + ob.Id + "))"
                     require (smt.Contains(negatedGoal)) ("Missing negated goal assertion in SMT script for " + ob.Id)
                     // 1. Non-vacuity of premises H: SAT(H)
-                    let premisesOnlySmt = smt.Replace(negatedGoal, "(assert true)")
-                    let premisesVerdict = runCvc5 premisesOnlySmt
+                    let premisesVerdict = runCvc5 (BAREWire.Platform.Obligations.smtLibPremises ob)
                     require (premisesVerdict = "sat") ("Premises H are vacuous (unsat) for obligation " + ob.Id + ": got " + premisesVerdict)
-                    // 2. Satisfiability of premises + conclusion: SAT(H /\ C)
+                    // 2. Non-tautology of conclusion C without premises: SAT(not C)
+                    let unpinnedVerdict = runCvc5 (BAREWire.Platform.Obligations.smtLibUnpinned ob)
+                    require (unpinnedVerdict = "sat") ("Conclusion C is tautological without H for obligation " + ob.Id + ": got " + unpinnedVerdict)
+                    // 3. Per-clause falsifiability: SAT(not C_i) for every conjunct C_i of C
+                    let clauseScripts = BAREWire.Platform.Obligations.smtLibClauseNonVacuity ob
+                    require (clauseScripts.Length >= ExpectedSingleObligationCount) ("Expected >= 1 clause in obligation " + ob.Id)
+                    for clauseIdx, clauseSmt in Array.indexed clauseScripts do
+                        let clauseVerdict = runCvc5 clauseSmt
+                        require (clauseVerdict = "sat")
+                            ("Clause " + string clauseIdx + " of obligation " + ob.Id + " is tautological (unsat under not C_i): got " + clauseVerdict)
+                    // 4. Satisfiability of premises + conclusion: SAT(H /\ C)
                     let witnessSmt = smt.Replace(negatedGoal, "(assert " + ob.Id + ")")
                     let witnessVerdict = runCvc5 witnessSmt
                     require (witnessVerdict = "sat") ("Expected sat for H /\\ C on obligation " + ob.Id + " but got " + witnessVerdict)
-                    // 3. Universal validity / discharge: UNSAT(H /\ not C)
+                    // 5. Universal validity / discharge: UNSAT(H /\ not C)
                     let dischargeVerdict = runCvc5 smt
                     require (dischargeVerdict = "unsat") ("Expected unsat for obligation " + ob.Id + " but got " + dischargeVerdict)
                 let hostPlacement = placements |> Array.find (fun p -> p.Name = "hostSharedTilePlacement")
                 let filePlacement = placements |> Array.find (fun p -> p.Name = "fileMappedTilePlacement")
+                // Negative control for BAREWire.Hardware.Validator: over-aligned struct (64 vs natural 8) must fail SysV AMD64 ABI validation
+                let overAlignedStruct =
+                    { hostPlacement.StructLayout with
+                        Layout = { hostPlacement.StructLayout.Layout with Alignment = InvalidOverAlignedStructAlignmentBytes } }
+                let overAlignedVerdict = BAREWire.Hardware.Validator.validate Abi.sysvAmd64 overAlignedStruct
+                require (not overAlignedVerdict.Agrees) "Expected over-aligned StructDescriptor to fail SysV AMD64 ABI validation"
+                require (overAlignedVerdict.Findings |> Array.exists (fun f -> f.Kind = BAREWire.Hardware.FindingKind.AlignmentMismatch && f.Expected = int64 ExpectedTileAlignmentBytes && f.Actual = int64 InvalidOverAlignedStructAlignmentBytes))
+                    "Expected AlignmentMismatch(8, 64) on over-aligned StructDescriptor"
+                // Negative controls for Check.checkSharedBufferRegions (missing region, colliding roles, shared role across placements)
+                let missingRegionFindings = BAREWire.Platform.Check.checkSharedBufferRegions placements (regions |> Array.tail)
+                require (missingRegionFindings |> Array.exists (fun f -> f.Kind = FindingKind.SharedBufferLifetimeInvalid && f.Subject = "hostSharedTilePlacement"))
+                    "Expected FS9222 SharedBufferLifetimeInvalid when hostSharedTilePlacement region descriptor is missing"
+                let collidingRoleRegion = { regions.[0] with Release = Some regions.[0].Acquire }
+                let collidingRoleFindings = BAREWire.Platform.Check.checkSharedBufferRegions [| hostPlacement |] [| collidingRoleRegion |]
+                require (collidingRoleFindings |> Array.exists (fun f -> f.Kind = FindingKind.SharedBufferLifetimeInvalid && f.Subject = "hostSharedTilePlacement"))
+                    "Expected FS9222 SharedBufferLifetimeInvalid when Acquire and Release name the same binding"
+                let sharedRoleRegion1 = { regions.[1] with Sync = [| regions.[0].Acquire |] }
+                let sharedRoleFindings = BAREWire.Platform.Check.checkSharedBufferRegions [| placements.[0]; placements.[1] |] [| regions.[0]; sharedRoleRegion1 |]
+                require (sharedRoleFindings |> Array.exists (fun f -> f.Kind = FindingKind.SharedBufferLayoutInvalid && f.Subject = "deviceUnifiedTilePlacement"))
+                    "Expected FS9220 SharedBufferLayoutInvalid when two placements share a call-role binding"
                 // Negative controls for FS9220, FS9221 (extent), FS9222, FS9223
                 let badLayout = { hostPlacement with Name = "badLayout"; LayoutByteOrder = "big" }
                 let badExtent = { hostPlacement with Name = "badExtent"; MaxAccessedElementIndex = ExpectedTileElementCount }

@@ -32,7 +32,7 @@ let lseekDescriptor : Expr<FunctionDescriptor> =
 let close (fd: int) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `close` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+/// ABI descriptor of `close` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot as an external execution hypothesis.
 let closeDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "close"
@@ -42,7 +42,20 @@ let closeDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Undeclared }
+          OwnershipTransfer = CalleeOwns }
+    @>
+
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let closeResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.IO.close"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.close.status-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 close(2)" }
+          Lower = Constant (-1)
+          Upper = Constant 0 }
     @>
 
 /// Read NBYTES into BUF from FD.  Return the number read, -1 for errors or 0 for EOF. This function is a cancellation point and therefore not marked with __THROW.
@@ -137,6 +150,19 @@ let preadDescriptor : Expr<FunctionDescriptor> =
           ReturnType = Integer (Signed, 64) // width declared: ssize_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
+    @>
+
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let preadResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.IO.pread"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.pread.relational-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 pread(2)" }
+          Lower = Constant (-1)
+          Upper = Argument 2 }
     @>
 
 /// Write N bytes of BUF to FD at the given position OFFSET without changing the file pointer.  Return the number written, or -1. This function is a cancellation point and therefore not marked with __THROW.
@@ -270,6 +296,19 @@ let fsyncDescriptor : Expr<FunctionDescriptor> =
           OwnershipTransfer = Undeclared }
     @>
 
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let fsyncResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.IO.fsync"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.fsync.status-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 fsync(2)" }
+          Lower = Constant (-1)
+          Upper = Constant 0 }
+    @>
+
 /// Make all changes done to all files actually appear on disk.
 ///
 /// C signature: void sync()
@@ -351,7 +390,7 @@ let fcntlDescriptor : Expr<FunctionDescriptor> =
 let ``open`` (file: CHandle<int>) (oflag: int) : int =
     NativeDefault.zeroed ()
 
-/// ABI descriptor of `open` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
+/// ABI descriptor of `open` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis, paired with `Fidelity.Libc.IO.close` (`CalleeOwns`).
 let openDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "open"
@@ -362,7 +401,20 @@ let openDescriptor : Expr<FunctionDescriptor> =
             |]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
-          OwnershipTransfer = Undeclared }
+          OwnershipTransfer = CallerOwns }
+    @>
+
+/// Result range is a supplied external execution hypothesis; it grants no ABI, loading or lifetime authority.
+let openResultRange : Expr<ResultRangeDescriptor> =
+    <@
+        { Binding = "Fidelity.Libc.IO.open"
+          Role = ReturnValue
+          Hypothesis =
+            { Identity = "libc.open.fd-result"
+              Version = "posix-1-2024"
+              Source = "POSIX.1-2024 open(2)" }
+          Lower = Constant (-1)
+          Upper = Constant 2147483647 }
     @>
 
 /// C signature: int openat(int __fd, const char * __file, int __oflag)

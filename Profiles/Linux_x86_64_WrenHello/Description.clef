@@ -63,7 +63,7 @@ let description: PlatformDescription = {
     Spaces = [| text; rodataWren; data; bss; stack; arena; heap; hostShared; deviceUnified; fileMapped |]
     Surfaces = [| syscalls |]
     Buffers = [| consoleReadln; consoleWrite; sharedTensorTileHost; sharedTensorTileDevice; sharedTensorTileFile |]
-    Transports = [| websocket; wayland; posixSharedMemory |]
+    Transports = [| websocket; wayland; posixSharedMemory; posixSharedMemoryDevice; posixSharedMemoryFile |]
     Lifecycle = lifecycle
     Notes = [|
         "budgets: Linux_x86_64_Default/CompatibilityBudgets.clef, except rodata"
