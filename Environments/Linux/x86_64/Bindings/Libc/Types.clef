@@ -846,7 +846,7 @@ let MAP_GROWSDOWN : int = 256
 [<Literal>]
 let MAP_HUGETLB : int = 262144
 [<Literal>]
-let MAP_HUGE_16GB : int64 = 2281701376L
+let MAP_HUGE_16GB : int = 2281701376
 [<Literal>]
 let MAP_HUGE_16KB : int = 939524096
 [<Literal>]
@@ -1422,25 +1422,25 @@ let SO_WIFI_STATUS : int = 41
 [<Literal>]
 let SO_ZEROCOPY : int = 60
 [<Literal>]
-let INADDR_ALLHOSTS_GROUP : int64 = 3758096385L
+let INADDR_ALLHOSTS_GROUP : int = 3758096385
 [<Literal>]
-let INADDR_ALLRTRS_GROUP : int64 = 3758096386L
+let INADDR_ALLRTRS_GROUP : int = 3758096386
 [<Literal>]
-let INADDR_ALLSNOOPERS_GROUP : int64 = 3758096490L
+let INADDR_ALLSNOOPERS_GROUP : int = 3758096490
 [<Literal>]
 let INADDR_ANY : int = 0
 [<Literal>]
-let INADDR_BROADCAST : int64 = 4294967295L
+let INADDR_BROADCAST : int = 4294967295
 [<Literal>]
-let INADDR_DUMMY : int64 = 3221225480L
+let INADDR_DUMMY : int = 3221225480
 [<Literal>]
 let INADDR_LOOPBACK : int = 2130706433
 [<Literal>]
-let INADDR_MAX_LOCAL_GROUP : int64 = 3758096639L
+let INADDR_MAX_LOCAL_GROUP : int = 3758096639
 [<Literal>]
-let INADDR_NONE : int64 = 4294967295L
+let INADDR_NONE : int = 4294967295
 [<Literal>]
-let INADDR_UNSPEC_GROUP : int64 = 3758096384L
+let INADDR_UNSPEC_GROUP : int = 3758096384
 [<Literal>]
 let INET_ADDRSTRLEN : int = 16
 [<Literal>]
