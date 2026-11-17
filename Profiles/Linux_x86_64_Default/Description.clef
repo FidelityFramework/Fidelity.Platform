@@ -87,7 +87,7 @@ let description: PlatformDescription = {
     Substrate = "CPU"
     Core = Some core
     ProgramLifetime = Some { Immutable = "rodata"; Mutable = Some "data" }
-    Spaces = [| text; rodata; data; bss; stack; arena; heap; hostShared; deviceUnified; fileMapped |]
+    Spaces = [| text; rodata; data; bss; stack; arena; region; heap; hostShared; deviceUnified; fileMapped |]
     Surfaces = [| syscalls |]
     Buffers = [| consoleReadln; consoleWrite; sharedTensorTileHost; sharedTensorTileDevice; sharedTensorTileFile |]
     Transports = [| websocket; wayland; posixSharedMemory; posixSharedMemoryDevice; posixSharedMemoryFile |]

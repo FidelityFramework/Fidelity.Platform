@@ -115,6 +115,30 @@ let arena: MemorySpace = {
     Until = ""
 }
 
+/// Scoped, page-granular private mappings with an explicit profile budget.
+let region: MemorySpace = {
+    Name = "region"
+    Kind = MemoryKind.Region
+    Capacity = 1048576
+    Alignment = 4096
+    Granularity = 4096
+    Growth = Growth.Up
+    Access = Access.ReadWrite
+    Base = None
+    Notes = "Scoped private anonymous mmap storage; 1 MiB profile budget; released with munmap"
+    MapKind = ""
+    Since = ""
+    Until = ""
+}
+
+/// Linux mmap(2): PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS,
+/// fd=-1, offset=0. The libc wrapper returns MAP_FAILED, not a raw errno.
+let regionMemory: Expr<RegionMemoryDescriptor> =
+    <@ { Space = "region"; EscapeSpace = "heap"
+         Acquire = "Fidelity.Libc.Memory.mmap"; Release = "Fidelity.Libc.Memory.munmap"
+         Address = 0; Protection = 3; Flags = 34; FileDescriptor = -1; Offset = 0
+         FailureValue = -1; ReleaseSuccess = 0; FailureAction = "Abort" } @>
+
 /// The heap: brk(2) and mmap(2) memory the kernel hands out on demand, with
 /// no declared base and no declared budget. Its capacity is the ceiling the
 /// address space imposes when `RLIMIT_DATA` is at its default of unlimited:
