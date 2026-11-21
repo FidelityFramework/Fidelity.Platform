@@ -8,7 +8,7 @@ macro_prefixes = ["PTHREAD_"]
 
 [output]
 mode = "fidelity"
-directory = "../Bindings/Pthread"
+directory = "../src/Pthread"
 
 [options]
 c_header_mode = true

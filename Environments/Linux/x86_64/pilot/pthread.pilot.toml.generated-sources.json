@@ -1,0 +1,1 @@
+{"schema":"farscape.generated-sources/1","owner":"pthread.pilot.toml","package":"..","sourceRoot":"../src/Pthread","sources":["Types.clef","Thread/Thread.clef","Mutex/Mutex.clef","Cond/Cond.clef","Storage/Storage.clef","Affinity/Affinity.clef"],"bridgeRoot":"../src/PthreadBridge","bridgeSources":[]}

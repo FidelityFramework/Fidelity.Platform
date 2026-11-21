@@ -9,12 +9,12 @@ target = "cpu"
 [build]
 output_kind = "library"
 sources = [
-    "Bindings/Pthread/Types.clef",
-    "Bindings/Pthread/Thread/Thread.clef",
-    "Bindings/Pthread/Mutex/Mutex.clef",
-    "Bindings/Pthread/Cond/Cond.clef",
-    "Bindings/Pthread/Storage/Storage.clef",
-    "Bindings/Pthread/Affinity/Affinity.clef",
+    "src/Pthread/Types.clef",
+    "src/Pthread/Thread/Thread.clef",
+    "src/Pthread/Mutex/Mutex.clef",
+    "src/Pthread/Cond/Cond.clef",
+    "src/Pthread/Storage/Storage.clef",
+    "src/Pthread/Affinity/Affinity.clef",
 ]
 
 [platform]
