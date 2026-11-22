@@ -20,7 +20,9 @@
     <ReferenceSource Include="../../Profiles/BPF_Reference/Profile.clef" TestName="Profiles" />
     <ReferenceSource Include="../../Profiles/AppleSilicon_Metal_FPGA_Reference/Handoffs.clef" TestName="Handoffs" />
     <Compile Include="@(ReferenceSource->'$(BaseIntermediateOutputPath)reference/%(TestName).fs')" />
+    <Compile Include="../Pthread/AbiTests.fs" />
     <Compile Include="Program.fs" />
+    <PackageReference Include="Expecto" Version="11.1.1" />
     <ProjectReference Include="../../../BAREWire/src/BAREWire.fsproj" />
     <ProjectReference Include="../../../clef/src/Compiler/Clef.Compiler.Service.fsproj" />
   </ItemGroup>

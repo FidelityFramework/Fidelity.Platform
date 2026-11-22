@@ -877,11 +877,17 @@ do
             | Ok project ->
                 require (not (ProjectChecker.hasErrors project)) (String.concat "\n" (ProjectChecker.getErrorMessages project)))
 
-[<EntryPoint>]
-let main _ =
+let private runAdmissionChecks () =
     let mutable failures = 0
     for name, body in tests do
         try body (); printfn "PASS %s" name
         with error -> failures <- failures + 1; eprintfn "FAIL %s: %s" name error.Message
     printfn "%d/%d reference checks passed" (tests.Count - failures) tests.Count
     if failures = 0 then 0 else 1
+
+[<EntryPoint>]
+let main args =
+    let pthreadOnly = args = [| "--pthread-abi" |]
+    let admissionExit = if pthreadOnly then 0 else runAdmissionChecks ()
+    let pthreadExit = Expecto.Tests.runTestsWithCLIArgs [] [||] PthreadAbiTests.tests
+    max admissionExit pthreadExit
