@@ -5,7 +5,7 @@ include_paths = []
 
 [output]
 mode = "fidelity"
-directory = "../Bindings/ConsoleInput"
+directory = "../src/ConsoleInput"
 
 [options]
 c_header_mode = true

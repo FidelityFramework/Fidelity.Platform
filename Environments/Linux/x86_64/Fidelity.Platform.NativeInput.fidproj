@@ -9,8 +9,8 @@ target = "cpu"
 [build]
 output_kind = "library"
 sources = [
-    "Bindings/ConsoleInput/Types.clef",
-    "Bindings/ConsoleInput/NativeInput/NativeInput.clef",
+    "src/ConsoleInput/Types.clef",
+    "src/ConsoleInput/NativeInput/NativeInput.clef",
 ]
 
 [platform]

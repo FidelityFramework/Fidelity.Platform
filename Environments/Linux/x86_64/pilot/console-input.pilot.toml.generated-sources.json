@@ -1,0 +1,1 @@
+{"schema":"farscape.generated-sources/1","owner":"console-input.pilot.toml","package":"..","sourceRoot":"../src/ConsoleInput","sources":["Types.clef","NativeInput/NativeInput.clef"],"bridgeRoot":"../src/NativeInputBridge","bridgeSources":[]}
