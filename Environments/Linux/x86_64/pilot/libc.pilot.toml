@@ -32,7 +32,7 @@ macro_prefixes = [
 
 [output]
 mode = "fidelity"
-directory = "../Bindings/Libc"
+directory = "../src/Libc"
 
 [error_conventions]
 default = "errno"

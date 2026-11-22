@@ -15,4 +15,4 @@ os = "linux"
 arch = "x86_64"
 [build]
 output_kind = "library"
-sources = ["Bindings/Libc/Types.clef", "Bindings/Libc/Memory/Memory.clef"]
+sources = ["src/Libc/Types.clef", "src/Libc/Memory/Memory.clef"]

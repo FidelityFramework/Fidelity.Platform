@@ -1,0 +1,1 @@
+{"schema":"farscape.generated-sources/1","owner":"libc.pilot.toml","package":"..","sourceRoot":"../src/Libc","sources":["Types.clef","Errno.clef","IO/IO.clef","Memory/Memory.clef","Socket/Socket.clef","Process/Process.clef","FileStat/FileStat.clef","String/String.clef","DynamicLink/DynamicLink.clef"],"bridgeRoot":"../src/LibcBridge","bridgeSources":[]}

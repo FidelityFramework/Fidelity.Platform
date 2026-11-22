@@ -9,15 +9,15 @@ target = "cpu"
 [build]
 output_kind = "library"
 sources = [
-    "Bindings/Libc/Types.clef",
-    "Bindings/Libc/Errno.clef",
-    "Bindings/Libc/IO/IO.clef",
-    "Bindings/Libc/Memory/Memory.clef",
-    "Bindings/Libc/Socket/Socket.clef",
-    "Bindings/Libc/Process/Process.clef",
-    "Bindings/Libc/FileStat/FileStat.clef",
-    "Bindings/Libc/String/String.clef",
-    "Bindings/Libc/DynamicLink/DynamicLink.clef",
+    "src/Libc/Types.clef",
+    "src/Libc/Errno.clef",
+    "src/Libc/IO/IO.clef",
+    "src/Libc/Memory/Memory.clef",
+    "src/Libc/Socket/Socket.clef",
+    "src/Libc/Process/Process.clef",
+    "src/Libc/FileStat/FileStat.clef",
+    "src/Libc/String/String.clef",
+    "src/Libc/DynamicLink/DynamicLink.clef",
 ]
 
 [platform]
