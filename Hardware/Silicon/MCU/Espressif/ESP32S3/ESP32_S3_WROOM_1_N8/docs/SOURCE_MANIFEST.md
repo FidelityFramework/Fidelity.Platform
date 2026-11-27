@@ -8,7 +8,7 @@ Retrieved 2026-09-11.
 | `esp32-s3_datasheet_en.pdf` | ESP32-S3 Series Datasheet | v2.2 (2026-03-09) | Address mapping structure (Fig 4-1), strapping pins (Table 3-1), power-up glitches (Table 2-2), IO MUX function columns, pin power domains |
 | `esp32-s3_technical_reference_manual_en.pdf` | ESP32-S3 Technical Reference Manual | v1.8 (2026-03-03) | SRAM bank boundaries (Table 4.3-2), peripheral base addresses (Table 4.3-3), SRAM block aliasing (Table 15.3-1), interrupt matrix |
 | `esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf` | ESP32-S3-WROOM-1/1U Datasheet | current at retrieval | Module pad list, in-module flash configuration, the -N8 variant's absence of PSRAM |
-| `svd/esp32s3.svd` | `espressif/svd` @ `main`, `svd/esp32s3.svd` | 2.78 MB, 54 peripherals, 2053 registers | Machine-readable register offsets and widths; input to `tools/svd_to_clef.py` |
+| `svd/esp32s3.svd` | `espressif/svd` @ `main`, `svd/esp32s3.svd` (repo archive commit `9bf34774`, SHA-256 `d7629249eba2ad660a960530d124966e9274c8228341380dd4102f251e879e17`) | 2.78 MB, 54 peripherals, 2053 registers | Machine-readable register offsets and widths; input to `tools/SvdToClef` |
 | `core-isa-esp32s3.h` | `espressif/esp-idf` @ `master`, `components/xtensa/esp32s3/include/xtensa/config/core-isa.h` | current at retrieval | Xtensa LX7 core configuration: vector addresses, register windows, interrupt levels, FPU presence |
 
 ## Provenance notes
@@ -28,7 +28,7 @@ flash cache. A workload that runs from the flash windows will need it, and will
 be relying on the SVD rather than the TRM for its address.
 
 **Register-level access permissions are weak evidence.** The SVD leaves `access`
-unset on 2048 of its 2053 registers. `tools/svd_to_clef.py` therefore emits
+unset on 2048 of its 2053 registers. `tools/SvdToClef` therefore emits
 `Access = "rw"` as a transcription default wherever the SVD is silent. That is a
 statement about the source document, not a checked hardware permission, and a
 register's real permissions should be read from the TRM before a write is relied

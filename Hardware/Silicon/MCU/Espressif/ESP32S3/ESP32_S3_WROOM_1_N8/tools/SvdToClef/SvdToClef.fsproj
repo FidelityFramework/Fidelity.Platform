@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>SvdToClef</AssemblyName>
+    <RootNamespace>Fidelity.Platform.Tools.SvdToClef</RootNamespace>
+    <WarningsAsErrors>$(WarningsAsErrors);FS0025;FS0026</WarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Compile Contracts/DeviceAccess.clef directly so SvdToClef shares exact
+         Fidelity.Platform.Contracts.DeviceRegion / DeviceRegister and BAREWire.Platform types. -->
+    <ReferenceSource Include="../../../../../../../../Contracts/DeviceAccess.clef" TestName="DeviceAccess" />
+    <Compile Include="QuotationsShim.fs" />
+    <Compile Include="@(ReferenceSource->'$(BaseIntermediateOutputPath)reference/%(TestName).fs')" />
+    <Compile Include="Generator.fs" />
+    <Compile Include="Program.fs" />
+    <ProjectReference Include="../../../../../../../../../BAREWire/src/BAREWire.fsproj" />
+  </ItemGroup>
+  <Target Name="CopyReferenceSources" BeforeTargets="CoreCompile">
+    <Copy SourceFiles="@(ReferenceSource)" DestinationFiles="@(ReferenceSource->'$(BaseIntermediateOutputPath)reference/%(TestName).fs')" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

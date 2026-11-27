@@ -55,5 +55,4 @@ callback bodies are free of heap allocation. See the native STATUS document for
 the reproducible driver and limits. Protocol evidence alone does not establish
 allocation behavior.
 
-Run `python tests/Ariel/native/run.py` from the repository root for fresh native
-gates. The protocol model is separate evidence and does not replace those gates.
+Run `dotnet run --project tests/Admission/Admission.Tests.fsproj -- --ariel-native` under a Bozzetto lease for the typed `.NET` native gate candidate (`Allocation` verified live; `tests/Ariel/native/run.py` stays as reference until upstream `#6`/Wave B unblock Tranche E). The protocol model is separate evidence and does not replace those gates.

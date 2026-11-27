@@ -6,7 +6,7 @@ ROM) with 8 MB in-module quad SPI NOR flash and **no PSRAM**.
 [Description.clef](Description.clef) declares the memory banks, bus views and
 Xtensa vector layout. [Registers.clef](Registers.clef) declares the MMIO
 inventory, generated from Espressif's SVD by
-[tools/svd_to_clef.py](tools/svd_to_clef.py).
+[tools/SvdToClef](tools/SvdToClef/SvdToClef.fsproj).
 [docs/SOURCE_MANIFEST.md](docs/SOURCE_MANIFEST.md) records provenance.
 
 ## Status
@@ -14,7 +14,7 @@ inventory, generated from Espressif's SVD by
 The selected HelloESP source closure compiled through Composer and CCS and
 ran on the badge on 2026-09-12; see the
 [hardware acceptance record](../../../../../../docs/ESP32S3_BRINGUP.md#10-helloesp-runs-2026-09-12).
-111 registers over 12 peripherals are declared for the display/LED workload,
+116 registers over 12 peripherals are declared for the display/LED workload,
 not the part's full 2053-register inventory. Unused peripherals remain outside
 that acceptance.
 
@@ -76,7 +76,7 @@ fetched through one and data is stored through the other.
 Regenerate after editing the generator's `SELECTION` list:
 
 ```sh
-python3 tools/svd_to_clef.py docs/svd/esp32s3.svd --out Registers.clef
+dotnet run --project tools/SvdToClef/SvdToClef.fsproj -- docs/svd/esp32s3.svd --out Registers.clef
 ```
 
 Two facts simplify every binding on this part:
