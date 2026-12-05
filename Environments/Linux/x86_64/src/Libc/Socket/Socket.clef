@@ -220,7 +220,7 @@ let getpeernameResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: ssize_t send(int __fd, const void * __buf, size_t __n, int __flags)
 [<FidelityExtern("c", "send")>]
-let send (fd: int) (buf: ReadOnlyView<byte>) (n: int) (flags: int) : int =
+let send (fd: int) (buf: ReadOnlyView<int>) (n: int) (flags: int) : int =
     NativeDefault.zeroed ()
 
 /// ABI descriptor of `send` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
@@ -293,7 +293,7 @@ let recvDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: ssize_t sendto(int __fd, const void * __buf, size_t __n, int __flags, const struct sockaddr * __addr, socklen_t __addr_len)
 [<FidelityExtern("c", "sendto")>]
-let sendto (fd: int) (buf: ReadOnlyView<byte>) (n: int) (flags: int) (addr: option<CHandle<sockaddr>>) (addr_len: int) : int =
+let sendto (fd: int) (buf: ReadOnlyView<int>) (n: int) (flags: int) (addr: option<CHandle<sockaddr>>) (addr_len: int) : int =
     NativeDefault.zeroed ()
 
 /// ABI descriptor of `sendto` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.

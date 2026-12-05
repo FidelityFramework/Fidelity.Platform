@@ -84,7 +84,7 @@ let readDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: ssize_t write(int __fd, const void * __buf, size_t __n)
 [<FidelityExtern("c", "write")>]
-let write (fd: int) (buf: ReadOnlyView<byte>) (n: int) : int =
+let write (fd: int) (buf: ReadOnlyView<int>) (n: int) : int =
     NativeDefault.zeroed ()
 
 /// ABI descriptor of `write` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
@@ -169,7 +169,7 @@ let preadResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: ssize_t pwrite(int __fd, const void * __buf, size_t __n, __off_t __offset)
 [<FidelityExtern("c", "pwrite")>]
-let pwrite (fd: int) (buf: ReadOnlyView<byte>) (n: int) (offset: int) : int =
+let pwrite (fd: int) (buf: ReadOnlyView<int>) (n: int) (offset: int) : int =
     NativeDefault.zeroed ()
 
 /// ABI descriptor of `pwrite` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.

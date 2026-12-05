@@ -4,7 +4,7 @@ module Fidelity.Pthread.Bridge.Callbacks
 
 [<FidelityExtern("pthread", "pthread_create", Ret = Sint32)>]
 let pthreadCreate
-    ([<ByRef(WriteOnly)>] newthread: uint64 array)
+    ([<ByRef(WriteOnly); Abi(Uint64)>] newthread: int array)
     (attr: option<CHandle<unit>>)
     ([<Callback(OpaqueHandle, Ret = OpaqueHandle)>] startRoutine: FnPtr<CHandle<unit> -> CHandle<unit>>)
     (arg: option<CHandle<unit>>) : int =

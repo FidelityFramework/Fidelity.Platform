@@ -6,11 +6,11 @@ open Fidelity.SQLite.Types
 
 [<FidelityExtern("sqlite3", "sqlite3_libversion")>]
 [<NullTerminated>]
-let sqlite3_libversion () : option<ReadOnlyView<byte>> = NativeDefault.zeroed ()
+let sqlite3_libversion () : option<ReadOnlyView<int>> = NativeDefault.zeroed ()
 
 [<FidelityExtern("sqlite3", "sqlite3_sourceid")>]
 [<NullTerminated>]
-let sqlite3_sourceid () : option<ReadOnlyView<byte>> = NativeDefault.zeroed ()
+let sqlite3_sourceid () : option<ReadOnlyView<int>> = NativeDefault.zeroed ()
 
 [<FidelityExtern("sqlite3", "sqlite3_libversion_number", Ret = Sint32)>]
 let sqlite3_libversion_number () : int = NativeDefault.zeroed ()
@@ -29,5 +29,5 @@ let sqlite3_free (arg0: CHandle<unit>) : unit = NativeDefault.zeroed ()
 
 [<FidelityExtern("sqlite3", "sqlite3_errstr")>]
 [<NullTerminated>]
-let sqlite3_errstr ([<Abi(Sint32)>] arg0: int) : option<ReadOnlyView<byte>> = NativeDefault.zeroed ()
+let sqlite3_errstr ([<Abi(Sint32)>] arg0: int) : option<ReadOnlyView<int>> = NativeDefault.zeroed ()
 

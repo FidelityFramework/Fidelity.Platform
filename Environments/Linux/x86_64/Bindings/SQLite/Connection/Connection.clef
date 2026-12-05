@@ -43,7 +43,7 @@ let sqlite3_extended_errcode (db: CHandle<sqlite3>) : int = NativeDefault.zeroed
 
 [<FidelityExtern("sqlite3", "sqlite3_errmsg")>]
 [<BorrowedFrom("arg0", Extent = NullTerminated, InvalidatedBy = "sqlite3_close_v2")>]
-let sqlite3_errmsg (arg0: CHandle<sqlite3>) : option<ReadOnlyView<byte>> = NativeDefault.zeroed ()
+let sqlite3_errmsg (arg0: CHandle<sqlite3>) : option<ReadOnlyView<int>> = NativeDefault.zeroed ()
 
 [<FidelityExtern("sqlite3", "sqlite3_get_autocommit", Ret = Sint32)>]
 let sqlite3_get_autocommit (arg0: CHandle<sqlite3>) : int = NativeDefault.zeroed ()
