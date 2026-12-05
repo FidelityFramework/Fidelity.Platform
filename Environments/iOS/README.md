@@ -18,4 +18,4 @@ A profile would select the hardware and iOS support needed by an application;
 Composer would own building and packaging it.
 
 Creating this folder establishes where that work belongs. It does not implement
-an iOS application target. See the [repository structure](../../PLATFORM_STRUCTURE.md).
+an iOS application target. See [Platform Bindings](../../../clef-lang-spec/spec/platform-bindings.md).

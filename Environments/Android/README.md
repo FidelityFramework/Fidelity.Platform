@@ -18,4 +18,4 @@ would be organized beneath this folder, while shared CPU facts would remain in
 needed by an application; Composer would own building and packaging it.
 
 Creating this folder establishes where that work belongs. It does not implement
-an Android application target. See the [repository structure](../../PLATFORM_STRUCTURE.md).
+an Android application target. See [Platform Bindings](../../../clef-lang-spec/spec/platform-bindings.md).

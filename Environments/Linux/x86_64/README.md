@@ -19,5 +19,4 @@ and Console but without the rest of the binding tree.
 
 Linux bindings, display integration and Ariel remain in this environment.
 [ROCm](ROCm/README.md) and [XRT](XRT/README.md) are CPU-hosted library integrations;
-their presence does not create a GPU/NPU compilation target. The separate
-`Experimental` packages retain their recorded status.
+their presence does not create a GPU/NPU compilation target.

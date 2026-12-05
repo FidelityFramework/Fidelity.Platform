@@ -14,4 +14,4 @@ resources with an execution environment and workload requirements. Repeated
 physical instances must retain distinct resource identities; shared part
 definitions do not grant access to every instance.
 
-See the [repository structure](../PLATFORM_STRUCTURE.md) for current packages.
+See [Platform Bindings](../../clef-lang-spec/spec/platform-bindings.md) for package ownership and selection rules.
