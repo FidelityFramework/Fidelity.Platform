@@ -8,10 +8,7 @@ open System.Runtime.InteropServices
 open System.Security.Cryptography
 open System.Text.RegularExpressions
 open Expecto
-open Clef.Compiler.Syntax
-open Clef.Compiler.NativeService
-open Clef.Compiler.PSGSaturation.SemanticGraph
-open Clef.Compiler.PSGSaturation.SemanticGraph.Types
+open PhgPlatformReader
 
 let private repoRoot =
     Path.GetFullPath(Path.Combine(__SOURCE_DIRECTORY__, "../.."))
@@ -133,22 +130,16 @@ let checkEmptyRejectionOutcome (signaled: bool) (signalNum: int) (exitCode: int)
 /// Read carrier_budget directly from Clef source text via standalone CCS parse + check
 /// (failing closed on any parse/type error or missing/non-positive literal).
 let readCarrierBudgetFromSource (filePath: string) (source: string) : Result<int, string> =
-    match parseAndCheck source filePath with
-    | ParseFailure errors ->
-        Error (sprintf "Parse errors in %s: %s" filePath (String.concat "; " errors))
-    | CheckFailure checkResult ->
-        let msgs = checkResult.Diagnostics |> List.map (fun d -> d.Message)
-        Error (sprintf "CCS errors in %s: %s" filePath (String.concat "; " msgs))
-    | Success checkResult ->
-        let graph = checkResult.Graph
+    let checkedProj = checkSingleSource filePath source
+    if hasErrors checkedProj then
+        Error (sprintf "CCS errors in %s: %s" filePath (String.concat "; " (getErrorMessages checkedProj)))
+    else
         let matches =
-            graph.Nodes
-            |> Map.toList
-            |> List.choose (fun (_, node) ->
-                match node.Kind with
-                | SemanticKind.Binding ("carrier_budget", false, _, _) ->
-                    List.tryLast node.Children |> Option.bind (PlatformResolution.int64Of graph)
-                | _ -> None)
+            checkedProj.Bindings
+            |> List.choose (fun b ->
+                if b.ShortName = "carrier_budget" && not b.IsMutable then
+                    tryReadInt64 checkedProj (NodeRef(b.FileIndex, b.RhsLocalId))
+                else None)
         match matches with
         | [ v ] when v > 0L && v <= int64 Int32.MaxValue -> Ok (int v)
         | [ v ] -> Error (sprintf "carrier_budget must be positive int32, got %d" v)
@@ -751,18 +742,22 @@ let unitTests =
                 Expect.isFalse (File.Exists(Path.Combine(dst, "stale.mlir"))) "Stale file written 500ms before start excluded"
                 Expect.isTrue (File.Exists(Path.Combine(dst, "fresh.mlir"))) "Fresh file written after start retained"
 
+                let noopCmd, noopArgs =
+                    if OperatingSystem.IsWindows() then "cmd.exe", [ "/c"; "exit"; "0" ]
+                    else "true", []
+
                 // Negative 1: pre-populated stage dir containing a prior passing probe + stale intermediate is refused before compile.
                 let reusedStage = Path.Combine(root, "reused-stage")
                 Directory.CreateDirectory(Path.Combine(reusedStage, "intermediates")) |> ignore
                 File.WriteAllText(Path.Combine(reusedStage, "probe"), "stale-passing-probe")
                 File.WriteAllText(Path.Combine(reusedStage, "intermediates/stale.mlir"), "stale")
-                match runStageCompile "Allocation" reusedStage src "true" [] root 5000 with
+                match runStageCompile "Allocation" reusedStage src noopCmd noopArgs root 5000 with
                 | Ok _ -> failtest "Expected non-empty stage directory with prior probe to be refused"
                 | Error msg -> Expect.stringContains msg "must be empty before compile" "Non-empty stage dir refused before execution"
 
                 // Negative 2: clean stage dir + compiler stub exiting 0 without writing probe is refused before execution.
                 let emptyStage = Path.Combine(root, "noop-compile-stage")
-                match runStageCompile "Allocation" emptyStage src "true" [] root 5000 with
+                match runStageCompile "Allocation" emptyStage src noopCmd noopArgs root 5000 with
                 | Ok _ -> failtest "Expected exit-0 compile without output binary to fail"
                 | Error msg -> Expect.stringContains msg "exited 0 without producing fresh executable" "Missing binary refused even on exit 0"
 

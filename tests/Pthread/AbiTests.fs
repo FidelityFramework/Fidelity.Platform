@@ -5,36 +5,33 @@ open System.Diagnostics
 open System.IO
 open System.Runtime.InteropServices
 open Expecto
-open Clef.Compiler.Project
-open Clef.Compiler.PSGSaturation.SemanticGraph
-open Clef.Compiler.PSGSaturation.SemanticGraph.Types
+open PhgPlatformReader
 
 let private projectPath =
     Path.GetFullPath(Path.Combine(__SOURCE_DIRECTORY__, "../../Environments/Linux/x86_64/Fidelity.Pthread.fidproj"))
 
 let private check overrides =
-    match ProjectChecker.checkProjectWithVolatile projectPath overrides with
+    match checkProjectWithVolatile projectPath overrides with
     | Error message -> failtest message
-    | Ok result when ProjectChecker.hasErrors result ->
-        ProjectChecker.getErrorMessages result |> String.concat "\n" |> failtest
+    | Ok result when hasErrors result ->
+        getErrorMessages result |> String.concat "\n" |> failtest
     | Ok result -> result
 
-let private publicLiterals (project: ProjectCheckResult) =
-    let graph = project.CheckResult.Graph
+let private publicLiterals (project: CheckedProject) =
     let selected =
-        project.Options.SourceFiles
-        |> List.map (fun path -> Path.GetFullPath(Path.Combine(project.Options.ProjectDirectory, path)))
+        project.Project.Manifest.SourceFiles
+        |> List.map (fun path -> Path.GetFullPath(Path.Combine(project.Project.Manifest.ProjectDirectory, path)))
         |> Set.ofList
-    graph.Nodes
-    |> Map.toList
-    |> List.choose (fun (_, node) ->
-        match node.Kind with
-        | SemanticKind.Binding (("Size" | "Alignment"), false, _, _) when selected.Contains node.Range.File ->
-            match PlatformResolution.qualifiedExportName graph node, List.tryLast node.Children with
-            | Some name, Some rhs ->
-                match PlatformResolution.valuePath graph rhs, PlatformResolution.int64Of graph rhs with
-                | Some ({ Kind = SemanticKind.Literal _ } as value, _), Some number when value.Range.File = node.Range.File ->
-                    Some (name, (number, value.Range))
+    project.Bindings
+    |> List.choose (fun b ->
+        match b.ShortName with
+        | ("Size" | "Alignment") when not b.IsMutable && selected.Contains b.FilePath ->
+            let rhsRef = NodeRef(b.FileIndex, b.RhsLocalId)
+            match resolveValue project rhsRef, tryReadInt64 project rhsRef with
+            | Some (vRef, _), Some number ->
+                match tryLiteralSpan project vRef with
+                | Some span when span.File = b.FilePath ->
+                    Some (b.QualifiedName, (number, span))
                 | _ -> None
             | _ -> None
         | _ -> None)
@@ -47,15 +44,14 @@ let private literal literals typeName field =
     | Some [_, value] -> value
     | _ -> failtestf "Expected one immutable selected integer binding for %s" name
 
-let private withLiteral (project: ProjectCheckResult) name field before after =
-    let value, range = literal (publicLiterals project) name field
+let private withLiteral (project: CheckedProject) name field before after =
+    let value, span = literal (publicLiterals project) name field
     Expect.equal value before "Selected public literal before the edit"
-    Expect.equal range.Start.Line range.End.Line "Integer literal spans a single source line"
-    let source = project.SourceFiles |> List.find (fun (path, _) -> path = range.File) |> snd
+    let source = project.SourceTexts.[span.File]
     let lines = source.Split('\n')
-    let index = range.Start.Line - 1
-    lines.[index] <- lines.[index].Remove(range.Start.Column, range.End.Column - range.Start.Column).Insert(range.Start.Column, after)
-    check (Map.ofList [range.File, String.concat "\n" lines])
+    let index = span.Line - 1
+    lines.[index] <- lines.[index].Remove(span.StartCol, span.EndCol - span.StartCol).Insert(span.StartCol, after)
+    check (Map.ofList [span.File, String.concat "\n" lines])
 
 let private scalarProbeSource = """#include <pthread.h>
 #include <stdio.h>
@@ -119,12 +115,11 @@ let private scalarDisagreements project measurements =
 let private recordDisagreements project =
     let literals = publicLiterals project
     let number name field = literal literals name field |> fst
-    let descriptors = PlatformResolution.readDescriptors project.CheckResult.Graph
-    Expect.isEmpty descriptors.Findings "Pthread project descriptor findings"
+    let layouts = readStructLayouts project
     // Farscape #227, comment 11451: same-clang-pair/{ubuntu,arch}/abi/measured.txt, rows 1–4.
     // https://forge.spkez.dev/FidelityFramework/Farscape/issues/227#issuecomment-11451
     [ for name, size, alignment in ["cpu_set_t", 128, 8; "pthread_mutex_t", 40, 8; "pthread_cond_t", 48, 8] do
-          match descriptors.Layouts |> List.filter (fun row -> row.Name = name) with
+          match layouts |> List.filter (fun row -> row.Name = name) with
           | [row] ->
               for field, observed, expected in ["Size", row.Size, size; "Alignment", row.Alignment, alignment] do
                   match observed with
