@@ -5,8 +5,7 @@ module Fidelity.Libc.Errno
 open BAREWire.Descriptors
 /// Returns an opaque handle to the current thread's errno cell.
 [<FidelityExtern("c", "__errno_location")>]
-let __errno_location () : CHandle<int> =
-    NativeDefault.zeroed ()
+val __errno_location () : CHandle<int>
 
 let __errno_locationDescriptor : Expr<FunctionDescriptor> =
     <@

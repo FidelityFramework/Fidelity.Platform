@@ -7,8 +7,7 @@ open BAREWire.Descriptors
 
 /// C signature: __off_t lseek(int __fd, __off_t __offset, int __whence)
 [<FidelityExtern("c", "lseek")>]
-let lseek (fd: int) (offset: int) (whence: int) : int =
-    NativeDefault.zeroed ()
+val lseek (fd: int) (offset: int) (whence: int) : int
 
 /// ABI descriptor of `lseek` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let lseekDescriptor : Expr<FunctionDescriptor> =
@@ -29,8 +28,7 @@ let lseekDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int close(int __fd)
 [<FidelityExtern("c", "close")>]
-let close (fd: int) : int =
-    NativeDefault.zeroed ()
+val close (fd: int) : int
 
 /// ABI descriptor of `close` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot as an external execution hypothesis.
 let closeDescriptor : Expr<FunctionDescriptor> =
@@ -62,8 +60,7 @@ let closeResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: ssize_t read(int __fd, void * __buf, size_t __nbytes)
 [<FidelityExtern("c", "read")>]
-let read (fd: int) (buf: option<CHandle<unit>>) (nbytes: int) : int =
-    NativeDefault.zeroed ()
+val read (fd: int) (buf: option<CHandle<unit>>) (nbytes: int) : int
 
 /// ABI descriptor of `read` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let readDescriptor : Expr<FunctionDescriptor> =
@@ -84,8 +81,7 @@ let readDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: ssize_t write(int __fd, const void * __buf, size_t __n)
 [<FidelityExtern("c", "write")>]
-let write (fd: int) (buf: ReadOnlyView<int>) (n: int) : int =
-    NativeDefault.zeroed ()
+val write (fd: int) (buf: ReadOnlyView<int>) (n: int) : int
 
 /// ABI descriptor of `write` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let writeDescriptor : Expr<FunctionDescriptor> =
@@ -133,8 +129,7 @@ let writeReadOnlyBuffer1Descriptor : Expr<ReadOnlyBufferDescriptor> =
 ///
 /// C signature: ssize_t pread(int __fd, void * __buf, size_t __nbytes, __off_t __offset)
 [<FidelityExtern("c", "pread")>]
-let pread (fd: int) (buf: option<CHandle<unit>>) (nbytes: int) (offset: int) : int =
-    NativeDefault.zeroed ()
+val pread (fd: int) (buf: option<CHandle<unit>>) (nbytes: int) (offset: int) : int
 
 /// ABI descriptor of `pread` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let preadDescriptor : Expr<FunctionDescriptor> =
@@ -169,8 +164,7 @@ let preadResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: ssize_t pwrite(int __fd, const void * __buf, size_t __n, __off_t __offset)
 [<FidelityExtern("c", "pwrite")>]
-let pwrite (fd: int) (buf: ReadOnlyView<int>) (n: int) (offset: int) : int =
-    NativeDefault.zeroed ()
+val pwrite (fd: int) (buf: ReadOnlyView<int>) (n: int) (offset: int) : int
 
 /// ABI descriptor of `pwrite` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pwriteDescriptor : Expr<FunctionDescriptor> =
@@ -219,8 +213,7 @@ let pwriteReadOnlyBuffer1Descriptor : Expr<ReadOnlyBufferDescriptor> =
 ///
 /// C signature: int pipe(int * __pipedes)
 [<FidelityExtern("c", "pipe")>]
-let pipe (pipedes: option<CHandle<int>>) : int =
-    NativeDefault.zeroed ()
+val pipe (pipedes: option<CHandle<int>>) : int
 
 /// ABI descriptor of `pipe` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pipeDescriptor : Expr<FunctionDescriptor> =
@@ -239,8 +232,7 @@ let pipeDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int dup(int __fd)
 [<FidelityExtern("c", "dup")>]
-let dup (fd: int) : int =
-    NativeDefault.zeroed ()
+val dup (fd: int) : int
 
 /// ABI descriptor of `dup` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let dupDescriptor : Expr<FunctionDescriptor> =
@@ -259,8 +251,7 @@ let dupDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int dup2(int __fd, int __fd2)
 [<FidelityExtern("c", "dup2")>]
-let dup2 (fd: int) (fd2: int) : int =
-    NativeDefault.zeroed ()
+val dup2 (fd: int) (fd2: int) : int
 
 /// ABI descriptor of `dup2` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let dup2Descriptor : Expr<FunctionDescriptor> =
@@ -280,8 +271,7 @@ let dup2Descriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int fsync(int __fd)
 [<FidelityExtern("c", "fsync")>]
-let fsync (fd: int) : int =
-    NativeDefault.zeroed ()
+val fsync (fd: int) : int
 
 /// ABI descriptor of `fsync` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let fsyncDescriptor : Expr<FunctionDescriptor> =
@@ -313,8 +303,7 @@ let fsyncResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: void sync()
 [<FidelityExtern("c", "sync")>]
-let sync () : unit =
-    NativeDefault.zeroed ()
+val sync () : unit
 
 /// ABI descriptor of `sync` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let syncDescriptor : Expr<FunctionDescriptor> =
@@ -329,8 +318,7 @@ let syncDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int ftruncate(int __fd, __off_t __length)
 [<FidelityExtern("c", "ftruncate")>]
-let ftruncate (fd: int) (length: int) : int =
-    NativeDefault.zeroed ()
+val ftruncate (fd: int) (length: int) : int
 
 /// ABI descriptor of `ftruncate` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let ftruncateDescriptor : Expr<FunctionDescriptor> =
@@ -350,8 +338,7 @@ let ftruncateDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int fdatasync(int __fildes)
 [<FidelityExtern("c", "fdatasync")>]
-let fdatasync (fildes: int) : int =
-    NativeDefault.zeroed ()
+val fdatasync (fildes: int) : int
 
 /// ABI descriptor of `fdatasync` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let fdatasyncDescriptor : Expr<FunctionDescriptor> =
@@ -368,8 +355,7 @@ let fdatasyncDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int fcntl(int __fd, int __cmd)
 [<FidelityExtern("c", "fcntl")>]
-let fcntl (fd: int) (cmd: int) : int =
-    NativeDefault.zeroed ()
+val fcntl (fd: int) (cmd: int) : int
 
 /// ABI descriptor of `fcntl` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let fcntlDescriptor : Expr<FunctionDescriptor> =
@@ -419,8 +405,7 @@ let openResultRange : Expr<ResultRangeDescriptor> =
 
 /// C signature: int openat(int __fd, const char * __file, int __oflag)
 [<FidelityExtern("c", "openat")>]
-let openat (fd: int) (file: option<CHandle<int>>) (oflag: int) : int =
-    NativeDefault.zeroed ()
+val openat (fd: int) (file: option<CHandle<int>>) (oflag: int) : int
 
 /// ABI descriptor of `openat` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let openatDescriptor : Expr<FunctionDescriptor> =
@@ -439,8 +424,7 @@ let openatDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int ioctl(int __fd, unsigned long __request)
 [<FidelityExtern("c", "ioctl")>]
-let ioctl (fd: int) (request: int) : int =
-    NativeDefault.zeroed ()
+val ioctl (fd: int) (request: int) : int
 
 /// ABI descriptor of `ioctl` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let ioctlDescriptor : Expr<FunctionDescriptor> =
@@ -460,8 +444,7 @@ let ioctlDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int fclose(FILE * __stream)
 [<FidelityExtern("c", "fclose")>]
-let fclose (stream: CHandle<FILE>) : int =
-    NativeDefault.zeroed ()
+val fclose (stream: CHandle<FILE>) : int
 
 /// ABI descriptor of `fclose` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot as an external execution hypothesis.
 let fcloseDescriptor : Expr<FunctionDescriptor> =
@@ -493,8 +476,7 @@ let fcloseResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: FILE * fopen(const char *restrict __filename, const char *restrict __modes)
 [<FidelityExtern("c", "fopen")>]
-let fopen (filename: string) (modes: string) : option<CHandle<FILE>> =
-    NativeDefault.zeroed ()
+val fopen (filename: string) (modes: string) : option<CHandle<FILE>>
 
 /// ABI descriptor of `fopen` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let fopenDescriptor : Expr<FunctionDescriptor> =

@@ -9,8 +9,7 @@ open BAREWire.Descriptors
 ///
 /// C signature: xrtDeviceHandle xrtDeviceOpen(unsigned int index)
 [<FidelityExtern("xrt_coreutil", "xrtDeviceOpen")>]
-let xrtDeviceOpen (index: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtDeviceOpen (index: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtDeviceOpen` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtDeviceOpenDescriptor : Expr<FunctionDescriptor> =
@@ -29,8 +28,7 @@ let xrtDeviceOpenDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: xrtDeviceHandle xrtDeviceOpenByBDF(const char * bdf)
 [<FidelityExtern("xrt_coreutil", "xrtDeviceOpenByBDF")>]
-let xrtDeviceOpenByBDF (bdf: string) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtDeviceOpenByBDF (bdf: string) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtDeviceOpenByBDF` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtDeviceOpenByBDFDescriptor : Expr<FunctionDescriptor> =
@@ -49,8 +47,7 @@ let xrtDeviceOpenByBDFDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: xrtDeviceHandle xrtDeviceOpenFromXcl(xclDeviceHandle xhdl)
 [<FidelityExtern("xrt_coreutil", "xrtDeviceOpenFromXcl")>]
-let xrtDeviceOpenFromXcl (xhdl: CHandle<unit>) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtDeviceOpenFromXcl (xhdl: CHandle<unit>) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtDeviceOpenFromXcl` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtDeviceOpenFromXclDescriptor : Expr<FunctionDescriptor> =
@@ -69,8 +66,7 @@ let xrtDeviceOpenFromXclDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtDeviceClose(xrtDeviceHandle dhdl)
 [<FidelityExtern("xrt_coreutil", "xrtDeviceClose")>]
-let xrtDeviceClose (dhdl: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtDeviceClose (dhdl: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtDeviceClose` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot as an external execution hypothesis.
 let xrtDeviceCloseDescriptor : Expr<FunctionDescriptor> =
@@ -89,8 +85,7 @@ let xrtDeviceCloseDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtDeviceLoadXclbin(xrtDeviceHandle dhdl, const struct axlf * xclbin)
 [<FidelityExtern("xrt_coreutil", "xrtDeviceLoadXclbin")>]
-let xrtDeviceLoadXclbin (dhdl: CHandle<unit>) (xclbin: CHandle<axlf>) : int =
-    NativeDefault.zeroed ()
+val xrtDeviceLoadXclbin (dhdl: CHandle<unit>) (xclbin: CHandle<axlf>) : int
 
 /// ABI descriptor of `xrtDeviceLoadXclbin` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtDeviceLoadXclbinDescriptor : Expr<FunctionDescriptor> =
@@ -110,8 +105,7 @@ let xrtDeviceLoadXclbinDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtDeviceLoadXclbinFile(xrtDeviceHandle dhdl, const char * xclbin_fnm)
 [<FidelityExtern("xrt_coreutil", "xrtDeviceLoadXclbinFile")>]
-let xrtDeviceLoadXclbinFile (dhdl: CHandle<unit>) (xclbin_fnm: string) : int =
-    NativeDefault.zeroed ()
+val xrtDeviceLoadXclbinFile (dhdl: CHandle<unit>) (xclbin_fnm: string) : int
 
 /// ABI descriptor of `xrtDeviceLoadXclbinFile` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtDeviceLoadXclbinFileDescriptor : Expr<FunctionDescriptor> =
@@ -131,8 +125,7 @@ let xrtDeviceLoadXclbinFileDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtDeviceLoadXclbinHandle(xrtDeviceHandle dhdl, xrtXclbinHandle xhdl)
 [<FidelityExtern("xrt_coreutil", "xrtDeviceLoadXclbinHandle")>]
-let xrtDeviceLoadXclbinHandle (dhdl: CHandle<unit>) (xhdl: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtDeviceLoadXclbinHandle (dhdl: CHandle<unit>) (xhdl: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtDeviceLoadXclbinHandle` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtDeviceLoadXclbinHandleDescriptor : Expr<FunctionDescriptor> =
@@ -152,8 +145,7 @@ let xrtDeviceLoadXclbinHandleDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtDeviceLoadXclbinUUID(xrtDeviceHandle dhdl, const unsigned char * uuid)
 [<FidelityExtern("xrt_coreutil", "xrtDeviceLoadXclbinUUID")>]
-let xrtDeviceLoadXclbinUUID (dhdl: CHandle<unit>) (uuid: int array) : int =
-    NativeDefault.zeroed ()
+val xrtDeviceLoadXclbinUUID (dhdl: CHandle<unit>) (uuid: int array) : int
 
 /// ABI descriptor of `xrtDeviceLoadXclbinUUID` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtDeviceLoadXclbinUUIDDescriptor : Expr<FunctionDescriptor> =
@@ -173,8 +165,7 @@ let xrtDeviceLoadXclbinUUIDDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtDeviceGetXclbinUUID(xrtDeviceHandle dhdl, unsigned char * out)
 [<FidelityExtern("xrt_coreutil", "xrtDeviceGetXclbinUUID")>]
-let xrtDeviceGetXclbinUUID (dhdl: CHandle<unit>) (out: int array) : int =
-    NativeDefault.zeroed ()
+val xrtDeviceGetXclbinUUID (dhdl: CHandle<unit>) (out: int array) : int
 
 /// ABI descriptor of `xrtDeviceGetXclbinUUID` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtDeviceGetXclbinUUIDDescriptor : Expr<FunctionDescriptor> =
@@ -194,8 +185,7 @@ let xrtDeviceGetXclbinUUIDDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: xclDeviceHandle xrtDeviceToXclDevice(xrtDeviceHandle dhdl)
 [<FidelityExtern("xrt_coreutil", "xrtDeviceToXclDevice")>]
-let xrtDeviceToXclDevice (dhdl: CHandle<unit>) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtDeviceToXclDevice (dhdl: CHandle<unit>) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtDeviceToXclDevice` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership Borrowed is declared by the pilot as an external execution hypothesis.
 let xrtDeviceToXclDeviceDescriptor : Expr<FunctionDescriptor> =

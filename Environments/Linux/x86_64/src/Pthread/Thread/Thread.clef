@@ -30,8 +30,7 @@ let Callback_Fidelity_002E_Pthread_002E_Thread_003A__003A_pthread_005F_create_00
 /// C signature: int pthread_create(pthread_t *restrict __newthread, const pthread_attr_t *restrict __attr, void *(*)(void *) __start_routine, void *restrict __arg)
 /// Callback parameter `__start_routine` nonnull is an external execution hypothesis from header nonnull attribute, pilot nonnull_callbacks; it is not a proof of foreign behavior.
 [<FidelityExtern("c", "pthread_create")>]
-let private pthread_createNative (newthread: int array) (attr: option<CHandle<unit>>) (start_routine: FnPtr<option<CHandle<unit>> -> option<CHandle<unit>>>) (arg: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val private pthread_createNative (newthread: int array) (attr: option<CHandle<unit>>) (start_routine: FnPtr<option<CHandle<unit>> -> option<CHandle<unit>>>) (arg: CHandle<unit>) : int
 
 /// ABI descriptor of `pthread_create` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_createNativeDescriptor : Expr<FunctionDescriptor> =
@@ -56,8 +55,7 @@ let pthread_create (newthread: int array) (attr: option<CHandle<unit>>) (start_r
 ///
 /// C signature: int pthread_join(pthread_t __th, void ** __thread_return)
 [<FidelityExtern("c", "pthread_join")>]
-let pthread_join (th: int) (thread_return: option<CHandle<CHandle<unit>>>) : int =
-    NativeDefault.zeroed ()
+val pthread_join (th: int) (thread_return: option<CHandle<CHandle<unit>>>) : int
 
 /// ABI descriptor of `pthread_join` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_joinDescriptor : Expr<FunctionDescriptor> =
@@ -77,8 +75,7 @@ let pthread_joinDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: pthread_t pthread_self()
 [<FidelityExtern("c", "pthread_self")>]
-let pthread_self () : int =
-    NativeDefault.zeroed ()
+val pthread_self () : int
 
 /// ABI descriptor of `pthread_self` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_selfDescriptor : Expr<FunctionDescriptor> =
@@ -95,8 +92,7 @@ let pthread_selfDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int pthread_equal(pthread_t __thread1, pthread_t __thread2)
 [<FidelityExtern("c", "pthread_equal")>]
-let pthread_equal (thread1: int) (thread2: int) : int =
-    NativeDefault.zeroed ()
+val pthread_equal (thread1: int) (thread2: int) : int
 
 /// ABI descriptor of `pthread_equal` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_equalDescriptor : Expr<FunctionDescriptor> =

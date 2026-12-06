@@ -5,21 +5,21 @@ module Fidelity.Wayland.Core
 open Fidelity.Wayland.Types
 
 [<FidelityExtern("wayland-client", "wl_proxy_destroy")>]
-let wl_proxy_destroy (proxy: CHandle<wl_proxy>) : unit = NativeDefault.zeroed ()
+val wl_proxy_destroy (proxy: CHandle<wl_proxy>) : unit
 
 [<FidelityExtern("wayland-client", "wl_proxy_get_version", Ret = Uint32)>]
-let wl_proxy_get_version (proxy: CHandle<wl_proxy>) : int = NativeDefault.zeroed ()
+val wl_proxy_get_version (proxy: CHandle<wl_proxy>) : int
 
 [<FidelityExtern("wayland-client", "wl_display_connect")>]
 [<OwnedReturn("wl_display_disconnect")>]
-let wl_display_connect (name: option<string>) : option<CHandle<wl_display>> = NativeDefault.zeroed ()
+val wl_display_connect (name: option<string>) : option<CHandle<wl_display>>
 
 [<FidelityExtern("wayland-client", "wl_display_disconnect")>]
-let wl_display_disconnect (display: CHandle<wl_display>) : unit = NativeDefault.zeroed ()
+val wl_display_disconnect (display: CHandle<wl_display>) : unit
 
 [<FidelityExtern("wayland-client", "wl_display_dispatch", Ret = Sint32)>]
-let wl_display_dispatch (display: CHandle<wl_display>) : int = NativeDefault.zeroed ()
+val wl_display_dispatch (display: CHandle<wl_display>) : int
 
 [<FidelityExtern("wayland-client", "wl_display_roundtrip", Ret = Sint32)>]
-let wl_display_roundtrip (display: CHandle<wl_display>) : int = NativeDefault.zeroed ()
+val wl_display_roundtrip (display: CHandle<wl_display>) : int
 

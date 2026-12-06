@@ -9,8 +9,7 @@ open BAREWire.Descriptors
 ///
 /// C signature: xrtBufferHandle xrtBOAllocUserPtr(xrtDeviceHandle dhdl, void * userptr, size_t size, xrtBufferFlags flags, xrtMemoryGroup grp)
 [<FidelityExtern("xrt_coreutil", "xrtBOAllocUserPtr")>]
-let xrtBOAllocUserPtr (dhdl: CHandle<unit>) (userptr: CHandle<unit>) (size: int) (flags: int) (grp: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtBOAllocUserPtr (dhdl: CHandle<unit>) (userptr: CHandle<unit>) (size: int) (flags: int) (grp: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtBOAllocUserPtr` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtBOAllocUserPtrDescriptor : Expr<FunctionDescriptor> =
@@ -33,8 +32,7 @@ let xrtBOAllocUserPtrDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: xrtBufferHandle xrtBOAlloc(xrtDeviceHandle dhdl, size_t size, xrtBufferFlags flags, xrtMemoryGroup grp)
 [<FidelityExtern("xrt_coreutil", "xrtBOAlloc")>]
-let xrtBOAlloc (dhdl: CHandle<unit>) (size: int) (flags: int) (grp: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtBOAlloc (dhdl: CHandle<unit>) (size: int) (flags: int) (grp: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtBOAlloc` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtBOAllocDescriptor : Expr<FunctionDescriptor> =
@@ -56,8 +54,7 @@ let xrtBOAllocDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: xrtBufferHandle xrtBOImport(xrtDeviceHandle dhdl, xclBufferExportHandle ehdl)
 [<FidelityExtern("xrt_coreutil", "xrtBOImport")>]
-let xrtBOImport (dhdl: CHandle<unit>) (ehdl: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtBOImport (dhdl: CHandle<unit>) (ehdl: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtBOImport` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtBOImportDescriptor : Expr<FunctionDescriptor> =
@@ -77,8 +74,7 @@ let xrtBOImportDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: xclBufferExportHandle xrtBOExport(xrtBufferHandle bhdl)
 [<FidelityExtern("xrt_coreutil", "xrtBOExport")>]
-let xrtBOExport (bhdl: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtBOExport (bhdl: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtBOExport` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtBOExportDescriptor : Expr<FunctionDescriptor> =
@@ -97,8 +93,7 @@ let xrtBOExportDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: xrtBufferHandle xrtBOSubAlloc(xrtBufferHandle parent, size_t size, size_t offset)
 [<FidelityExtern("xrt_coreutil", "xrtBOSubAlloc")>]
-let xrtBOSubAlloc (parent: CHandle<unit>) (size: int) (offset: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtBOSubAlloc (parent: CHandle<unit>) (size: int) (offset: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtBOSubAlloc` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtBOSubAllocDescriptor : Expr<FunctionDescriptor> =
@@ -119,8 +114,7 @@ let xrtBOSubAllocDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: xrtBufferHandle xrtBOAllocFromXcl(xrtDeviceHandle dhdl, xclBufferHandle xhdl)
 [<FidelityExtern("xrt_coreutil", "xrtBOAllocFromXcl")>]
-let xrtBOAllocFromXcl (dhdl: CHandle<unit>) (xhdl: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtBOAllocFromXcl (dhdl: CHandle<unit>) (xhdl: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtBOAllocFromXcl` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtBOAllocFromXclDescriptor : Expr<FunctionDescriptor> =
@@ -140,8 +134,7 @@ let xrtBOAllocFromXclDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtBOFree(xrtBufferHandle bhdl)
 [<FidelityExtern("xrt_coreutil", "xrtBOFree")>]
-let xrtBOFree (bhdl: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtBOFree (bhdl: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtBOFree` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot as an external execution hypothesis.
 let xrtBOFreeDescriptor : Expr<FunctionDescriptor> =
@@ -160,8 +153,7 @@ let xrtBOFreeDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: size_t xrtBOSize(xrtBufferHandle bhdl)
 [<FidelityExtern("xrt_coreutil", "xrtBOSize")>]
-let xrtBOSize (bhdl: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtBOSize (bhdl: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtBOSize` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtBOSizeDescriptor : Expr<FunctionDescriptor> =
@@ -180,8 +172,7 @@ let xrtBOSizeDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: uint64_t xrtBOAddress(xrtBufferHandle bhdl)
 [<FidelityExtern("xrt_coreutil", "xrtBOAddress")>]
-let xrtBOAddress (bhdl: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtBOAddress (bhdl: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtBOAddress` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtBOAddressDescriptor : Expr<FunctionDescriptor> =
@@ -200,8 +191,7 @@ let xrtBOAddressDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtBOSync(xrtBufferHandle bhdl, enum xclBOSyncDirection dir, size_t size, size_t offset)
 [<FidelityExtern("xrt_coreutil", "xrtBOSync")>]
-let xrtBOSync (bhdl: CHandle<unit>) (dir: int) (size: int) (offset: int) : int =
-    NativeDefault.zeroed ()
+val xrtBOSync (bhdl: CHandle<unit>) (dir: int) (size: int) (offset: int) : int
 
 /// ABI descriptor of `xrtBOSync` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtBOSyncDescriptor : Expr<FunctionDescriptor> =
@@ -223,8 +213,7 @@ let xrtBOSyncDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: void * xrtBOMap(xrtBufferHandle bhdl)
 [<FidelityExtern("xrt_coreutil", "xrtBOMap")>]
-let xrtBOMap (bhdl: CHandle<unit>) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtBOMap (bhdl: CHandle<unit>) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtBOMap` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership Borrowed is declared by the pilot as an external execution hypothesis.
 let xrtBOMapDescriptor : Expr<FunctionDescriptor> =
@@ -243,8 +232,7 @@ let xrtBOMapDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtBOWrite(xrtBufferHandle bhdl, const void * src, size_t size, size_t seek)
 [<FidelityExtern("xrt_coreutil", "xrtBOWrite")>]
-let xrtBOWrite (bhdl: CHandle<unit>) (src: option<CHandle<unit>>) (size: int) (seek: int) : int =
-    NativeDefault.zeroed ()
+val xrtBOWrite (bhdl: CHandle<unit>) (src: option<CHandle<unit>>) (size: int) (seek: int) : int
 
 /// ABI descriptor of `xrtBOWrite` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtBOWriteDescriptor : Expr<FunctionDescriptor> =
@@ -266,8 +254,7 @@ let xrtBOWriteDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtBORead(xrtBufferHandle bhdl, void * dst, size_t size, size_t skip)
 [<FidelityExtern("xrt_coreutil", "xrtBORead")>]
-let xrtBORead (bhdl: CHandle<unit>) (dst: option<CHandle<unit>>) (size: int) (skip: int) : int =
-    NativeDefault.zeroed ()
+val xrtBORead (bhdl: CHandle<unit>) (dst: option<CHandle<unit>>) (size: int) (skip: int) : int
 
 /// ABI descriptor of `xrtBORead` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtBOReadDescriptor : Expr<FunctionDescriptor> =
@@ -289,8 +276,7 @@ let xrtBOReadDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtBOCopy(xrtBufferHandle dst, xrtBufferHandle src, size_t sz, size_t dst_offset, size_t src_offset)
 [<FidelityExtern("xrt_coreutil", "xrtBOCopy")>]
-let xrtBOCopy (dst: CHandle<unit>) (src: CHandle<unit>) (sz: int) (dst_offset: int) (src_offset: int) : int =
-    NativeDefault.zeroed ()
+val xrtBOCopy (dst: CHandle<unit>) (src: CHandle<unit>) (sz: int) (dst_offset: int) (src_offset: int) : int
 
 /// ABI descriptor of `xrtBOCopy` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtBOCopyDescriptor : Expr<FunctionDescriptor> =

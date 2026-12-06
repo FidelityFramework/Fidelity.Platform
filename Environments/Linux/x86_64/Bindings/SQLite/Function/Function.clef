@@ -5,63 +5,63 @@ module Fidelity.SQLite.Function
 open Fidelity.SQLite.Types
 
 [<FidelityExtern("sqlite3", "sqlite3_create_function_v2", Ret = Sint32)>]
-let sqlite3_create_function_v2 (db: CHandle<sqlite3>) ([<NullTerminated>] zFunctionName: string) ([<Abi(Sint32)>] nArg: int) ([<Abi(Sint32)>] eTextRep: int) (pApp: option<CHandle<unit>>) ([<Callback(OpaqueHandle, Sint32, OpaqueHandle, Ret = Void)>] xFunc: option<FnPtr<CHandle<sqlite3_context> -> int -> CHandle<unit> -> unit>>) ([<Callback(OpaqueHandle, Sint32, OpaqueHandle, Ret = Void)>] xStep: option<FnPtr<CHandle<sqlite3_context> -> int -> CHandle<unit> -> unit>>) ([<Callback(OpaqueHandle, Ret = Void)>] xFinal: option<FnPtr<CHandle<sqlite3_context> -> unit>>) ([<Callback(OpaqueHandle, Ret = Void)>] xDestroy: option<FnPtr<CHandle<unit> -> unit>>) : int = NativeDefault.zeroed ()
+val sqlite3_create_function_v2 (db: CHandle<sqlite3>) ([<NullTerminated>] zFunctionName: string) ([<Abi(Sint32)>] nArg: int) ([<Abi(Sint32)>] eTextRep: int) (pApp: option<CHandle<unit>>) ([<Callback(OpaqueHandle, Sint32, OpaqueHandle, Ret = Void)>] xFunc: option<FnPtr<CHandle<sqlite3_context> -> int -> CHandle<unit> -> unit>>) ([<Callback(OpaqueHandle, Sint32, OpaqueHandle, Ret = Void)>] xStep: option<FnPtr<CHandle<sqlite3_context> -> int -> CHandle<unit> -> unit>>) ([<Callback(OpaqueHandle, Ret = Void)>] xFinal: option<FnPtr<CHandle<sqlite3_context> -> unit>>) ([<Callback(OpaqueHandle, Ret = Void)>] xDestroy: option<FnPtr<CHandle<unit> -> unit>>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_value_blob")>]
 [<BorrowedFrom("arg0", Companion = "sqlite3_value_bytes", CompanionArgs = "arg0")>]
-let sqlite3_value_blob (arg0: CHandle<sqlite3_value>) : option<ReadOnlyView<int>> = NativeDefault.zeroed ()
+val sqlite3_value_blob (arg0: CHandle<sqlite3_value>) : option<ReadOnlyView<int>>
 
 [<FidelityExtern("sqlite3", "sqlite3_value_double", Ret = Float64)>]
-let sqlite3_value_double (arg0: CHandle<sqlite3_value>) : float = NativeDefault.zeroed ()
+val sqlite3_value_double (arg0: CHandle<sqlite3_value>) : float
 
 [<FidelityExtern("sqlite3", "sqlite3_value_int", Ret = Sint32)>]
-let sqlite3_value_int (arg0: CHandle<sqlite3_value>) : int = NativeDefault.zeroed ()
+val sqlite3_value_int (arg0: CHandle<sqlite3_value>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_value_int64", Ret = Sint64)>]
-let sqlite3_value_int64 (arg0: CHandle<sqlite3_value>) : int = NativeDefault.zeroed ()
+val sqlite3_value_int64 (arg0: CHandle<sqlite3_value>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_value_text")>]
 [<BorrowedFrom("arg0", Companion = "sqlite3_value_bytes", CompanionArgs = "arg0")>]
-let sqlite3_value_text (arg0: CHandle<sqlite3_value>) : option<ReadOnlyView<int>> = NativeDefault.zeroed ()
+val sqlite3_value_text (arg0: CHandle<sqlite3_value>) : option<ReadOnlyView<int>>
 
 [<FidelityExtern("sqlite3", "sqlite3_value_bytes", Ret = Sint32)>]
-let sqlite3_value_bytes (arg0: CHandle<sqlite3_value>) : int = NativeDefault.zeroed ()
+val sqlite3_value_bytes (arg0: CHandle<sqlite3_value>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_value_type", Ret = Sint32)>]
-let sqlite3_value_type (arg0: CHandle<sqlite3_value>) : int = NativeDefault.zeroed ()
+val sqlite3_value_type (arg0: CHandle<sqlite3_value>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_aggregate_context")>]
-let sqlite3_aggregate_context (arg0: CHandle<sqlite3_context>) ([<Abi(Sint32)>] nBytes: int) : CHandle<unit> = NativeDefault.zeroed ()
+val sqlite3_aggregate_context (arg0: CHandle<sqlite3_context>) ([<Abi(Sint32)>] nBytes: int) : CHandle<unit>
 
 [<FidelityExtern("sqlite3", "sqlite3_user_data")>]
-let sqlite3_user_data (arg0: CHandle<sqlite3_context>) : CHandle<unit> = NativeDefault.zeroed ()
+val sqlite3_user_data (arg0: CHandle<sqlite3_context>) : CHandle<unit>
 
 [<FidelityExtern("sqlite3", "sqlite3_context_db_handle")>]
-let sqlite3_context_db_handle (arg0: CHandle<sqlite3_context>) : CHandle<sqlite3> = NativeDefault.zeroed ()
+val sqlite3_context_db_handle (arg0: CHandle<sqlite3_context>) : CHandle<sqlite3>
 
 [<FidelityExtern("sqlite3", "sqlite3_result_blob")>]
 [<Fixed(3, OpaqueHandle, -1)>]
-let sqlite3_result_blob (arg0: CHandle<sqlite3_context>) ([<CountedBy("arg2")>] arg1: ReadOnlyView<int>) ([<Abi(Sint32)>] arg2: int) : unit = NativeDefault.zeroed ()
+val sqlite3_result_blob (arg0: CHandle<sqlite3_context>) ([<CountedBy("arg2")>] arg1: ReadOnlyView<int>) ([<Abi(Sint32)>] arg2: int) : unit
 
 [<FidelityExtern("sqlite3", "sqlite3_result_double")>]
-let sqlite3_result_double (arg0: CHandle<sqlite3_context>) ([<Abi(Float64)>] arg1: float) : unit = NativeDefault.zeroed ()
+val sqlite3_result_double (arg0: CHandle<sqlite3_context>) ([<Abi(Float64)>] arg1: float) : unit
 
 [<FidelityExtern("sqlite3", "sqlite3_result_error")>]
-let sqlite3_result_error (arg0: CHandle<sqlite3_context>) ([<CountedBy("arg2")>] arg1: ReadOnlyView<int>) ([<Abi(Sint32)>] arg2: int) : unit = NativeDefault.zeroed ()
+val sqlite3_result_error (arg0: CHandle<sqlite3_context>) ([<CountedBy("arg2")>] arg1: ReadOnlyView<int>) ([<Abi(Sint32)>] arg2: int) : unit
 
 [<FidelityExtern("sqlite3", "sqlite3_result_error_code")>]
-let sqlite3_result_error_code (arg0: CHandle<sqlite3_context>) ([<Abi(Sint32)>] arg1: int) : unit = NativeDefault.zeroed ()
+val sqlite3_result_error_code (arg0: CHandle<sqlite3_context>) ([<Abi(Sint32)>] arg1: int) : unit
 
 [<FidelityExtern("sqlite3", "sqlite3_result_int")>]
-let sqlite3_result_int (arg0: CHandle<sqlite3_context>) ([<Abi(Sint32)>] arg1: int) : unit = NativeDefault.zeroed ()
+val sqlite3_result_int (arg0: CHandle<sqlite3_context>) ([<Abi(Sint32)>] arg1: int) : unit
 
 [<FidelityExtern("sqlite3", "sqlite3_result_int64")>]
-let sqlite3_result_int64 (arg0: CHandle<sqlite3_context>) ([<Abi(Sint64)>] arg1: int) : unit = NativeDefault.zeroed ()
+val sqlite3_result_int64 (arg0: CHandle<sqlite3_context>) ([<Abi(Sint64)>] arg1: int) : unit
 
 [<FidelityExtern("sqlite3", "sqlite3_result_null")>]
-let sqlite3_result_null (arg0: CHandle<sqlite3_context>) : unit = NativeDefault.zeroed ()
+val sqlite3_result_null (arg0: CHandle<sqlite3_context>) : unit
 
 [<FidelityExtern("sqlite3", "sqlite3_result_text")>]
 [<Fixed(3, OpaqueHandle, -1)>]
-let sqlite3_result_text (arg0: CHandle<sqlite3_context>) ([<CountedBy("arg2")>] arg1: ReadOnlyView<int>) ([<Abi(Sint32)>] arg2: int) : unit = NativeDefault.zeroed ()
+val sqlite3_result_text (arg0: CHandle<sqlite3_context>) ([<CountedBy("arg2")>] arg1: ReadOnlyView<int>) ([<Abi(Sint32)>] arg2: int) : unit
 

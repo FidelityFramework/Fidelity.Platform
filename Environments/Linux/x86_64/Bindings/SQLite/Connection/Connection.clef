@@ -5,46 +5,46 @@ module Fidelity.SQLite.Connection
 open Fidelity.SQLite.Types
 
 [<FidelityExtern("sqlite3", "sqlite3_close_v2", Ret = Sint32)>]
-let sqlite3_close_v2 (arg0: CHandle<sqlite3>) : int = NativeDefault.zeroed ()
+val sqlite3_close_v2 (arg0: CHandle<sqlite3>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_exec", Ret = Sint32)>]
 [<Fixed(4, OpaqueHandle, 0)>]
-let sqlite3_exec (arg0: CHandle<sqlite3>) ([<NullTerminated>] sql: string) ([<Callback(OpaqueHandle, Sint32, OpaqueHandle, OpaqueHandle, Ret = Sint32)>] callback: option<FnPtr<CHandle<unit> -> int -> CHandle<unit> -> CHandle<unit> -> int>>) (arg3: option<CHandle<unit>>) : int = NativeDefault.zeroed ()
+val sqlite3_exec (arg0: CHandle<sqlite3>) ([<NullTerminated>] sql: string) ([<Callback(OpaqueHandle, Sint32, OpaqueHandle, OpaqueHandle, Ret = Sint32)>] callback: option<FnPtr<CHandle<unit> -> int -> CHandle<unit> -> CHandle<unit> -> int>>) (arg3: option<CHandle<unit>>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_extended_result_codes", Ret = Sint32)>]
-let sqlite3_extended_result_codes (arg0: CHandle<sqlite3>) ([<Abi(Sint32)>] onoff: int) : int = NativeDefault.zeroed ()
+val sqlite3_extended_result_codes (arg0: CHandle<sqlite3>) ([<Abi(Sint32)>] onoff: int) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_last_insert_rowid", Ret = Sint64)>]
-let sqlite3_last_insert_rowid (arg0: CHandle<sqlite3>) : int = NativeDefault.zeroed ()
+val sqlite3_last_insert_rowid (arg0: CHandle<sqlite3>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_changes64", Ret = Sint64)>]
-let sqlite3_changes64 (arg0: CHandle<sqlite3>) : int = NativeDefault.zeroed ()
+val sqlite3_changes64 (arg0: CHandle<sqlite3>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_total_changes64", Ret = Sint64)>]
-let sqlite3_total_changes64 (arg0: CHandle<sqlite3>) : int = NativeDefault.zeroed ()
+val sqlite3_total_changes64 (arg0: CHandle<sqlite3>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_interrupt")>]
-let sqlite3_interrupt (arg0: CHandle<sqlite3>) : unit = NativeDefault.zeroed ()
+val sqlite3_interrupt (arg0: CHandle<sqlite3>) : unit
 
 [<FidelityExtern("sqlite3", "sqlite3_busy_handler", Ret = Sint32)>]
-let sqlite3_busy_handler (arg0: CHandle<sqlite3>) ([<Callback(OpaqueHandle, Sint32, Ret = Sint32)>] arg1: option<FnPtr<CHandle<unit> -> int -> int>>) (arg2: option<CHandle<unit>>) : int = NativeDefault.zeroed ()
+val sqlite3_busy_handler (arg0: CHandle<sqlite3>) ([<Callback(OpaqueHandle, Sint32, Ret = Sint32)>] arg1: option<FnPtr<CHandle<unit> -> int -> int>>) (arg2: option<CHandle<unit>>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_busy_timeout", Ret = Sint32)>]
-let sqlite3_busy_timeout (arg0: CHandle<sqlite3>) ([<Abi(Sint32)>] ms: int) : int = NativeDefault.zeroed ()
+val sqlite3_busy_timeout (arg0: CHandle<sqlite3>) ([<Abi(Sint32)>] ms: int) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_open_v2", Ret = Sint32)>]
-let sqlite3_open_v2 ([<NullTerminated>] filename: string) ([<ByRef(WriteOnly)>] ppDb: option<CHandle<sqlite3>> array) ([<Abi(Sint32)>] flags: int) (zVfs: option<string>) : int = NativeDefault.zeroed ()
+val sqlite3_open_v2 ([<NullTerminated>] filename: string) ([<ByRef(WriteOnly)>] ppDb: option<CHandle<sqlite3>> array) ([<Abi(Sint32)>] flags: int) (zVfs: option<string>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_errcode", Ret = Sint32)>]
-let sqlite3_errcode (db: CHandle<sqlite3>) : int = NativeDefault.zeroed ()
+val sqlite3_errcode (db: CHandle<sqlite3>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_extended_errcode", Ret = Sint32)>]
-let sqlite3_extended_errcode (db: CHandle<sqlite3>) : int = NativeDefault.zeroed ()
+val sqlite3_extended_errcode (db: CHandle<sqlite3>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_errmsg")>]
 [<BorrowedFrom("arg0", Extent = NullTerminated, InvalidatedBy = "sqlite3_close_v2")>]
-let sqlite3_errmsg (arg0: CHandle<sqlite3>) : option<ReadOnlyView<int>> = NativeDefault.zeroed ()
+val sqlite3_errmsg (arg0: CHandle<sqlite3>) : option<ReadOnlyView<int>>
 
 [<FidelityExtern("sqlite3", "sqlite3_get_autocommit", Ret = Sint32)>]
-let sqlite3_get_autocommit (arg0: CHandle<sqlite3>) : int = NativeDefault.zeroed ()
+val sqlite3_get_autocommit (arg0: CHandle<sqlite3>) : int
 

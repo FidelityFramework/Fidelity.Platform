@@ -9,8 +9,7 @@ open BAREWire.Descriptors
 ///
 /// C signature: resvg_options * resvg_options_create()
 [<FidelityExtern("resvg", "resvg_options_create")>]
-let resvg_options_create () : option<CHandle<resvg_options>> =
-    NativeDefault.zeroed ()
+val resvg_options_create () : option<CHandle<resvg_options>>
 
 /// ABI descriptor of `resvg_options_create` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot.
 let resvg_options_createDescriptor : Expr<FunctionDescriptor> =
@@ -27,8 +26,7 @@ let resvg_options_createDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: void resvg_options_set_stylesheet(resvg_options * opt, const char * content)
 [<FidelityExtern("resvg", "resvg_options_set_stylesheet")>]
-let resvg_options_set_stylesheet (opt: CHandle<resvg_options>) (content: string) : unit =
-    NativeDefault.zeroed ()
+val resvg_options_set_stylesheet (opt: CHandle<resvg_options>) (content: string) : unit
 
 /// ABI descriptor of `resvg_options_set_stylesheet` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
 let resvg_options_set_stylesheetDescriptor : Expr<FunctionDescriptor> =
@@ -48,8 +46,7 @@ let resvg_options_set_stylesheetDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: void resvg_options_load_system_fonts(resvg_options * opt)
 [<FidelityExtern("resvg", "resvg_options_load_system_fonts")>]
-let resvg_options_load_system_fonts (opt: CHandle<resvg_options>) : unit =
-    NativeDefault.zeroed ()
+val resvg_options_load_system_fonts (opt: CHandle<resvg_options>) : unit
 
 /// ABI descriptor of `resvg_options_load_system_fonts` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
 let resvg_options_load_system_fontsDescriptor : Expr<FunctionDescriptor> =
@@ -68,8 +65,7 @@ let resvg_options_load_system_fontsDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: void resvg_options_destroy(resvg_options * opt)
 [<FidelityExtern("resvg", "resvg_options_destroy")>]
-let resvg_options_destroy (opt: CHandle<resvg_options>) : unit =
-    NativeDefault.zeroed ()
+val resvg_options_destroy (opt: CHandle<resvg_options>) : unit
 
 /// ABI descriptor of `resvg_options_destroy` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot.
 let resvg_options_destroyDescriptor : Expr<FunctionDescriptor> =
@@ -88,8 +84,7 @@ let resvg_options_destroyDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int32_t resvg_parse_tree_from_file(const char * file_path, const resvg_options * opt, resvg_render_tree ** tree)
 [<FidelityExtern("resvg", "resvg_parse_tree_from_file")>]
-let resvg_parse_tree_from_file (file_path: string) (opt: CHandle<resvg_options>) (tree: option<CHandle<resvg_render_tree>> array) : int =
-    NativeDefault.zeroed ()
+val resvg_parse_tree_from_file (file_path: string) (opt: CHandle<resvg_options>) (tree: option<CHandle<resvg_render_tree>> array) : int
 
 /// ABI descriptor of `resvg_parse_tree_from_file` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
 let resvg_parse_tree_from_fileDescriptor : Expr<FunctionDescriptor> =
@@ -110,8 +105,7 @@ let resvg_parse_tree_from_fileDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: void resvg_tree_destroy(resvg_render_tree * tree)
 [<FidelityExtern("resvg", "resvg_tree_destroy")>]
-let resvg_tree_destroy (tree: CHandle<resvg_render_tree>) : unit =
-    NativeDefault.zeroed ()
+val resvg_tree_destroy (tree: CHandle<resvg_render_tree>) : unit
 
 /// ABI descriptor of `resvg_tree_destroy` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot.
 let resvg_tree_destroyDescriptor : Expr<FunctionDescriptor> =
@@ -130,8 +124,7 @@ let resvg_tree_destroyDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: void resvg_render(const resvg_render_tree * tree, resvg_transform transform, uint32_t width, uint32_t height, char * pixmap)
 [<FidelityExtern("resvg", "resvg_render")>]
-let resvg_render (tree: CHandle<resvg_render_tree>) (transform: resvg_transform) (width: int) (height: int) (pixmap: int array) : unit =
-    NativeDefault.zeroed ()
+val resvg_render (tree: CHandle<resvg_render_tree>) (transform: resvg_transform) (width: int) (height: int) (pixmap: int array) : unit
 
 /// ABI descriptor of `resvg_render` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
 let resvg_renderDescriptor : Expr<FunctionDescriptor> =

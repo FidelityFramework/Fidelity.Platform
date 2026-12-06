@@ -8,8 +8,7 @@ open BAREWire.Descriptors
 /// C signature: char * strcpy(char *restrict __dest, const char *restrict __src)
 /// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strcpy")>]
-let strcpy (dest: CHandle<int>) (src: CHandle<int>) : option<CHandle<int>> =
-    NativeDefault.zeroed ()
+val strcpy (dest: CHandle<int>) (src: CHandle<int>) : option<CHandle<int>>
 
 /// ABI descriptor of `strcpy` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let strcpyDescriptor : Expr<FunctionDescriptor> =
@@ -28,8 +27,7 @@ let strcpyDescriptor : Expr<FunctionDescriptor> =
 /// C signature: char * strncpy(char *restrict __dest, const char *restrict __src, size_t __n)
 /// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strncpy")>]
-let strncpy (dest: CHandle<int>) (src: CHandle<int>) (n: int) : option<CHandle<int>> =
-    NativeDefault.zeroed ()
+val strncpy (dest: CHandle<int>) (src: CHandle<int>) (n: int) : option<CHandle<int>>
 
 /// ABI descriptor of `strncpy` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let strncpyDescriptor : Expr<FunctionDescriptor> =
@@ -49,8 +47,7 @@ let strncpyDescriptor : Expr<FunctionDescriptor> =
 /// C signature: char * strcat(char *restrict __dest, const char *restrict __src)
 /// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strcat")>]
-let strcat (dest: CHandle<int>) (src: CHandle<int>) : option<CHandle<int>> =
-    NativeDefault.zeroed ()
+val strcat (dest: CHandle<int>) (src: CHandle<int>) : option<CHandle<int>>
 
 /// ABI descriptor of `strcat` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let strcatDescriptor : Expr<FunctionDescriptor> =
@@ -69,8 +66,7 @@ let strcatDescriptor : Expr<FunctionDescriptor> =
 /// C signature: char * strncat(char *restrict __dest, const char *restrict __src, size_t __n)
 /// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strncat")>]
-let strncat (dest: CHandle<int>) (src: CHandle<int>) (n: int) : option<CHandle<int>> =
-    NativeDefault.zeroed ()
+val strncat (dest: CHandle<int>) (src: CHandle<int>) (n: int) : option<CHandle<int>>
 
 /// ABI descriptor of `strncat` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let strncatDescriptor : Expr<FunctionDescriptor> =
@@ -89,8 +85,7 @@ let strncatDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int strcmp(const char * __s1, const char * __s2)
 [<FidelityExtern("c", "strcmp")>]
-let strcmp (s1: CHandle<int>) (s2: CHandle<int>) : int =
-    NativeDefault.zeroed ()
+val strcmp (s1: CHandle<int>) (s2: CHandle<int>) : int
 
 /// ABI descriptor of `strcmp` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let strcmpDescriptor : Expr<FunctionDescriptor> =
@@ -108,8 +103,7 @@ let strcmpDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int strncmp(const char * __s1, const char * __s2, size_t __n)
 [<FidelityExtern("c", "strncmp")>]
-let strncmp (s1: CHandle<int>) (s2: CHandle<int>) (n: int) : int =
-    NativeDefault.zeroed ()
+val strncmp (s1: CHandle<int>) (s2: CHandle<int>) (n: int) : int
 
 /// ABI descriptor of `strncmp` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let strncmpDescriptor : Expr<FunctionDescriptor> =
@@ -129,8 +123,7 @@ let strncmpDescriptor : Expr<FunctionDescriptor> =
 /// C signature: char * strchr(const char * __s, int __c)
 /// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strchr")>]
-let strchr (s: CHandle<int>) (c: int) : option<CHandle<int>> =
-    NativeDefault.zeroed ()
+val strchr (s: CHandle<int>) (c: int) : option<CHandle<int>>
 
 /// ABI descriptor of `strchr` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let strchrDescriptor : Expr<FunctionDescriptor> =
@@ -149,8 +142,7 @@ let strchrDescriptor : Expr<FunctionDescriptor> =
 /// C signature: char * strrchr(const char * __s, int __c)
 /// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strrchr")>]
-let strrchr (s: CHandle<int>) (c: int) : option<CHandle<int>> =
-    NativeDefault.zeroed ()
+val strrchr (s: CHandle<int>) (c: int) : option<CHandle<int>>
 
 /// ABI descriptor of `strrchr` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let strrchrDescriptor : Expr<FunctionDescriptor> =
@@ -169,8 +161,7 @@ let strrchrDescriptor : Expr<FunctionDescriptor> =
 /// C signature: char * strstr(const char * __haystack, const char * __needle)
 /// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strstr")>]
-let strstr (haystack: CHandle<int>) (needle: CHandle<int>) : option<CHandle<int>> =
-    NativeDefault.zeroed ()
+val strstr (haystack: CHandle<int>) (needle: CHandle<int>) : option<CHandle<int>>
 
 /// ABI descriptor of `strstr` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let strstrDescriptor : Expr<FunctionDescriptor> =
@@ -189,8 +180,7 @@ let strstrDescriptor : Expr<FunctionDescriptor> =
 /// C signature: char * strtok_r(char *restrict __s, const char *restrict __delim, char **restrict __save_ptr)
 /// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strtok_r")>]
-let strtok_r (s: option<CHandle<int>>) (delim: CHandle<int>) (save_ptr: CHandle<CHandle<int>>) : option<CHandle<int>> =
-    NativeDefault.zeroed ()
+val strtok_r (s: option<CHandle<int>>) (delim: CHandle<int>) (save_ptr: CHandle<CHandle<int>>) : option<CHandle<int>>
 
 /// ABI descriptor of `strtok_r` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let strtok_rDescriptor : Expr<FunctionDescriptor> =
@@ -209,8 +199,7 @@ let strtok_rDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: __size_t strlen(const char * __s)
 [<FidelityExtern("c", "strlen")>]
-let strlen (s: CHandle<int>) : int =
-    NativeDefault.zeroed ()
+val strlen (s: CHandle<int>) : int
 
 /// ABI descriptor of `strlen` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let strlenDescriptor : Expr<FunctionDescriptor> =
@@ -227,8 +216,7 @@ let strlenDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: size_t strnlen(const char * __string, size_t __maxlen)
 [<FidelityExtern("c", "strnlen")>]
-let strnlen (string: CHandle<int>) (maxlen: int) : int =
-    NativeDefault.zeroed ()
+val strnlen (string: CHandle<int>) (maxlen: int) : int
 
 /// ABI descriptor of `strnlen` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let strnlenDescriptor : Expr<FunctionDescriptor> =
@@ -247,8 +235,7 @@ let strnlenDescriptor : Expr<FunctionDescriptor> =
 /// C signature: char * strerror(int __errnum)
 /// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "strerror")>]
-let strerror (errnum: int) : option<CHandle<int>> =
-    NativeDefault.zeroed ()
+val strerror (errnum: int) : option<CHandle<int>>
 
 /// ABI descriptor of `strerror` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let strerrorDescriptor : Expr<FunctionDescriptor> =

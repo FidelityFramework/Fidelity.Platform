@@ -9,8 +9,7 @@ open BAREWire.Descriptors
 ///
 /// C signature: void * dlopen(const char * __file, int __mode)
 [<FidelityExtern("c", "dlopen")>]
-let dlopen (file: option<CHandle<int>>) (mode: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val dlopen (file: option<CHandle<int>>) (mode: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `dlopen` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let dlopenDescriptor : Expr<FunctionDescriptor> =
@@ -30,8 +29,7 @@ let dlopenDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int dlclose(void * __handle)
 [<FidelityExtern("c", "dlclose")>]
-let dlclose (handle: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val dlclose (handle: CHandle<unit>) : int
 
 /// ABI descriptor of `dlclose` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let dlcloseDescriptor : Expr<FunctionDescriptor> =
@@ -50,8 +48,7 @@ let dlcloseDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: void * dlsym(void *restrict __handle, const char *restrict __name)
 [<FidelityExtern("c", "dlsym")>]
-let dlsym (handle: option<CHandle<unit>>) (name: CHandle<int>) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val dlsym (handle: option<CHandle<unit>>) (name: CHandle<int>) : option<CHandle<unit>>
 
 /// ABI descriptor of `dlsym` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let dlsymDescriptor : Expr<FunctionDescriptor> =
@@ -72,8 +69,7 @@ let dlsymDescriptor : Expr<FunctionDescriptor> =
 /// C signature: char * dlerror()
 /// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "dlerror")>]
-let dlerror () : option<CHandle<int>> =
-    NativeDefault.zeroed ()
+val dlerror () : option<CHandle<int>>
 
 /// ABI descriptor of `dlerror` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let dlerrorDescriptor : Expr<FunctionDescriptor> =

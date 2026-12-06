@@ -9,8 +9,7 @@ open BAREWire.Descriptors
 ///
 /// C signature: int access(const char * __name, int __type)
 [<FidelityExtern("c", "access")>]
-let access (name: CHandle<int>) (``type``: int) : int =
-    NativeDefault.zeroed ()
+val access (name: CHandle<int>) (``type``: int) : int
 
 /// ABI descriptor of `access` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let accessDescriptor : Expr<FunctionDescriptor> =
@@ -30,8 +29,7 @@ let accessDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int link(const char * __from, const char * __to)
 [<FidelityExtern("c", "link")>]
-let link (from: CHandle<int>) (``to``: CHandle<int>) : int =
-    NativeDefault.zeroed ()
+val link (from: CHandle<int>) (``to``: CHandle<int>) : int
 
 /// ABI descriptor of `link` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let linkDescriptor : Expr<FunctionDescriptor> =
@@ -51,8 +49,7 @@ let linkDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int linkat(int __fromfd, const char * __from, int __tofd, const char * __to, int __flags)
 [<FidelityExtern("c", "linkat")>]
-let linkat (fromfd: int) (from: CHandle<int>) (tofd: int) (``to``: CHandle<int>) (flags: int) : int =
-    NativeDefault.zeroed ()
+val linkat (fromfd: int) (from: CHandle<int>) (tofd: int) (``to``: CHandle<int>) (flags: int) : int
 
 /// ABI descriptor of `linkat` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let linkatDescriptor : Expr<FunctionDescriptor> =
@@ -75,8 +72,7 @@ let linkatDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int symlink(const char * __from, const char * __to)
 [<FidelityExtern("c", "symlink")>]
-let symlink (from: CHandle<int>) (``to``: CHandle<int>) : int =
-    NativeDefault.zeroed ()
+val symlink (from: CHandle<int>) (``to``: CHandle<int>) : int
 
 /// ABI descriptor of `symlink` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let symlinkDescriptor : Expr<FunctionDescriptor> =
@@ -96,8 +92,7 @@ let symlinkDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: ssize_t readlink(const char *restrict __path, char *restrict __buf, size_t __len)
 [<FidelityExtern("c", "readlink")>]
-let readlink (path: CHandle<int>) (buf: CHandle<int>) (len: int) : int =
-    NativeDefault.zeroed ()
+val readlink (path: CHandle<int>) (buf: CHandle<int>) (len: int) : int
 
 /// ABI descriptor of `readlink` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let readlinkDescriptor : Expr<FunctionDescriptor> =
@@ -118,8 +113,7 @@ let readlinkDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int symlinkat(const char * __from, int __tofd, const char * __to)
 [<FidelityExtern("c", "symlinkat")>]
-let symlinkat (from: CHandle<int>) (tofd: int) (``to``: CHandle<int>) : int =
-    NativeDefault.zeroed ()
+val symlinkat (from: CHandle<int>) (tofd: int) (``to``: CHandle<int>) : int
 
 /// ABI descriptor of `symlinkat` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let symlinkatDescriptor : Expr<FunctionDescriptor> =
@@ -140,8 +134,7 @@ let symlinkatDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: ssize_t readlinkat(int __fd, const char *restrict __path, char *restrict __buf, size_t __len)
 [<FidelityExtern("c", "readlinkat")>]
-let readlinkat (fd: int) (path: CHandle<int>) (buf: CHandle<int>) (len: int) : int =
-    NativeDefault.zeroed ()
+val readlinkat (fd: int) (path: CHandle<int>) (buf: CHandle<int>) (len: int) : int
 
 /// ABI descriptor of `readlinkat` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let readlinkatDescriptor : Expr<FunctionDescriptor> =
@@ -163,8 +156,7 @@ let readlinkatDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int unlink(const char * __name)
 [<FidelityExtern("c", "unlink")>]
-let unlink (name: CHandle<int>) : int =
-    NativeDefault.zeroed ()
+val unlink (name: CHandle<int>) : int
 
 /// ABI descriptor of `unlink` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let unlinkDescriptor : Expr<FunctionDescriptor> =
@@ -183,8 +175,7 @@ let unlinkDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int rmdir(const char * __path)
 [<FidelityExtern("c", "rmdir")>]
-let rmdir (path: CHandle<int>) : int =
-    NativeDefault.zeroed ()
+val rmdir (path: CHandle<int>) : int
 
 /// ABI descriptor of `rmdir` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let rmdirDescriptor : Expr<FunctionDescriptor> =
@@ -203,8 +194,7 @@ let rmdirDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int stat(const char *restrict __file, struct stat *restrict __buf)
 [<FidelityExtern("c", "stat")>]
-let stat (file: CHandle<int>) (buf: CHandle<stat>) : int =
-    NativeDefault.zeroed ()
+val stat (file: CHandle<int>) (buf: CHandle<stat>) : int
 
 /// ABI descriptor of `stat` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let statDescriptor : Expr<FunctionDescriptor> =
@@ -224,8 +214,7 @@ let statDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int fstat(int __fd, struct stat * __buf)
 [<FidelityExtern("c", "fstat")>]
-let fstat (fd: int) (buf: CHandle<stat>) : int =
-    NativeDefault.zeroed ()
+val fstat (fd: int) (buf: CHandle<stat>) : int
 
 /// ABI descriptor of `fstat` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let fstatDescriptor : Expr<FunctionDescriptor> =
@@ -245,8 +234,7 @@ let fstatDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int lstat(const char *restrict __file, struct stat *restrict __buf)
 [<FidelityExtern("c", "lstat")>]
-let lstat (file: CHandle<int>) (buf: CHandle<stat>) : int =
-    NativeDefault.zeroed ()
+val lstat (file: CHandle<int>) (buf: CHandle<stat>) : int
 
 /// ABI descriptor of `lstat` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let lstatDescriptor : Expr<FunctionDescriptor> =
@@ -266,8 +254,7 @@ let lstatDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int chmod(const char * __file, __mode_t __mode)
 [<FidelityExtern("c", "chmod")>]
-let chmod (file: CHandle<int>) (mode: int) : int =
-    NativeDefault.zeroed ()
+val chmod (file: CHandle<int>) (mode: int) : int
 
 /// ABI descriptor of `chmod` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let chmodDescriptor : Expr<FunctionDescriptor> =
@@ -285,8 +272,7 @@ let chmodDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int fchmod(int __fd, __mode_t __mode)
 [<FidelityExtern("c", "fchmod")>]
-let fchmod (fd: int) (mode: int) : int =
-    NativeDefault.zeroed ()
+val fchmod (fd: int) (mode: int) : int
 
 /// ABI descriptor of `fchmod` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let fchmodDescriptor : Expr<FunctionDescriptor> =
@@ -306,8 +292,7 @@ let fchmodDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: __mode_t umask(__mode_t __mask)
 [<FidelityExtern("c", "umask")>]
-let umask (mask: int) : int =
-    NativeDefault.zeroed ()
+val umask (mask: int) : int
 
 /// ABI descriptor of `umask` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let umaskDescriptor : Expr<FunctionDescriptor> =
@@ -326,8 +311,7 @@ let umaskDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int mkdir(const char * __path, __mode_t __mode)
 [<FidelityExtern("c", "mkdir")>]
-let mkdir (path: CHandle<int>) (mode: int) : int =
-    NativeDefault.zeroed ()
+val mkdir (path: CHandle<int>) (mode: int) : int
 
 /// ABI descriptor of `mkdir` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let mkdirDescriptor : Expr<FunctionDescriptor> =
@@ -347,8 +331,7 @@ let mkdirDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int mkdirat(int __fd, const char * __path, __mode_t __mode)
 [<FidelityExtern("c", "mkdirat")>]
-let mkdirat (fd: int) (path: CHandle<int>) (mode: int) : int =
-    NativeDefault.zeroed ()
+val mkdirat (fd: int) (path: CHandle<int>) (mode: int) : int
 
 /// ABI descriptor of `mkdirat` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let mkdiratDescriptor : Expr<FunctionDescriptor> =
@@ -369,8 +352,7 @@ let mkdiratDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int rename(const char * __old, const char * __new)
 [<FidelityExtern("c", "rename")>]
-let rename (old: CHandle<int>) (``new``: CHandle<int>) : int =
-    NativeDefault.zeroed ()
+val rename (old: CHandle<int>) (``new``: CHandle<int>) : int
 
 /// ABI descriptor of `rename` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let renameDescriptor : Expr<FunctionDescriptor> =
@@ -390,8 +372,7 @@ let renameDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int renameat(int __oldfd, const char * __old, int __newfd, const char * __new)
 [<FidelityExtern("c", "renameat")>]
-let renameat (oldfd: int) (old: CHandle<int>) (newfd: int) (``new``: CHandle<int>) : int =
-    NativeDefault.zeroed ()
+val renameat (oldfd: int) (old: CHandle<int>) (newfd: int) (``new``: CHandle<int>) : int
 
 /// ABI descriptor of `renameat` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let renameatDescriptor : Expr<FunctionDescriptor> =

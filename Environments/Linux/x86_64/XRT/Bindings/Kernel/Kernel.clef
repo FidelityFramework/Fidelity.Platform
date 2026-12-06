@@ -31,8 +31,7 @@ let Callback_Fidelity_002E_XRT_002E_Kernel_003A__003A_xrtRunSetCallback_003A__00
 ///
 /// C signature: xrtKernelHandle xrtPLKernelOpen(xrtDeviceHandle deviceHandle, const unsigned char * xclbinId, const char * name)
 [<FidelityExtern("xrt_coreutil", "xrtPLKernelOpen")>]
-let xrtPLKernelOpen (deviceHandle: CHandle<unit>) (xclbinId: int array) (name: string) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtPLKernelOpen (deviceHandle: CHandle<unit>) (xclbinId: int array) (name: string) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtPLKernelOpen` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtPLKernelOpenDescriptor : Expr<FunctionDescriptor> =
@@ -53,8 +52,7 @@ let xrtPLKernelOpenDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: xrtKernelHandle xrtPLKernelOpenExclusive(xrtDeviceHandle deviceHandle, const unsigned char * xclbinId, const char * name)
 [<FidelityExtern("xrt_coreutil", "xrtPLKernelOpenExclusive")>]
-let xrtPLKernelOpenExclusive (deviceHandle: CHandle<unit>) (xclbinId: int array) (name: string) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtPLKernelOpenExclusive (deviceHandle: CHandle<unit>) (xclbinId: int array) (name: string) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtPLKernelOpenExclusive` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtPLKernelOpenExclusiveDescriptor : Expr<FunctionDescriptor> =
@@ -75,8 +73,7 @@ let xrtPLKernelOpenExclusiveDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtKernelClose(xrtKernelHandle kernelHandle)
 [<FidelityExtern("xrt_coreutil", "xrtKernelClose")>]
-let xrtKernelClose (kernelHandle: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtKernelClose (kernelHandle: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtKernelClose` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot as an external execution hypothesis.
 let xrtKernelCloseDescriptor : Expr<FunctionDescriptor> =
@@ -95,8 +92,7 @@ let xrtKernelCloseDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtKernelArgGroupId(xrtKernelHandle kernelHandle, int argno)
 [<FidelityExtern("xrt_coreutil", "xrtKernelArgGroupId")>]
-let xrtKernelArgGroupId (kernelHandle: CHandle<unit>) (argno: int) : int =
-    NativeDefault.zeroed ()
+val xrtKernelArgGroupId (kernelHandle: CHandle<unit>) (argno: int) : int
 
 /// ABI descriptor of `xrtKernelArgGroupId` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtKernelArgGroupIdDescriptor : Expr<FunctionDescriptor> =
@@ -116,8 +112,7 @@ let xrtKernelArgGroupIdDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: uint32_t xrtKernelArgOffset(xrtKernelHandle khdl, int argno)
 [<FidelityExtern("xrt_coreutil", "xrtKernelArgOffset")>]
-let xrtKernelArgOffset (khdl: CHandle<unit>) (argno: int) : int =
-    NativeDefault.zeroed ()
+val xrtKernelArgOffset (khdl: CHandle<unit>) (argno: int) : int
 
 /// ABI descriptor of `xrtKernelArgOffset` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtKernelArgOffsetDescriptor : Expr<FunctionDescriptor> =
@@ -137,8 +132,7 @@ let xrtKernelArgOffsetDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtKernelReadRegister(xrtKernelHandle kernelHandle, uint32_t offset, uint32_t * datap)
 [<FidelityExtern("xrt_coreutil", "xrtKernelReadRegister")>]
-let xrtKernelReadRegister (kernelHandle: CHandle<unit>) (offset: int) (datap: int array) : int =
-    NativeDefault.zeroed ()
+val xrtKernelReadRegister (kernelHandle: CHandle<unit>) (offset: int) (datap: int array) : int
 
 /// ABI descriptor of `xrtKernelReadRegister` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtKernelReadRegisterDescriptor : Expr<FunctionDescriptor> =
@@ -159,8 +153,7 @@ let xrtKernelReadRegisterDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtKernelWriteRegister(xrtKernelHandle kernelHandle, uint32_t offset, uint32_t data)
 [<FidelityExtern("xrt_coreutil", "xrtKernelWriteRegister")>]
-let xrtKernelWriteRegister (kernelHandle: CHandle<unit>) (offset: int) (data: int) : int =
-    NativeDefault.zeroed ()
+val xrtKernelWriteRegister (kernelHandle: CHandle<unit>) (offset: int) (data: int) : int
 
 /// ABI descriptor of `xrtKernelWriteRegister` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtKernelWriteRegisterDescriptor : Expr<FunctionDescriptor> =
@@ -181,8 +174,7 @@ let xrtKernelWriteRegisterDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: xrtRunHandle xrtKernelRun(xrtKernelHandle kernelHandle)
 [<FidelityExtern("xrt_coreutil", "xrtKernelRun")>]
-let xrtKernelRun (kernelHandle: CHandle<unit>) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtKernelRun (kernelHandle: CHandle<unit>) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtKernelRun` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtKernelRunDescriptor : Expr<FunctionDescriptor> =
@@ -201,8 +193,7 @@ let xrtKernelRunDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: xrtRunHandle xrtRunOpen(xrtKernelHandle kernelHandle)
 [<FidelityExtern("xrt_coreutil", "xrtRunOpen")>]
-let xrtRunOpen (kernelHandle: CHandle<unit>) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtRunOpen (kernelHandle: CHandle<unit>) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtRunOpen` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtRunOpenDescriptor : Expr<FunctionDescriptor> =
@@ -221,8 +212,7 @@ let xrtRunOpenDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtRunSetArg(xrtRunHandle rhdl, int index)
 [<FidelityExtern("xrt_coreutil", "xrtRunSetArg")>]
-let xrtRunSetArg (rhdl: CHandle<unit>) (index: int) : int =
-    NativeDefault.zeroed ()
+val xrtRunSetArg (rhdl: CHandle<unit>) (index: int) : int
 
 /// ABI descriptor of `xrtRunSetArg` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtRunSetArgDescriptor : Expr<FunctionDescriptor> =
@@ -242,8 +232,7 @@ let xrtRunSetArgDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtRunUpdateArg(xrtRunHandle rhdl, int index)
 [<FidelityExtern("xrt_coreutil", "xrtRunUpdateArg")>]
-let xrtRunUpdateArg (rhdl: CHandle<unit>) (index: int) : int =
-    NativeDefault.zeroed ()
+val xrtRunUpdateArg (rhdl: CHandle<unit>) (index: int) : int
 
 /// ABI descriptor of `xrtRunUpdateArg` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtRunUpdateArgDescriptor : Expr<FunctionDescriptor> =
@@ -263,8 +252,7 @@ let xrtRunUpdateArgDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtRunStart(xrtRunHandle rhdl)
 [<FidelityExtern("xrt_coreutil", "xrtRunStart")>]
-let xrtRunStart (rhdl: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtRunStart (rhdl: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtRunStart` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtRunStartDescriptor : Expr<FunctionDescriptor> =
@@ -283,8 +271,7 @@ let xrtRunStartDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: enum ert_cmd_state xrtRunWait(xrtRunHandle rhdl)
 [<FidelityExtern("xrt_coreutil", "xrtRunWait")>]
-let xrtRunWait (rhdl: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtRunWait (rhdl: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtRunWait` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtRunWaitDescriptor : Expr<FunctionDescriptor> =
@@ -303,8 +290,7 @@ let xrtRunWaitDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: enum ert_cmd_state xrtRunWaitFor(xrtRunHandle rhdl, unsigned int timeout_ms)
 [<FidelityExtern("xrt_coreutil", "xrtRunWaitFor")>]
-let xrtRunWaitFor (rhdl: CHandle<unit>) (timeout_ms: int) : int =
-    NativeDefault.zeroed ()
+val xrtRunWaitFor (rhdl: CHandle<unit>) (timeout_ms: int) : int
 
 /// ABI descriptor of `xrtRunWaitFor` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtRunWaitForDescriptor : Expr<FunctionDescriptor> =
@@ -324,8 +310,7 @@ let xrtRunWaitForDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: enum ert_cmd_state xrtRunState(xrtRunHandle rhdl)
 [<FidelityExtern("xrt_coreutil", "xrtRunState")>]
-let xrtRunState (rhdl: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtRunState (rhdl: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtRunState` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtRunStateDescriptor : Expr<FunctionDescriptor> =
@@ -345,8 +330,7 @@ let xrtRunStateDescriptor : Expr<FunctionDescriptor> =
 /// C signature: int xrtRunSetCallback(xrtRunHandle rhdl, enum ert_cmd_state state, void (*)(xrtRunHandle, enum ert_cmd_state, void *) callback, void * data)
 /// Callback parameter `callback` nonnull is an external execution hypothesis from pilot nonnull_callbacks; it is not a proof of foreign behavior.
 [<FidelityExtern("xrt_coreutil", "xrtRunSetCallback")>]
-let private xrtRunSetCallbackNative (rhdl: CHandle<unit>) (state: int) (callback: FnPtr<option<CHandle<unit>> -> int -> option<CHandle<unit>> -> unit>) (data: option<CHandle<unit>>) : int =
-    NativeDefault.zeroed ()
+val private xrtRunSetCallbackNative (rhdl: CHandle<unit>) (state: int) (callback: FnPtr<option<CHandle<unit>> -> int -> option<CHandle<unit>> -> unit>) (data: option<CHandle<unit>>) : int
 
 /// ABI descriptor of `xrtRunSetCallback` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtRunSetCallbackNativeDescriptor : Expr<FunctionDescriptor> =
@@ -371,8 +355,7 @@ let xrtRunSetCallback (rhdl: CHandle<unit>) (state: int) (callback: Callback_Fid
 ///
 /// C signature: int xrtRunClose(xrtRunHandle rhdl)
 [<FidelityExtern("xrt_coreutil", "xrtRunClose")>]
-let xrtRunClose (rhdl: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtRunClose (rhdl: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtRunClose` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot as an external execution hypothesis.
 let xrtRunCloseDescriptor : Expr<FunctionDescriptor> =

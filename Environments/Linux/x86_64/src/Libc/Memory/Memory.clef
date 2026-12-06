@@ -76,8 +76,7 @@ let mmapDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int munmap(void * __addr, size_t __len)
 [<FidelityExtern("c", "munmap")>]
-let munmap (addr: CHandle<unit>) (len: int) : int =
-    NativeDefault.zeroed ()
+val munmap (addr: CHandle<unit>) (len: int) : int
 
 /// ABI descriptor of `munmap` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot as an external execution hypothesis.
 let munmapDescriptor : Expr<FunctionDescriptor> =
@@ -110,8 +109,7 @@ let munmapResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int mprotect(void * __addr, size_t __len, int __prot)
 [<FidelityExtern("c", "mprotect")>]
-let mprotect (addr: CHandle<unit>) (len: int) (prot: int) : int =
-    NativeDefault.zeroed ()
+val mprotect (addr: CHandle<unit>) (len: int) (prot: int) : int
 
 /// ABI descriptor of `mprotect` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let mprotectDescriptor : Expr<FunctionDescriptor> =
@@ -145,8 +143,7 @@ let mprotectResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int msync(void * __addr, size_t __len, int __flags)
 [<FidelityExtern("c", "msync")>]
-let msync (addr: CHandle<unit>) (len: int) (flags: int) : int =
-    NativeDefault.zeroed ()
+val msync (addr: CHandle<unit>) (len: int) (flags: int) : int
 
 /// ABI descriptor of `msync` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let msyncDescriptor : Expr<FunctionDescriptor> =
@@ -180,8 +177,7 @@ let msyncResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int madvise(void * __addr, size_t __len, int __advice)
 [<FidelityExtern("c", "madvise")>]
-let madvise (addr: CHandle<unit>) (len: int) (advice: int) : int =
-    NativeDefault.zeroed ()
+val madvise (addr: CHandle<unit>) (len: int) (advice: int) : int
 
 /// ABI descriptor of `madvise` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let madviseDescriptor : Expr<FunctionDescriptor> =
@@ -215,8 +211,7 @@ let madviseResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int mlock(const void * __addr, size_t __len)
 [<FidelityExtern("c", "mlock")>]
-let mlock (addr: CHandle<unit>) (len: int) : int =
-    NativeDefault.zeroed ()
+val mlock (addr: CHandle<unit>) (len: int) : int
 
 /// ABI descriptor of `mlock` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let mlockDescriptor : Expr<FunctionDescriptor> =
@@ -249,8 +244,7 @@ let mlockResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int munlock(const void * __addr, size_t __len)
 [<FidelityExtern("c", "munlock")>]
-let munlock (addr: CHandle<unit>) (len: int) : int =
-    NativeDefault.zeroed ()
+val munlock (addr: CHandle<unit>) (len: int) : int
 
 /// ABI descriptor of `munlock` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let munlockDescriptor : Expr<FunctionDescriptor> =
@@ -283,8 +277,7 @@ let munlockResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int mlockall(int __flags)
 [<FidelityExtern("c", "mlockall")>]
-let mlockall (flags: int) : int =
-    NativeDefault.zeroed ()
+val mlockall (flags: int) : int
 
 /// ABI descriptor of `mlockall` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let mlockallDescriptor : Expr<FunctionDescriptor> =
@@ -316,8 +309,7 @@ let mlockallResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int munlockall()
 [<FidelityExtern("c", "munlockall")>]
-let munlockall () : int =
-    NativeDefault.zeroed ()
+val munlockall () : int
 
 /// ABI descriptor of `munlockall` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let munlockallDescriptor : Expr<FunctionDescriptor> =
@@ -347,8 +339,7 @@ let munlockallResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int mincore(void * __start, size_t __len, unsigned char * __vec)
 [<FidelityExtern("c", "mincore")>]
-let mincore (start: CHandle<unit>) (len: int) (vec: option<CHandle<int>>) : int =
-    NativeDefault.zeroed ()
+val mincore (start: CHandle<unit>) (len: int) (vec: option<CHandle<int>>) : int
 
 /// ABI descriptor of `mincore` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let mincoreDescriptor : Expr<FunctionDescriptor> =
@@ -382,8 +373,7 @@ let mincoreResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int shm_open(const char * __name, int __oflag, mode_t __mode)
 [<FidelityExtern("c", "shm_open")>]
-let shm_open (name: string) (oflag: int) (mode: int) : int =
-    NativeDefault.zeroed ()
+val shm_open (name: string) (oflag: int) (mode: int) : int
 
 /// ABI descriptor of `shm_open` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis for the returned file descriptor, paired with `Fidelity.Libc.IO.close` (`CalleeOwns`).
 let shm_openDescriptor : Expr<FunctionDescriptor> =
@@ -431,8 +421,7 @@ let shm_openReadOnlyBuffer0Descriptor : Expr<ReadOnlyBufferDescriptor> =
 ///
 /// C signature: int shm_unlink(const char * __name)
 [<FidelityExtern("c", "shm_unlink")>]
-let shm_unlink (name: string) : int =
-    NativeDefault.zeroed ()
+val shm_unlink (name: string) : int
 
 /// ABI descriptor of `shm_unlink` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No handle ownership transfer is declared (`shm_unlink` borrows a NUL-terminated path string during the call); Undeclared grants no lifetime or transfer authority.
 let shm_unlinkDescriptor : Expr<FunctionDescriptor> =
@@ -479,8 +468,7 @@ let shm_unlinkReadOnlyBuffer0Descriptor : Expr<ReadOnlyBufferDescriptor> =
 ///
 /// C signature: void * mmap(void * __addr, size_t __len, int __prot, int __flags, int __fd, __off_t __offset)
 [<FidelityExtern("c", "mmap")>]
-let mmapDeviceUnified (addr: option<CHandle<unit>>) (len: int) (prot: int) (flags: int) (fd: int) (offset: int) : CHandle<unit> =
-    NativeDefault.zeroed ()
+val mmapDeviceUnified (addr: option<CHandle<unit>>) (len: int) (prot: int) (flags: int) (fd: int) (offset: int) : CHandle<unit>
 
 /// ABI descriptor of `mmapDeviceUnified` (Layer 2): `Fidelity.Platform.DeviceUnified` region acquisition binding.
 let mmapDeviceUnifiedDescriptor : Expr<FunctionDescriptor> =
@@ -504,8 +492,7 @@ let mmapDeviceUnifiedDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int munmap(void * __addr, size_t __len)
 [<FidelityExtern("c", "munmap")>]
-let munmapDeviceUnified (addr: CHandle<unit>) (len: int) : int =
-    NativeDefault.zeroed ()
+val munmapDeviceUnified (addr: CHandle<unit>) (len: int) : int
 
 /// ABI descriptor of `munmapDeviceUnified` (Layer 2): `Fidelity.Platform.DeviceUnified` region release binding.
 let munmapDeviceUnifiedDescriptor : Expr<FunctionDescriptor> =
@@ -538,8 +525,7 @@ let munmapDeviceUnifiedResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int msync(void * __addr, size_t __len, int __flags)
 [<FidelityExtern("c", "msync")>]
-let msyncDeviceUnified (addr: CHandle<unit>) (len: int) (flags: int) : int =
-    NativeDefault.zeroed ()
+val msyncDeviceUnified (addr: CHandle<unit>) (len: int) (flags: int) : int
 
 /// ABI descriptor of `msyncDeviceUnified` (Layer 2): `Fidelity.Platform.DeviceUnified` region synchronization binding.
 let msyncDeviceUnifiedDescriptor : Expr<FunctionDescriptor> =
@@ -574,8 +560,7 @@ let msyncDeviceUnifiedResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: void * mmap(void * __addr, size_t __len, int __prot, int __flags, int __fd, __off_t __offset)
 [<FidelityExtern("c", "mmap")>]
-let mmapFileMapped (addr: option<CHandle<unit>>) (len: int) (prot: int) (flags: int) (fd: int) (offset: int) : CHandle<unit> =
-    NativeDefault.zeroed ()
+val mmapFileMapped (addr: option<CHandle<unit>>) (len: int) (prot: int) (flags: int) (fd: int) (offset: int) : CHandle<unit>
 
 /// ABI descriptor of `mmapFileMapped` (Layer 2): `Fidelity.Platform.FileMapped` region acquisition binding.
 let mmapFileMappedDescriptor : Expr<FunctionDescriptor> =
@@ -599,8 +584,7 @@ let mmapFileMappedDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int munmap(void * __addr, size_t __len)
 [<FidelityExtern("c", "munmap")>]
-let munmapFileMapped (addr: CHandle<unit>) (len: int) : int =
-    NativeDefault.zeroed ()
+val munmapFileMapped (addr: CHandle<unit>) (len: int) : int
 
 /// ABI descriptor of `munmapFileMapped` (Layer 2): `Fidelity.Platform.FileMapped` region release binding.
 let munmapFileMappedDescriptor : Expr<FunctionDescriptor> =
@@ -631,8 +615,7 @@ let munmapFileMappedResultRange : Expr<ResultRangeDescriptor> =
 
 /// C signature: void * memcpy(void *restrict __dest, const void *restrict __src, size_t __n)
 [<FidelityExtern("c", "memcpy")>]
-let memcpy (dest: CHandle<unit>) (src: CHandle<unit>) (n: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val memcpy (dest: CHandle<unit>) (src: CHandle<unit>) (n: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `memcpy` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let memcpyDescriptor : Expr<FunctionDescriptor> =
@@ -651,8 +634,7 @@ let memcpyDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: void * memmove(void * __dest, const void * __src, size_t __n)
 [<FidelityExtern("c", "memmove")>]
-let memmove (dest: CHandle<unit>) (src: CHandle<unit>) (n: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val memmove (dest: CHandle<unit>) (src: CHandle<unit>) (n: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `memmove` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let memmoveDescriptor : Expr<FunctionDescriptor> =
@@ -671,8 +653,7 @@ let memmoveDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: void * memset(void * __s, int __c, size_t __n)
 [<FidelityExtern("c", "memset")>]
-let memset (s: CHandle<unit>) (c: int) (n: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val memset (s: CHandle<unit>) (c: int) (n: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `memset` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let memsetDescriptor : Expr<FunctionDescriptor> =
@@ -691,8 +672,7 @@ let memsetDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int memcmp(const void * __s1, const void * __s2, size_t __n)
 [<FidelityExtern("c", "memcmp")>]
-let memcmp (s1: CHandle<unit>) (s2: CHandle<unit>) (n: int) : int =
-    NativeDefault.zeroed ()
+val memcmp (s1: CHandle<unit>) (s2: CHandle<unit>) (n: int) : int
 
 /// ABI descriptor of `memcmp` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let memcmpDescriptor : Expr<FunctionDescriptor> =
@@ -711,8 +691,7 @@ let memcmpDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: void * memchr(const void * __s, int __c, size_t __n)
 [<FidelityExtern("c", "memchr")>]
-let memchr (s: CHandle<unit>) (c: int) (n: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val memchr (s: CHandle<unit>) (c: int) (n: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `memchr` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let memchrDescriptor : Expr<FunctionDescriptor> =
@@ -733,8 +712,7 @@ let memchrDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: void * malloc(size_t __size)
 [<FidelityExtern("c", "malloc")>]
-let malloc (size: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val malloc (size: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `malloc` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let mallocDescriptor : Expr<FunctionDescriptor> =
@@ -763,8 +741,7 @@ let mallocResourceDescriptor : Expr<ResourceDescriptor> =
 ///
 /// C signature: void * calloc(size_t __nmemb, size_t __size)
 [<FidelityExtern("c", "calloc")>]
-let calloc (nmemb: int) (size: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val calloc (nmemb: int) (size: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `calloc` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let callocDescriptor : Expr<FunctionDescriptor> =
@@ -784,8 +761,7 @@ let callocDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: void * realloc(void * __ptr, size_t __size)
 [<FidelityExtern("c", "realloc")>]
-let realloc (ptr: option<CHandle<unit>>) (size: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val realloc (ptr: option<CHandle<unit>>) (size: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `realloc` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let reallocDescriptor : Expr<FunctionDescriptor> =
@@ -805,8 +781,7 @@ let reallocDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: void free(void * __ptr)
 [<FidelityExtern("c", "free")>]
-let free (ptr: CHandle<unit>) : unit =
-    NativeDefault.zeroed ()
+val free (ptr: CHandle<unit>) : unit
 
 /// ABI descriptor of `free` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot as an external execution hypothesis.
 let freeDescriptor : Expr<FunctionDescriptor> =

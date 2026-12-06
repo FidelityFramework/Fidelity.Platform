@@ -7,8 +7,7 @@ open BAREWire.Descriptors
 
 /// C signature: xrtXclbinHandle xrtXclbinAllocFilename(const char * filename)
 [<FidelityExtern("xrt_coreutil", "xrtXclbinAllocFilename")>]
-let xrtXclbinAllocFilename (filename: string) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtXclbinAllocFilename (filename: string) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtXclbinAllocFilename` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtXclbinAllocFilenameDescriptor : Expr<FunctionDescriptor> =
@@ -25,8 +24,7 @@ let xrtXclbinAllocFilenameDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: xrtXclbinHandle xrtXclbinAllocAxlf(const struct axlf * top_axlf)
 [<FidelityExtern("xrt_coreutil", "xrtXclbinAllocAxlf")>]
-let xrtXclbinAllocAxlf (top_axlf: CHandle<axlf>) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtXclbinAllocAxlf (top_axlf: CHandle<axlf>) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtXclbinAllocAxlf` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtXclbinAllocAxlfDescriptor : Expr<FunctionDescriptor> =
@@ -43,8 +41,7 @@ let xrtXclbinAllocAxlfDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: xrtXclbinHandle xrtXclbinAllocRawData(const char * data, int size)
 [<FidelityExtern("xrt_coreutil", "xrtXclbinAllocRawData")>]
-let xrtXclbinAllocRawData (data: CHandle<int>) (size: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtXclbinAllocRawData (data: CHandle<int>) (size: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtXclbinAllocRawData` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtXclbinAllocRawDataDescriptor : Expr<FunctionDescriptor> =
@@ -62,8 +59,7 @@ let xrtXclbinAllocRawDataDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int xrtXclbinFreeHandle(xrtXclbinHandle xhdl)
 [<FidelityExtern("xrt_coreutil", "xrtXclbinFreeHandle")>]
-let xrtXclbinFreeHandle (xhdl: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtXclbinFreeHandle (xhdl: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtXclbinFreeHandle` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot as an external execution hypothesis.
 let xrtXclbinFreeHandleDescriptor : Expr<FunctionDescriptor> =
@@ -80,8 +76,7 @@ let xrtXclbinFreeHandleDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int xrtXclbinGetXSAName(xrtXclbinHandle xhdl, char * name, int size, int * ret_size)
 [<FidelityExtern("xrt_coreutil", "xrtXclbinGetXSAName")>]
-let xrtXclbinGetXSAName (xhdl: CHandle<unit>) (name: option<CHandle<int>>) (size: int) (ret_size: option<CHandle<int>>) : int =
-    NativeDefault.zeroed ()
+val xrtXclbinGetXSAName (xhdl: CHandle<unit>) (name: option<CHandle<int>>) (size: int) (ret_size: option<CHandle<int>>) : int
 
 /// ABI descriptor of `xrtXclbinGetXSAName` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtXclbinGetXSANameDescriptor : Expr<FunctionDescriptor> =
@@ -101,8 +96,7 @@ let xrtXclbinGetXSANameDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int xrtXclbinGetUUID(xrtXclbinHandle xhdl, unsigned char * ret_uuid)
 [<FidelityExtern("xrt_coreutil", "xrtXclbinGetUUID")>]
-let xrtXclbinGetUUID (xhdl: CHandle<unit>) (ret_uuid: int array) : int =
-    NativeDefault.zeroed ()
+val xrtXclbinGetUUID (xhdl: CHandle<unit>) (ret_uuid: int array) : int
 
 /// ABI descriptor of `xrtXclbinGetUUID` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtXclbinGetUUIDDescriptor : Expr<FunctionDescriptor> =
@@ -120,8 +114,7 @@ let xrtXclbinGetUUIDDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: size_t xrtXclbinGetNumKernels(xrtXclbinHandle xhdl)
 [<FidelityExtern("xrt_coreutil", "xrtXclbinGetNumKernels")>]
-let xrtXclbinGetNumKernels (xhdl: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtXclbinGetNumKernels (xhdl: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtXclbinGetNumKernels` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtXclbinGetNumKernelsDescriptor : Expr<FunctionDescriptor> =
@@ -138,8 +131,7 @@ let xrtXclbinGetNumKernelsDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: size_t xrtXclbinGetNumKernelComputeUnits(xrtXclbinHandle xhdl)
 [<FidelityExtern("xrt_coreutil", "xrtXclbinGetNumKernelComputeUnits")>]
-let xrtXclbinGetNumKernelComputeUnits (xhdl: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtXclbinGetNumKernelComputeUnits (xhdl: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtXclbinGetNumKernelComputeUnits` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtXclbinGetNumKernelComputeUnitsDescriptor : Expr<FunctionDescriptor> =
@@ -156,8 +148,7 @@ let xrtXclbinGetNumKernelComputeUnitsDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int xrtXclbinGetData(xrtXclbinHandle xhdl, char * data, int size, int * ret_size)
 [<FidelityExtern("xrt_coreutil", "xrtXclbinGetData")>]
-let xrtXclbinGetData (xhdl: CHandle<unit>) (data: option<CHandle<int>>) (size: int) (ret_size: option<CHandle<int>>) : int =
-    NativeDefault.zeroed ()
+val xrtXclbinGetData (xhdl: CHandle<unit>) (data: option<CHandle<int>>) (size: int) (ret_size: option<CHandle<int>>) : int
 
 /// ABI descriptor of `xrtXclbinGetData` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtXclbinGetDataDescriptor : Expr<FunctionDescriptor> =
@@ -177,8 +168,7 @@ let xrtXclbinGetDataDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int xrtXclbinUUID(xclDeviceHandle dhdl, unsigned char * out)
 [<FidelityExtern("xrt_coreutil", "xrtXclbinUUID")>]
-let xrtXclbinUUID (dhdl: CHandle<unit>) (out: int array) : int =
-    NativeDefault.zeroed ()
+val xrtXclbinUUID (dhdl: CHandle<unit>) (out: int array) : int
 
 /// ABI descriptor of `xrtXclbinUUID` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtXclbinUUIDDescriptor : Expr<FunctionDescriptor> =
