@@ -7,7 +7,7 @@ version = "0.1.0"
 target = "cpu"
 [dependencies]
 description = { path = "../../../Profiles/Linux_x86_64_Default/Fidelity.Platform.Description.fidproj" }
-bindings = { path = "../../../../BAREWire/src/BAREWire.BindingMetadata.fidproj" }
+bindings = { path = "../../../../BAREWire/clef/BAREWire.BindingMetadata.fidproj" }
 [platform]
 description = "Fidelity.Platform.Linux_x86_64.Description.description"
 runtime_model = "libc"
