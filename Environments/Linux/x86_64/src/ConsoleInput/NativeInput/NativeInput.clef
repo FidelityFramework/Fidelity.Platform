@@ -9,8 +9,7 @@ open BAREWire.Descriptors
 ///
 /// C signature: ssize_t read(int __fd, void * __buf, size_t __nbytes)
 [<FidelityExtern("c", "read")>]
-let read (fd: int) (buf: int array) (nbytes: int) : int =
-    NativeDefault.zeroed ()
+val read (fd: int) (buf: int array) (nbytes: int) : int
 
 /// ABI descriptor of `read` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let readDescriptor : Expr<FunctionDescriptor> =

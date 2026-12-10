@@ -7,8 +7,7 @@ open BAREWire.Descriptors
 
 /// C signature: int sched_getaffinity(__pid_t __pid, size_t __cpusetsize, cpu_set_t * __cpuset)
 [<FidelityExtern("c", "sched_getaffinity")>]
-let sched_getaffinity (pid: int) (cpusetsize: int) (cpuset: CHandle<cpu_set_t>) : int =
-    NativeDefault.zeroed ()
+val sched_getaffinity (pid: int) (cpusetsize: int) (cpuset: CHandle<cpu_set_t>) : int
 
 /// ABI descriptor of `sched_getaffinity` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let sched_getaffinityDescriptor : Expr<FunctionDescriptor> =
@@ -27,8 +26,7 @@ let sched_getaffinityDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int __sched_cpucount(size_t __setsize, const cpu_set_t * __setp)
 [<FidelityExtern("c", "__sched_cpucount")>]
-let cpuCount (setsize: int) (setp: CHandle<cpu_set_t>) : int =
-    NativeDefault.zeroed ()
+val cpuCount (setsize: int) (setp: CHandle<cpu_set_t>) : int
 
 /// ABI descriptor of `cpuCount` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let cpuCountDescriptor : Expr<FunctionDescriptor> =

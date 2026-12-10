@@ -9,8 +9,7 @@ open BAREWire.Descriptors
 ///
 /// C signature: int socket(int __domain, int __type, int __protocol)
 [<FidelityExtern("c", "socket")>]
-let socket (domain: int) (``type``: int) (protocol: int) : int =
-    NativeDefault.zeroed ()
+val socket (domain: int) (``type``: int) (protocol: int) : int
 
 /// ABI descriptor of `socket` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let socketDescriptor : Expr<FunctionDescriptor> =
@@ -44,8 +43,7 @@ let socketResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int socketpair(int __domain, int __type, int __protocol, int * __fds)
 [<FidelityExtern("c", "socketpair")>]
-let socketpair (domain: int) (``type``: int) (protocol: int) (fds: option<CHandle<int>>) : int =
-    NativeDefault.zeroed ()
+val socketpair (domain: int) (``type``: int) (protocol: int) (fds: option<CHandle<int>>) : int
 
 /// ABI descriptor of `socketpair` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let socketpairDescriptor : Expr<FunctionDescriptor> =
@@ -80,8 +78,7 @@ let socketpairResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int bind(int __fd, const struct sockaddr * __addr, socklen_t __len)
 [<FidelityExtern("c", "bind")>]
-let bind (fd: int) (addr: option<CHandle<sockaddr>>) (len: int) : int =
-    NativeDefault.zeroed ()
+val bind (fd: int) (addr: option<CHandle<sockaddr>>) (len: int) : int
 
 /// ABI descriptor of `bind` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let bindDescriptor : Expr<FunctionDescriptor> =
@@ -115,8 +112,7 @@ let bindResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int getsockname(int __fd, struct sockaddr *restrict __addr, socklen_t *restrict __len)
 [<FidelityExtern("c", "getsockname")>]
-let getsockname (fd: int) (addr: option<CHandle<sockaddr>>) (len: option<CHandle<int>>) : int =
-    NativeDefault.zeroed ()
+val getsockname (fd: int) (addr: option<CHandle<sockaddr>>) (len: option<CHandle<int>>) : int
 
 /// ABI descriptor of `getsockname` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let getsocknameDescriptor : Expr<FunctionDescriptor> =
@@ -150,8 +146,7 @@ let getsocknameResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int connect(int __fd, const struct sockaddr * __addr, socklen_t __len)
 [<FidelityExtern("c", "connect")>]
-let connect (fd: int) (addr: option<CHandle<sockaddr>>) (len: int) : int =
-    NativeDefault.zeroed ()
+val connect (fd: int) (addr: option<CHandle<sockaddr>>) (len: int) : int
 
 /// ABI descriptor of `connect` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let connectDescriptor : Expr<FunctionDescriptor> =
@@ -185,8 +180,7 @@ let connectResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int getpeername(int __fd, struct sockaddr *restrict __addr, socklen_t *restrict __len)
 [<FidelityExtern("c", "getpeername")>]
-let getpeername (fd: int) (addr: option<CHandle<sockaddr>>) (len: option<CHandle<int>>) : int =
-    NativeDefault.zeroed ()
+val getpeername (fd: int) (addr: option<CHandle<sockaddr>>) (len: option<CHandle<int>>) : int
 
 /// ABI descriptor of `getpeername` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let getpeernameDescriptor : Expr<FunctionDescriptor> =
@@ -220,8 +214,7 @@ let getpeernameResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: ssize_t send(int __fd, const void * __buf, size_t __n, int __flags)
 [<FidelityExtern("c", "send")>]
-let send (fd: int) (buf: ReadOnlyView<byte>) (n: int) (flags: int) : int =
-    NativeDefault.zeroed ()
+val send (fd: int) (buf: ReadOnlyView<int>) (n: int) (flags: int) : int
 
 /// ABI descriptor of `send` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let sendDescriptor : Expr<FunctionDescriptor> =
@@ -270,8 +263,7 @@ let sendReadOnlyBuffer1Descriptor : Expr<ReadOnlyBufferDescriptor> =
 ///
 /// C signature: ssize_t recv(int __fd, void * __buf, size_t __n, int __flags)
 [<FidelityExtern("c", "recv")>]
-let recv (fd: int) (buf: option<CHandle<unit>>) (n: int) (flags: int) : int =
-    NativeDefault.zeroed ()
+val recv (fd: int) (buf: option<CHandle<unit>>) (n: int) (flags: int) : int
 
 /// ABI descriptor of `recv` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let recvDescriptor : Expr<FunctionDescriptor> =
@@ -293,8 +285,7 @@ let recvDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: ssize_t sendto(int __fd, const void * __buf, size_t __n, int __flags, const struct sockaddr * __addr, socklen_t __addr_len)
 [<FidelityExtern("c", "sendto")>]
-let sendto (fd: int) (buf: ReadOnlyView<byte>) (n: int) (flags: int) (addr: option<CHandle<sockaddr>>) (addr_len: int) : int =
-    NativeDefault.zeroed ()
+val sendto (fd: int) (buf: ReadOnlyView<int>) (n: int) (flags: int) (addr: option<CHandle<sockaddr>>) (addr_len: int) : int
 
 /// ABI descriptor of `sendto` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let sendtoDescriptor : Expr<FunctionDescriptor> =
@@ -345,8 +336,7 @@ let sendtoReadOnlyBuffer1Descriptor : Expr<ReadOnlyBufferDescriptor> =
 ///
 /// C signature: ssize_t recvfrom(int __fd, void *restrict __buf, size_t __n, int __flags, struct sockaddr *restrict __addr, socklen_t *restrict __addr_len)
 [<FidelityExtern("c", "recvfrom")>]
-let recvfrom (fd: int) (buf: option<CHandle<unit>>) (n: int) (flags: int) (addr: option<CHandle<sockaddr>>) (addr_len: option<CHandle<int>>) : int =
-    NativeDefault.zeroed ()
+val recvfrom (fd: int) (buf: option<CHandle<unit>>) (n: int) (flags: int) (addr: option<CHandle<sockaddr>>) (addr_len: option<CHandle<int>>) : int
 
 /// ABI descriptor of `recvfrom` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let recvfromDescriptor : Expr<FunctionDescriptor> =
@@ -368,8 +358,7 @@ let recvfromDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: ssize_t sendmsg(int __fd, const struct msghdr * __message, int __flags)
 [<FidelityExtern("c", "sendmsg")>]
-let sendmsg (fd: int) (message: option<CHandle<msghdr>>) (flags: int) : int =
-    NativeDefault.zeroed ()
+val sendmsg (fd: int) (message: option<CHandle<msghdr>>) (flags: int) : int
 
 /// ABI descriptor of `sendmsg` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let sendmsgDescriptor : Expr<FunctionDescriptor> =
@@ -388,8 +377,7 @@ let sendmsgDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: ssize_t recvmsg(int __fd, struct msghdr * __message, int __flags)
 [<FidelityExtern("c", "recvmsg")>]
-let recvmsg (fd: int) (message: option<CHandle<msghdr>>) (flags: int) : int =
-    NativeDefault.zeroed ()
+val recvmsg (fd: int) (message: option<CHandle<msghdr>>) (flags: int) : int
 
 /// ABI descriptor of `recvmsg` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let recvmsgDescriptor : Expr<FunctionDescriptor> =
@@ -408,8 +396,7 @@ let recvmsgDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int getsockopt(int __fd, int __level, int __optname, void *restrict __optval, socklen_t *restrict __optlen)
 [<FidelityExtern("c", "getsockopt")>]
-let getsockopt (fd: int) (level: int) (optname: int) (optval: option<CHandle<unit>>) (optlen: option<CHandle<int>>) : int =
-    NativeDefault.zeroed ()
+val getsockopt (fd: int) (level: int) (optname: int) (optval: option<CHandle<unit>>) (optlen: option<CHandle<int>>) : int
 
 /// ABI descriptor of `getsockopt` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let getsockoptDescriptor : Expr<FunctionDescriptor> =
@@ -443,8 +430,7 @@ let getsockoptResultRange : Expr<ResultRangeDescriptor> =
 
 /// C signature: int setsockopt(int __fd, int __level, int __optname, const void * __optval, socklen_t __optlen)
 [<FidelityExtern("c", "setsockopt")>]
-let setsockopt (fd: int) (level: int) (optname: int) (optval: option<CHandle<unit>>) (optlen: int) : int =
-    NativeDefault.zeroed ()
+val setsockopt (fd: int) (level: int) (optname: int) (optval: option<CHandle<unit>>) (optlen: int) : int
 
 /// ABI descriptor of `setsockopt` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let setsockoptDescriptor : Expr<FunctionDescriptor> =
@@ -480,8 +466,7 @@ let setsockoptResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int listen(int __fd, int __n)
 [<FidelityExtern("c", "listen")>]
-let listen (fd: int) (n: int) : int =
-    NativeDefault.zeroed ()
+val listen (fd: int) (n: int) : int
 
 /// ABI descriptor of `listen` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let listenDescriptor : Expr<FunctionDescriptor> =
@@ -514,8 +499,7 @@ let listenResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int accept(int __fd, struct sockaddr *restrict __addr, socklen_t *restrict __addr_len)
 [<FidelityExtern("c", "accept")>]
-let accept (fd: int) (addr: option<CHandle<sockaddr>>) (addr_len: option<CHandle<int>>) : int =
-    NativeDefault.zeroed ()
+val accept (fd: int) (addr: option<CHandle<sockaddr>>) (addr_len: option<CHandle<int>>) : int
 
 /// ABI descriptor of `accept` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let acceptDescriptor : Expr<FunctionDescriptor> =
@@ -549,8 +533,7 @@ let acceptResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: int shutdown(int __fd, int __how)
 [<FidelityExtern("c", "shutdown")>]
-let shutdown (fd: int) (how: int) : int =
-    NativeDefault.zeroed ()
+val shutdown (fd: int) (how: int) : int
 
 /// ABI descriptor of `shutdown` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let shutdownDescriptor : Expr<FunctionDescriptor> =
@@ -583,8 +566,7 @@ let shutdownResultRange : Expr<ResultRangeDescriptor> =
 ///
 /// C signature: uint32_t ntohl(uint32_t __netlong)
 [<FidelityExtern("c", "ntohl")>]
-let ntohl (netlong: int) : int =
-    NativeDefault.zeroed ()
+val ntohl (netlong: int) : int
 
 /// ABI descriptor of `ntohl` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let ntohlDescriptor : Expr<FunctionDescriptor> =
@@ -601,8 +583,7 @@ let ntohlDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: uint16_t ntohs(uint16_t __netshort)
 [<FidelityExtern("c", "ntohs")>]
-let ntohs (netshort: int) : int =
-    NativeDefault.zeroed ()
+val ntohs (netshort: int) : int
 
 /// ABI descriptor of `ntohs` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let ntohsDescriptor : Expr<FunctionDescriptor> =
@@ -619,8 +600,7 @@ let ntohsDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: uint32_t htonl(uint32_t __hostlong)
 [<FidelityExtern("c", "htonl")>]
-let htonl (hostlong: int) : int =
-    NativeDefault.zeroed ()
+val htonl (hostlong: int) : int
 
 /// ABI descriptor of `htonl` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let htonlDescriptor : Expr<FunctionDescriptor> =
@@ -637,8 +617,7 @@ let htonlDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: uint16_t htons(uint16_t __hostshort)
 [<FidelityExtern("c", "htons")>]
-let htons (hostshort: int) : int =
-    NativeDefault.zeroed ()
+val htons (hostshort: int) : int
 
 /// ABI descriptor of `htons` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let htonsDescriptor : Expr<FunctionDescriptor> =
@@ -657,8 +636,7 @@ let htonsDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int inet_pton(int __af, const char *restrict __cp, void *restrict __buf)
 [<FidelityExtern("c", "inet_pton")>]
-let inet_pton (af: int) (cp: option<CHandle<int>>) (buf: option<CHandle<unit>>) : int =
-    NativeDefault.zeroed ()
+val inet_pton (af: int) (cp: option<CHandle<int>>) (buf: option<CHandle<unit>>) : int
 
 /// ABI descriptor of `inet_pton` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let inet_ptonDescriptor : Expr<FunctionDescriptor> =
@@ -680,8 +658,7 @@ let inet_ptonDescriptor : Expr<FunctionDescriptor> =
 /// C signature: const char * inet_ntop(int __af, const void *restrict __cp, char *restrict __buf, socklen_t __len)
 /// Result `const char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "inet_ntop")>]
-let inet_ntop (af: int) (cp: option<CHandle<unit>>) (buf: option<CHandle<int>>) (len: int) : option<CHandle<int>> =
-    NativeDefault.zeroed ()
+val inet_ntop (af: int) (cp: option<CHandle<unit>>) (buf: option<CHandle<int>>) (len: int) : option<CHandle<int>>
 
 /// ABI descriptor of `inet_ntop` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let inet_ntopDescriptor : Expr<FunctionDescriptor> =
@@ -703,8 +680,7 @@ let inet_ntopDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int getaddrinfo(const char *restrict __name, const char *restrict __service, const struct addrinfo *restrict __req, struct addrinfo **restrict __pai)
 [<FidelityExtern("c", "getaddrinfo")>]
-let getaddrinfo (name: option<CHandle<int>>) (service: option<CHandle<int>>) (req: option<CHandle<addrinfo>>) (pai: option<CHandle<CHandle<addrinfo>>>) : int =
-    NativeDefault.zeroed ()
+val getaddrinfo (name: option<CHandle<int>>) (service: option<CHandle<int>>) (req: option<CHandle<addrinfo>>) (pai: option<CHandle<CHandle<addrinfo>>>) : int
 
 /// ABI descriptor of `getaddrinfo` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let getaddrinfoDescriptor : Expr<FunctionDescriptor> =
@@ -726,8 +702,7 @@ let getaddrinfoDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: void freeaddrinfo(struct addrinfo * __ai)
 [<FidelityExtern("c", "freeaddrinfo")>]
-let freeaddrinfo (ai: option<CHandle<addrinfo>>) : unit =
-    NativeDefault.zeroed ()
+val freeaddrinfo (ai: option<CHandle<addrinfo>>) : unit
 
 /// ABI descriptor of `freeaddrinfo` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let freeaddrinfoDescriptor : Expr<FunctionDescriptor> =
@@ -747,8 +722,7 @@ let freeaddrinfoDescriptor : Expr<FunctionDescriptor> =
 /// C signature: const char * gai_strerror(int __ecode)
 /// Result `const char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "gai_strerror")>]
-let gai_strerror (ecode: int) : option<CHandle<int>> =
-    NativeDefault.zeroed ()
+val gai_strerror (ecode: int) : option<CHandle<int>>
 
 /// ABI descriptor of `gai_strerror` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let gai_strerrorDescriptor : Expr<FunctionDescriptor> =
@@ -767,8 +741,7 @@ let gai_strerrorDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int getnameinfo(const struct sockaddr *restrict __sa, socklen_t __salen, char *restrict __host, socklen_t __hostlen, char *restrict __serv, socklen_t __servlen, int __flags)
 [<FidelityExtern("c", "getnameinfo")>]
-let getnameinfo (sa: option<CHandle<sockaddr>>) (salen: int) (host: option<CHandle<int>>) (hostlen: int) (serv: option<CHandle<int>>) (servlen: int) (flags: int) : int =
-    NativeDefault.zeroed ()
+val getnameinfo (sa: option<CHandle<sockaddr>>) (salen: int) (host: option<CHandle<int>>) (hostlen: int) (serv: option<CHandle<int>>) (servlen: int) (flags: int) : int
 
 /// ABI descriptor of `getnameinfo` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let getnameinfoDescriptor : Expr<FunctionDescriptor> =
@@ -791,8 +764,7 @@ let getnameinfoDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int poll(struct pollfd * __fds, nfds_t __nfds, int __timeout)
 [<FidelityExtern("c", "poll")>]
-let poll (fds: option<CHandle<pollfd>>) (nfds: int) (timeout: int) : int =
-    NativeDefault.zeroed ()
+val poll (fds: option<CHandle<pollfd>>) (nfds: int) (timeout: int) : int
 
 /// ABI descriptor of `poll` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pollDescriptor : Expr<FunctionDescriptor> =

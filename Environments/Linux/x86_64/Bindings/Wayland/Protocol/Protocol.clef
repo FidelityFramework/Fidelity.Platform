@@ -5,110 +5,88 @@ module Fidelity.Wayland.Protocol
 open Fidelity.Wayland.Types
     /// C signature: struct wl_display * wl_display_connect(const char * name)
     [<FidelityExtern("wayland-client", "wl_display_connect")>]
-    let wl_display_connect (name: option<nativeptr<byte>>) : option<nativeint> =
-        NativeDefault.zeroed ()
+    val wl_display_connect (name: option<nativeptr<byte>>) : option<nativeint>
 
     /// C signature: struct wl_display * wl_display_connect_to_fd(int fd)
     [<FidelityExtern("wayland-client", "wl_display_connect_to_fd")>]
-    let wl_display_connect_to_fd (fd: int) : option<nativeint> =
-        NativeDefault.zeroed ()
+    val wl_display_connect_to_fd (fd: int) : option<nativeint>
 
     /// C signature: void wl_display_disconnect(struct wl_display * display)
     [<FidelityExtern("wayland-client", "wl_display_disconnect")>]
-    let wl_display_disconnect (display: option<nativeint>) : unit =
-        NativeDefault.zeroed ()
+    val wl_display_disconnect (display: option<nativeint>) : unit
 
     /// C signature: int wl_display_get_fd(struct wl_display * display)
     [<FidelityExtern("wayland-client", "wl_display_get_fd")>]
-    let wl_display_get_fd (display: option<nativeint>) : int =
-        NativeDefault.zeroed ()
+    val wl_display_get_fd (display: option<nativeint>) : int
 
     /// C signature: int wl_display_dispatch(struct wl_display * display)
     [<FidelityExtern("wayland-client", "wl_display_dispatch")>]
-    let wl_display_dispatch (display: option<nativeint>) : int =
-        NativeDefault.zeroed ()
+    val wl_display_dispatch (display: option<nativeint>) : int
 
     /// C signature: int wl_display_dispatch_queue(struct wl_display * display, struct wl_event_queue * queue)
     [<FidelityExtern("wayland-client", "wl_display_dispatch_queue")>]
-    let wl_display_dispatch_queue (display: option<nativeint>) (queue: option<nativeint>) : int =
-        NativeDefault.zeroed ()
+    val wl_display_dispatch_queue (display: option<nativeint>) (queue: option<nativeint>) : int
 
     /// C signature: int wl_display_dispatch_timeout(struct wl_display * display, const struct timespec * timeout)
     [<FidelityExtern("wayland-client", "wl_display_dispatch_timeout")>]
-    let wl_display_dispatch_timeout (display: option<nativeint>) (timeout: option<nativeint>) : int =
-        NativeDefault.zeroed ()
+    val wl_display_dispatch_timeout (display: option<nativeint>) (timeout: option<nativeint>) : int
 
     /// C signature: int wl_display_dispatch_queue_timeout(struct wl_display * display, struct wl_event_queue * queue, const struct timespec * timeout)
     [<FidelityExtern("wayland-client", "wl_display_dispatch_queue_timeout")>]
-    let wl_display_dispatch_queue_timeout (display: option<nativeint>) (queue: option<nativeint>) (timeout: option<nativeint>) : int =
-        NativeDefault.zeroed ()
+    val wl_display_dispatch_queue_timeout (display: option<nativeint>) (queue: option<nativeint>) (timeout: option<nativeint>) : int
 
     /// C signature: int wl_display_dispatch_queue_pending(struct wl_display * display, struct wl_event_queue * queue)
     [<FidelityExtern("wayland-client", "wl_display_dispatch_queue_pending")>]
-    let wl_display_dispatch_queue_pending (display: option<nativeint>) (queue: option<nativeint>) : int =
-        NativeDefault.zeroed ()
+    val wl_display_dispatch_queue_pending (display: option<nativeint>) (queue: option<nativeint>) : int
 
     /// C signature: int wl_display_dispatch_pending(struct wl_display * display)
     [<FidelityExtern("wayland-client", "wl_display_dispatch_pending")>]
-    let wl_display_dispatch_pending (display: option<nativeint>) : int =
-        NativeDefault.zeroed ()
+    val wl_display_dispatch_pending (display: option<nativeint>) : int
 
     /// C signature: int wl_display_get_error(struct wl_display * display)
     [<FidelityExtern("wayland-client", "wl_display_get_error")>]
-    let wl_display_get_error (display: option<nativeint>) : int =
-        NativeDefault.zeroed ()
+    val wl_display_get_error (display: option<nativeint>) : int
 
     /// C signature: uint32_t wl_display_get_protocol_error(struct wl_display * display, const struct wl_interface ** interface, uint32_t * id)
     [<FidelityExtern("wayland-client", "wl_display_get_protocol_error")>]
-    let wl_display_get_protocol_error (display: option<nativeint>) (``interface``: option<nativeint>) (id: option<nativeint>) : uint32 =
-        NativeDefault.zeroed ()
+    val wl_display_get_protocol_error (display: option<nativeint>) (``interface``: option<nativeint>) (id: option<nativeint>) : uint32
 
     /// C signature: int wl_display_flush(struct wl_display * display)
     [<FidelityExtern("wayland-client", "wl_display_flush")>]
-    let wl_display_flush (display: option<nativeint>) : int =
-        NativeDefault.zeroed ()
+    val wl_display_flush (display: option<nativeint>) : int
 
     /// C signature: int wl_display_roundtrip_queue(struct wl_display * display, struct wl_event_queue * queue)
     [<FidelityExtern("wayland-client", "wl_display_roundtrip_queue")>]
-    let wl_display_roundtrip_queue (display: option<nativeint>) (queue: option<nativeint>) : int =
-        NativeDefault.zeroed ()
+    val wl_display_roundtrip_queue (display: option<nativeint>) (queue: option<nativeint>) : int
 
     /// C signature: int wl_display_roundtrip(struct wl_display * display)
     [<FidelityExtern("wayland-client", "wl_display_roundtrip")>]
-    let wl_display_roundtrip (display: option<nativeint>) : int =
-        NativeDefault.zeroed ()
+    val wl_display_roundtrip (display: option<nativeint>) : int
 
     /// C signature: struct wl_event_queue * wl_display_create_queue(struct wl_display * display)
     [<FidelityExtern("wayland-client", "wl_display_create_queue")>]
-    let wl_display_create_queue (display: option<nativeint>) : option<nativeint> =
-        NativeDefault.zeroed ()
+    val wl_display_create_queue (display: option<nativeint>) : option<nativeint>
 
     /// C signature: struct wl_event_queue * wl_display_create_queue_with_name(struct wl_display * display, const char * name)
     [<FidelityExtern("wayland-client", "wl_display_create_queue_with_name")>]
-    let wl_display_create_queue_with_name (display: option<nativeint>) (name: option<nativeptr<byte>>) : option<nativeint> =
-        NativeDefault.zeroed ()
+    val wl_display_create_queue_with_name (display: option<nativeint>) (name: option<nativeptr<byte>>) : option<nativeint>
 
     /// C signature: int wl_display_prepare_read_queue(struct wl_display * display, struct wl_event_queue * queue)
     [<FidelityExtern("wayland-client", "wl_display_prepare_read_queue")>]
-    let wl_display_prepare_read_queue (display: option<nativeint>) (queue: option<nativeint>) : int =
-        NativeDefault.zeroed ()
+    val wl_display_prepare_read_queue (display: option<nativeint>) (queue: option<nativeint>) : int
 
     /// C signature: int wl_display_prepare_read(struct wl_display * display)
     [<FidelityExtern("wayland-client", "wl_display_prepare_read")>]
-    let wl_display_prepare_read (display: option<nativeint>) : int =
-        NativeDefault.zeroed ()
+    val wl_display_prepare_read (display: option<nativeint>) : int
 
     /// C signature: void wl_display_cancel_read(struct wl_display * display)
     [<FidelityExtern("wayland-client", "wl_display_cancel_read")>]
-    let wl_display_cancel_read (display: option<nativeint>) : unit =
-        NativeDefault.zeroed ()
+    val wl_display_cancel_read (display: option<nativeint>) : unit
 
     /// C signature: int wl_display_read_events(struct wl_display * display)
     [<FidelityExtern("wayland-client", "wl_display_read_events")>]
-    let wl_display_read_events (display: option<nativeint>) : int =
-        NativeDefault.zeroed ()
+    val wl_display_read_events (display: option<nativeint>) : int
 
     /// C signature: void wl_display_set_max_buffer_size(struct wl_display * display, size_t max_buffer_size)
     [<FidelityExtern("wayland-client", "wl_display_set_max_buffer_size")>]
-    let wl_display_set_max_buffer_size (display: option<nativeint>) (max_buffer_size: unativeint) : unit =
-        NativeDefault.zeroed ()
+    val wl_display_set_max_buffer_size (display: option<nativeint>) (max_buffer_size: unativeint) : unit

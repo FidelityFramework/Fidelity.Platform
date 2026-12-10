@@ -20,6 +20,7 @@
     <ReferenceSource Include="../../Profiles/BPF_Reference/Profile.clef" TestName="Profiles" />
     <ReferenceSource Include="../../Profiles/AppleSilicon_Metal_FPGA_Reference/Handoffs.clef" TestName="Handoffs" />
     <Compile Include="@(ReferenceSource->'$(BaseIntermediateOutputPath)reference/%(TestName).fs')" />
+    <Compile Include="PhgPlatformReader.fs" />
     <Compile Include="../Pthread/AbiTests.fs" />
     <Compile Include="../Ariel/LifecycleModelTests.fs" />
     <Compile Include="../Ariel/NativeRunnerTests.fs" />

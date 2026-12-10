@@ -7,8 +7,7 @@ open BAREWire.Descriptors
 
 /// C signature: xrtGraphHandle xrtGraphOpen(xrtDeviceHandle handle, const unsigned char * xclbinUUID, const char * graphName)
 [<FidelityExtern("xrt_coreutil", "xrtGraphOpen")>]
-let xrtGraphOpen (handle: CHandle<unit>) (xclbinUUID: int array) (graphName: string) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtGraphOpen (handle: CHandle<unit>) (xclbinUUID: int array) (graphName: string) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtGraphOpen` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtGraphOpenDescriptor : Expr<FunctionDescriptor> =
@@ -27,8 +26,7 @@ let xrtGraphOpenDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: xrtGraphHandle xrtGraphOpenExclusive(xrtDeviceHandle handle, const unsigned char * xclbinUUID, const char * graphName)
 [<FidelityExtern("xrt_coreutil", "xrtGraphOpenExclusive")>]
-let xrtGraphOpenExclusive (handle: CHandle<unit>) (xclbinUUID: int array) (graphName: string) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtGraphOpenExclusive (handle: CHandle<unit>) (xclbinUUID: int array) (graphName: string) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtGraphOpenExclusive` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtGraphOpenExclusiveDescriptor : Expr<FunctionDescriptor> =
@@ -47,8 +45,7 @@ let xrtGraphOpenExclusiveDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: xrtGraphHandle xrtGraphOpenShared(xrtDeviceHandle handle, const unsigned char * xclbinUUID, const char * graphName)
 [<FidelityExtern("xrt_coreutil", "xrtGraphOpenShared")>]
-let xrtGraphOpenShared (handle: CHandle<unit>) (xclbinUUID: int array) (graphName: string) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtGraphOpenShared (handle: CHandle<unit>) (xclbinUUID: int array) (graphName: string) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtGraphOpenShared` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtGraphOpenSharedDescriptor : Expr<FunctionDescriptor> =
@@ -67,8 +64,7 @@ let xrtGraphOpenSharedDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: void xrtGraphClose(xrtGraphHandle gh)
 [<FidelityExtern("xrt_coreutil", "xrtGraphClose")>]
-let xrtGraphClose (gh: CHandle<unit>) : unit =
-    NativeDefault.zeroed ()
+val xrtGraphClose (gh: CHandle<unit>) : unit
 
 /// ABI descriptor of `xrtGraphClose` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CalleeOwns is declared by the pilot as an external execution hypothesis.
 let xrtGraphCloseDescriptor : Expr<FunctionDescriptor> =
@@ -85,8 +81,7 @@ let xrtGraphCloseDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int xrtGraphReset(xrtGraphHandle gh)
 [<FidelityExtern("xrt_coreutil", "xrtGraphReset")>]
-let xrtGraphReset (gh: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtGraphReset (gh: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtGraphReset` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtGraphResetDescriptor : Expr<FunctionDescriptor> =
@@ -103,8 +98,7 @@ let xrtGraphResetDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: uint64_t xrtGraphTimeStamp(xrtGraphHandle gh)
 [<FidelityExtern("xrt_coreutil", "xrtGraphTimeStamp")>]
-let xrtGraphTimeStamp (gh: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtGraphTimeStamp (gh: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtGraphTimeStamp` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtGraphTimeStampDescriptor : Expr<FunctionDescriptor> =
@@ -121,8 +115,7 @@ let xrtGraphTimeStampDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int xrtGraphRun(xrtGraphHandle gh, int iterations)
 [<FidelityExtern("xrt_coreutil", "xrtGraphRun")>]
-let xrtGraphRun (gh: CHandle<unit>) (iterations: int) : int =
-    NativeDefault.zeroed ()
+val xrtGraphRun (gh: CHandle<unit>) (iterations: int) : int
 
 /// ABI descriptor of `xrtGraphRun` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtGraphRunDescriptor : Expr<FunctionDescriptor> =
@@ -140,8 +133,7 @@ let xrtGraphRunDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int xrtGraphWaitDone(xrtGraphHandle gh, int timeoutMilliSec)
 [<FidelityExtern("xrt_coreutil", "xrtGraphWaitDone")>]
-let xrtGraphWaitDone (gh: CHandle<unit>) (timeoutMilliSec: int) : int =
-    NativeDefault.zeroed ()
+val xrtGraphWaitDone (gh: CHandle<unit>) (timeoutMilliSec: int) : int
 
 /// ABI descriptor of `xrtGraphWaitDone` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtGraphWaitDoneDescriptor : Expr<FunctionDescriptor> =
@@ -159,8 +151,7 @@ let xrtGraphWaitDoneDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int xrtGraphWait(xrtGraphHandle gh, uint64_t cycle)
 [<FidelityExtern("xrt_coreutil", "xrtGraphWait")>]
-let xrtGraphWait (gh: CHandle<unit>) (cycle: int) : int =
-    NativeDefault.zeroed ()
+val xrtGraphWait (gh: CHandle<unit>) (cycle: int) : int
 
 /// ABI descriptor of `xrtGraphWait` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtGraphWaitDescriptor : Expr<FunctionDescriptor> =
@@ -178,8 +169,7 @@ let xrtGraphWaitDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int xrtGraphSuspend(xrtGraphHandle gh)
 [<FidelityExtern("xrt_coreutil", "xrtGraphSuspend")>]
-let xrtGraphSuspend (gh: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtGraphSuspend (gh: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtGraphSuspend` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtGraphSuspendDescriptor : Expr<FunctionDescriptor> =
@@ -196,8 +186,7 @@ let xrtGraphSuspendDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int xrtGraphResume(xrtGraphHandle gh)
 [<FidelityExtern("xrt_coreutil", "xrtGraphResume")>]
-let xrtGraphResume (gh: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtGraphResume (gh: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtGraphResume` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtGraphResumeDescriptor : Expr<FunctionDescriptor> =
@@ -214,8 +203,7 @@ let xrtGraphResumeDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int xrtGraphEnd(xrtGraphHandle gh, uint64_t cycle)
 [<FidelityExtern("xrt_coreutil", "xrtGraphEnd")>]
-let xrtGraphEnd (gh: CHandle<unit>) (cycle: int) : int =
-    NativeDefault.zeroed ()
+val xrtGraphEnd (gh: CHandle<unit>) (cycle: int) : int
 
 /// ABI descriptor of `xrtGraphEnd` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtGraphEndDescriptor : Expr<FunctionDescriptor> =
@@ -233,8 +221,7 @@ let xrtGraphEndDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int xrtGraphUpdateRTP(xrtGraphHandle gh, const char * hierPathPort, const char * buffer, size_t size)
 [<FidelityExtern("xrt_coreutil", "xrtGraphUpdateRTP")>]
-let xrtGraphUpdateRTP (gh: CHandle<unit>) (hierPathPort: string) (buffer: CHandle<int>) (size: int) : int =
-    NativeDefault.zeroed ()
+val xrtGraphUpdateRTP (gh: CHandle<unit>) (hierPathPort: string) (buffer: CHandle<int>) (size: int) : int
 
 /// ABI descriptor of `xrtGraphUpdateRTP` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtGraphUpdateRTPDescriptor : Expr<FunctionDescriptor> =
@@ -254,8 +241,7 @@ let xrtGraphUpdateRTPDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int xrtGraphReadRTP(xrtGraphHandle gh, const char * hierPathPort, char * buffer, size_t size)
 [<FidelityExtern("xrt_coreutil", "xrtGraphReadRTP")>]
-let xrtGraphReadRTP (gh: CHandle<unit>) (hierPathPort: string) (buffer: CHandle<int>) (size: int) : int =
-    NativeDefault.zeroed ()
+val xrtGraphReadRTP (gh: CHandle<unit>) (hierPathPort: string) (buffer: CHandle<int>) (size: int) : int
 
 /// ABI descriptor of `xrtGraphReadRTP` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtGraphReadRTPDescriptor : Expr<FunctionDescriptor> =

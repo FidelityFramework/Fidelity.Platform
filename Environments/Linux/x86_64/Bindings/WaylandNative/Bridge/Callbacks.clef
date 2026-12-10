@@ -23,7 +23,7 @@ let WlRegistryListenerGlobalDescriptor: Expr<CallbackDescriptor> = <@ { Record =
 let WlRegistryListenerGlobalRemoveDescriptor: Expr<CallbackDescriptor> = <@ { Record = "WlRegistryListener"; Field = "GlobalRemove"; Signature = { CName = "wl_registry.global_remove"; Parameters = [| { Name = "data"; Type = Pointer 64; PassBy = Value }; { Name = "wl_registry"; Type = Pointer 64; PassBy = Value }; { Name = "name"; Type = Integer (Unsigned, 32); PassBy = Value } |]; ReturnType = Void; CallingConvention = CDecl; OwnershipTransfer = Borrowed } } @>
 
 [<FidelityExtern("wayland-client", "wl_proxy_add_listener")>]
-let addWlRegistryListener (proxy: CHandle<unit>) (listener: WlRegistryListener) (data: CHandle<unit>) : int = NativeDefault.zeroed ()
+val addWlRegistryListener (proxy: CHandle<unit>) (listener: WlRegistryListener) (data: CHandle<unit>) : int
 let addWlRegistryListenerDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_add_listener"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "listener"; Type = Named "WlRegistryListener"; PassBy = ReadOnlyReference }; { Name = "data"; Type = Pointer 64; PassBy = Value } |]; ReturnType = Integer (Signed, 32); CallingConvention = CDecl; OwnershipTransfer = Borrowed } @>
 
 type WlCallbackListener = { Done: FnPtr<CHandle<unit> -> CHandle<unit> -> int -> unit> }
@@ -42,7 +42,7 @@ module WlCallbackListener =
 let WlCallbackListenerDoneDescriptor: Expr<CallbackDescriptor> = <@ { Record = "WlCallbackListener"; Field = "Done"; Signature = { CName = "wl_callback.done"; Parameters = [| { Name = "data"; Type = Pointer 64; PassBy = Value }; { Name = "wl_callback"; Type = Pointer 64; PassBy = Value }; { Name = "callback_data"; Type = Integer (Unsigned, 32); PassBy = Value } |]; ReturnType = Void; CallingConvention = CDecl; OwnershipTransfer = Borrowed } } @>
 
 [<FidelityExtern("wayland-client", "wl_proxy_add_listener")>]
-let addWlCallbackListener (proxy: CHandle<unit>) (listener: WlCallbackListener) (data: CHandle<unit>) : int = NativeDefault.zeroed ()
+val addWlCallbackListener (proxy: CHandle<unit>) (listener: WlCallbackListener) (data: CHandle<unit>) : int
 let addWlCallbackListenerDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_add_listener"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "listener"; Type = Named "WlCallbackListener"; PassBy = ReadOnlyReference }; { Name = "data"; Type = Pointer 64; PassBy = Value } |]; ReturnType = Integer (Signed, 32); CallingConvention = CDecl; OwnershipTransfer = Borrowed } @>
 
 type WlBufferListener = { Release: FnPtr<CHandle<unit> -> CHandle<unit> -> unit> }
@@ -61,7 +61,7 @@ module WlBufferListener =
 let WlBufferListenerReleaseDescriptor: Expr<CallbackDescriptor> = <@ { Record = "WlBufferListener"; Field = "Release"; Signature = { CName = "wl_buffer.release"; Parameters = [| { Name = "data"; Type = Pointer 64; PassBy = Value }; { Name = "wl_buffer"; Type = Pointer 64; PassBy = Value } |]; ReturnType = Void; CallingConvention = CDecl; OwnershipTransfer = Borrowed } } @>
 
 [<FidelityExtern("wayland-client", "wl_proxy_add_listener")>]
-let addWlBufferListener (proxy: CHandle<unit>) (listener: WlBufferListener) (data: CHandle<unit>) : int = NativeDefault.zeroed ()
+val addWlBufferListener (proxy: CHandle<unit>) (listener: WlBufferListener) (data: CHandle<unit>) : int
 let addWlBufferListenerDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_add_listener"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "listener"; Type = Named "WlBufferListener"; PassBy = ReadOnlyReference }; { Name = "data"; Type = Pointer 64; PassBy = Value } |]; ReturnType = Integer (Signed, 32); CallingConvention = CDecl; OwnershipTransfer = Borrowed } @>
 
 type XdgWmBaseListener = { Ping: FnPtr<CHandle<unit> -> CHandle<unit> -> int -> unit> }
@@ -80,7 +80,7 @@ module XdgWmBaseListener =
 let XdgWmBaseListenerPingDescriptor: Expr<CallbackDescriptor> = <@ { Record = "XdgWmBaseListener"; Field = "Ping"; Signature = { CName = "xdg_wm_base.ping"; Parameters = [| { Name = "data"; Type = Pointer 64; PassBy = Value }; { Name = "xdg_wm_base"; Type = Pointer 64; PassBy = Value }; { Name = "serial"; Type = Integer (Unsigned, 32); PassBy = Value } |]; ReturnType = Void; CallingConvention = CDecl; OwnershipTransfer = Borrowed } } @>
 
 [<FidelityExtern("wayland-client", "wl_proxy_add_listener")>]
-let addXdgWmBaseListener (proxy: CHandle<unit>) (listener: XdgWmBaseListener) (data: CHandle<unit>) : int = NativeDefault.zeroed ()
+val addXdgWmBaseListener (proxy: CHandle<unit>) (listener: XdgWmBaseListener) (data: CHandle<unit>) : int
 let addXdgWmBaseListenerDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_add_listener"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "listener"; Type = Named "XdgWmBaseListener"; PassBy = ReadOnlyReference }; { Name = "data"; Type = Pointer 64; PassBy = Value } |]; ReturnType = Integer (Signed, 32); CallingConvention = CDecl; OwnershipTransfer = Borrowed } @>
 
 type XdgSurfaceListener = { Configure: FnPtr<CHandle<unit> -> CHandle<unit> -> int -> unit> }
@@ -99,7 +99,7 @@ module XdgSurfaceListener =
 let XdgSurfaceListenerConfigureDescriptor: Expr<CallbackDescriptor> = <@ { Record = "XdgSurfaceListener"; Field = "Configure"; Signature = { CName = "xdg_surface.configure"; Parameters = [| { Name = "data"; Type = Pointer 64; PassBy = Value }; { Name = "xdg_surface"; Type = Pointer 64; PassBy = Value }; { Name = "serial"; Type = Integer (Unsigned, 32); PassBy = Value } |]; ReturnType = Void; CallingConvention = CDecl; OwnershipTransfer = Borrowed } } @>
 
 [<FidelityExtern("wayland-client", "wl_proxy_add_listener")>]
-let addXdgSurfaceListener (proxy: CHandle<unit>) (listener: XdgSurfaceListener) (data: CHandle<unit>) : int = NativeDefault.zeroed ()
+val addXdgSurfaceListener (proxy: CHandle<unit>) (listener: XdgSurfaceListener) (data: CHandle<unit>) : int
 let addXdgSurfaceListenerDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_add_listener"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "listener"; Type = Named "XdgSurfaceListener"; PassBy = ReadOnlyReference }; { Name = "data"; Type = Pointer 64; PassBy = Value } |]; ReturnType = Integer (Signed, 32); CallingConvention = CDecl; OwnershipTransfer = Borrowed } @>
 
 type XdgToplevelListener = { Configure: FnPtr<CHandle<unit> -> CHandle<unit> -> int -> int -> CHandle<unit> -> unit>; Close: FnPtr<CHandle<unit> -> CHandle<unit> -> unit>; ConfigureBounds: FnPtr<CHandle<unit> -> CHandle<unit> -> int -> int -> unit>; WmCapabilities: FnPtr<CHandle<unit> -> CHandle<unit> -> CHandle<unit> -> unit> }
@@ -127,7 +127,7 @@ let XdgToplevelListenerConfigureBoundsDescriptor: Expr<CallbackDescriptor> = <@ 
 let XdgToplevelListenerWmCapabilitiesDescriptor: Expr<CallbackDescriptor> = <@ { Record = "XdgToplevelListener"; Field = "WmCapabilities"; Signature = { CName = "xdg_toplevel.wm_capabilities"; Parameters = [| { Name = "data"; Type = Pointer 64; PassBy = Value }; { Name = "xdg_toplevel"; Type = Pointer 64; PassBy = Value }; { Name = "capabilities"; Type = Pointer 64; PassBy = Value } |]; ReturnType = Void; CallingConvention = CDecl; OwnershipTransfer = Borrowed } } @>
 
 [<FidelityExtern("wayland-client", "wl_proxy_add_listener")>]
-let addXdgToplevelListener (proxy: CHandle<unit>) (listener: XdgToplevelListener) (data: CHandle<unit>) : int = NativeDefault.zeroed ()
+val addXdgToplevelListener (proxy: CHandle<unit>) (listener: XdgToplevelListener) (data: CHandle<unit>) : int
 let addXdgToplevelListenerDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_add_listener"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "listener"; Type = Named "XdgToplevelListener"; PassBy = ReadOnlyReference }; { Name = "data"; Type = Pointer 64; PassBy = Value } |]; ReturnType = Integer (Signed, 32); CallingConvention = CDecl; OwnershipTransfer = Borrowed } @>
 
 type ZwpLinuxDmabufListener = { Format: FnPtr<CHandle<unit> -> CHandle<unit> -> int -> unit>; Modifier: FnPtr<CHandle<unit> -> CHandle<unit> -> int -> int -> int -> unit> }
@@ -149,6 +149,6 @@ let ZwpLinuxDmabufListenerFormatDescriptor: Expr<CallbackDescriptor> = <@ { Reco
 let ZwpLinuxDmabufListenerModifierDescriptor: Expr<CallbackDescriptor> = <@ { Record = "ZwpLinuxDmabufListener"; Field = "Modifier"; Signature = { CName = "zwp_linux_dmabuf_v1.modifier"; Parameters = [| { Name = "data"; Type = Pointer 64; PassBy = Value }; { Name = "zwp_linux_dmabuf_v1"; Type = Pointer 64; PassBy = Value }; { Name = "format"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "modifier_hi"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "modifier_lo"; Type = Integer (Unsigned, 32); PassBy = Value } |]; ReturnType = Void; CallingConvention = CDecl; OwnershipTransfer = Borrowed } } @>
 
 [<FidelityExtern("wayland-client", "wl_proxy_add_listener")>]
-let addZwpLinuxDmabufListener (proxy: CHandle<unit>) (listener: ZwpLinuxDmabufListener) (data: CHandle<unit>) : int = NativeDefault.zeroed ()
+val addZwpLinuxDmabufListener (proxy: CHandle<unit>) (listener: ZwpLinuxDmabufListener) (data: CHandle<unit>) : int
 let addZwpLinuxDmabufListenerDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_add_listener"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "listener"; Type = Named "ZwpLinuxDmabufListener"; PassBy = ReadOnlyReference }; { Name = "data"; Type = Pointer 64; PassBy = Value } |]; ReturnType = Integer (Signed, 32); CallingConvention = CDecl; OwnershipTransfer = Borrowed } @>
 

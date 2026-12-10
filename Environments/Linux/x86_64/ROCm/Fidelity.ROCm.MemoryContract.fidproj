@@ -7,4 +7,4 @@ target = "library"
 sources = ["MemoryContract.clef"]
 output_kind = "library"
 [dependencies]
-BAREWire = { path = "../../../../../BAREWire/src/BAREWire.PlatformMetadata.fidproj" }
+BAREWire = { path = "../../../../../BAREWire/clef/BAREWire.PlatformMetadata.fidproj" }

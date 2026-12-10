@@ -9,8 +9,7 @@ open BAREWire.Descriptors
 ///
 /// C signature: int close(int __fd)
 [<FidelityExtern("c", "close")>]
-let close (fd: int) : int =
-    NativeDefault.zeroed ()
+val close (fd: int) : int
 
 /// ABI descriptor of `close` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
 let closeDescriptor : Expr<FunctionDescriptor> =
@@ -29,8 +28,7 @@ let closeDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int strcmp(const char * __s1, const char * __s2)
 [<FidelityExtern("c", "strcmp")>]
-let strcmp (s1: CHandle<unit>) (s2: string) : int =
-    NativeDefault.zeroed ()
+val strcmp (s1: CHandle<unit>) (s2: string) : int
 
 /// ABI descriptor of `strcmp` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
 let strcmpDescriptor : Expr<FunctionDescriptor> =
@@ -48,8 +46,7 @@ let strcmpDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: int open(const char * __file, int __oflag)
 [<FidelityExtern("c", "open")>]
-let openRenderNodeNative (file: string) (oflag: int) : int =
-    NativeDefault.zeroed ()
+val openRenderNodeNative (file: string) (oflag: int) : int
 
 /// ABI descriptor of `openRenderNodeNative` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
 let openRenderNodeNativeDescriptor : Expr<FunctionDescriptor> =
@@ -72,8 +69,7 @@ let openRenderNode (file: string) : int =
 ///
 /// C signature: void * memcpy(void *restrict __dest, const void *restrict __src, size_t __n)
 [<FidelityExtern("c", "memcpy")>]
-let memcpyPixels (dest: CHandle<unit>) (src: int array) (n: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val memcpyPixels (dest: CHandle<unit>) (src: int array) (n: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `memcpyPixels` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. The header declares no ownership; Borrowed is the inferred default until a pilot declaration says otherwise.
 let memcpyPixelsDescriptor : Expr<FunctionDescriptor> =
@@ -92,8 +88,7 @@ let memcpyPixelsDescriptor : Expr<FunctionDescriptor> =
 
 /// C signature: void * mempcpy(void *restrict __dest, const void *restrict __src, size_t __n)
 [<FidelityExtern("c", "mempcpy")>]
-let mempcpyPixels (dest: CHandle<unit>) (src: int array) (n: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val mempcpyPixels (dest: CHandle<unit>) (src: int array) (n: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `mempcpyPixels` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership Borrowed is declared by the pilot.
 let mempcpyPixelsDescriptor : Expr<FunctionDescriptor> =

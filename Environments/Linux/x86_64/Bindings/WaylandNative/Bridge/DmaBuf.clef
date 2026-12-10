@@ -7,7 +7,7 @@ open BAREWire.Descriptors
 open Fidelity.Wayland.Bridge
 
 [<FidelityExtern("wayland-client", "wl_proxy_marshal_array_flags")>]
-let private zwp_linux_dmabuf_v1_destroyNative (proxy: CHandle<unit>) (opcode: int) (interfaceType: option<CHandle<unit>>) (version: int) (flags: int) (args: option<CHandle<unit>>) : option<CHandle<unit>> = NativeDefault.zeroed ()
+val private zwp_linux_dmabuf_v1_destroyNative (proxy: CHandle<unit>) (opcode: int) (interfaceType: option<CHandle<unit>>) (version: int) (flags: int) (args: option<CHandle<unit>>) : option<CHandle<unit>>
 let zwp_linux_dmabuf_v1_destroyNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_marshal_array_flags"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "opcode"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "interfaceType"; Type = Pointer 64; PassBy = Value }; { Name = "version"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "args"; Type = Pointer 64; PassBy = Value } |]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = CalleeOwns } @>
 
 let zwp_linux_dmabuf_v1_destroy (proxy: CHandle<unit>) : unit =
@@ -28,7 +28,7 @@ module ZwpLinuxDmabufV1CreateParamsArgs =
           Documentation = Some "Generated from installed Wayland XML and measured header layouts" }
 
 [<FidelityExtern("wayland-client", "wl_proxy_marshal_array_flags")>]
-let private zwp_linux_dmabuf_v1_create_paramsNative (proxy: CHandle<unit>) (opcode: int) (interfaceType: option<CHandle<unit>>) (version: int) (flags: int) (args: ZwpLinuxDmabufV1CreateParamsArgs) : option<CHandle<unit>> = NativeDefault.zeroed ()
+val private zwp_linux_dmabuf_v1_create_paramsNative (proxy: CHandle<unit>) (opcode: int) (interfaceType: option<CHandle<unit>>) (version: int) (flags: int) (args: ZwpLinuxDmabufV1CreateParamsArgs) : option<CHandle<unit>>
 let zwp_linux_dmabuf_v1_create_paramsNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_marshal_array_flags"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "opcode"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "interfaceType"; Type = Pointer 64; PassBy = Value }; { Name = "version"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "args"; Type = Named "ZwpLinuxDmabufV1CreateParamsArgs"; PassBy = ReadOnlyReference } |]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = CallerOwns } @>
 
 let zwp_linux_dmabuf_v1_create_params (proxy: CHandle<unit>) : option<CHandle<unit>> =
@@ -36,7 +36,7 @@ let zwp_linux_dmabuf_v1_create_params (proxy: CHandle<unit>) : option<CHandle<un
     zwp_linux_dmabuf_v1_create_paramsNative proxy 1 ProtocolInterfaces.zwp_linux_buffer_params_v1 (Fidelity.Wayland.Core.wl_proxy_get_version proxy) 0 args
 
 [<FidelityExtern("wayland-client", "wl_proxy_marshal_array_flags")>]
-let private zwp_linux_buffer_params_v1_destroyNative (proxy: CHandle<unit>) (opcode: int) (interfaceType: option<CHandle<unit>>) (version: int) (flags: int) (args: option<CHandle<unit>>) : option<CHandle<unit>> = NativeDefault.zeroed ()
+val private zwp_linux_buffer_params_v1_destroyNative (proxy: CHandle<unit>) (opcode: int) (interfaceType: option<CHandle<unit>>) (version: int) (flags: int) (args: option<CHandle<unit>>) : option<CHandle<unit>>
 let zwp_linux_buffer_params_v1_destroyNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_marshal_array_flags"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "opcode"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "interfaceType"; Type = Pointer 64; PassBy = Value }; { Name = "version"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "args"; Type = Pointer 64; PassBy = Value } |]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = CalleeOwns } @>
 
 let zwp_linux_buffer_params_v1_destroy (proxy: CHandle<unit>) : unit =
@@ -67,7 +67,7 @@ module ZwpLinuxBufferParamsV1AddArgs =
           Documentation = Some "Generated from installed Wayland XML and measured header layouts" }
 
 [<FidelityExtern("wayland-client", "wl_proxy_marshal_array_flags")>]
-let private zwp_linux_buffer_params_v1_addNative (proxy: CHandle<unit>) (opcode: int) (interfaceType: option<CHandle<unit>>) (version: int) (flags: int) (args: ZwpLinuxBufferParamsV1AddArgs) : option<CHandle<unit>> = NativeDefault.zeroed ()
+val private zwp_linux_buffer_params_v1_addNative (proxy: CHandle<unit>) (opcode: int) (interfaceType: option<CHandle<unit>>) (version: int) (flags: int) (args: ZwpLinuxBufferParamsV1AddArgs) : option<CHandle<unit>>
 let zwp_linux_buffer_params_v1_addNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_marshal_array_flags"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "opcode"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "interfaceType"; Type = Pointer 64; PassBy = Value }; { Name = "version"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "args"; Type = Named "ZwpLinuxBufferParamsV1AddArgs"; PassBy = ReadOnlyReference } |]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = Borrowed } @>
 
 let zwp_linux_buffer_params_v1_add (proxy: CHandle<unit>) (fd: int) (plane_idx: int) (offset: int) (stride: int) (modifier_hi: int) (modifier_lo: int) : unit =
@@ -97,7 +97,7 @@ module ZwpLinuxBufferParamsV1CreateImmedArgs =
           Documentation = Some "Generated from installed Wayland XML and measured header layouts" }
 
 [<FidelityExtern("wayland-client", "wl_proxy_marshal_array_flags")>]
-let private zwp_linux_buffer_params_v1_create_immedNative (proxy: CHandle<unit>) (opcode: int) (interfaceType: option<CHandle<unit>>) (version: int) (flags: int) (args: ZwpLinuxBufferParamsV1CreateImmedArgs) : option<CHandle<unit>> = NativeDefault.zeroed ()
+val private zwp_linux_buffer_params_v1_create_immedNative (proxy: CHandle<unit>) (opcode: int) (interfaceType: option<CHandle<unit>>) (version: int) (flags: int) (args: ZwpLinuxBufferParamsV1CreateImmedArgs) : option<CHandle<unit>>
 let zwp_linux_buffer_params_v1_create_immedNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_marshal_array_flags"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "opcode"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "interfaceType"; Type = Pointer 64; PassBy = Value }; { Name = "version"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "args"; Type = Named "ZwpLinuxBufferParamsV1CreateImmedArgs"; PassBy = ReadOnlyReference } |]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = CallerOwns } @>
 
 let zwp_linux_buffer_params_v1_create_immed (proxy: CHandle<unit>) (width: int) (height: int) (format: int) (flags: int) : option<CHandle<unit>> =

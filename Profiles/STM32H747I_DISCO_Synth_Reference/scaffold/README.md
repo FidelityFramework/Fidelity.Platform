@@ -37,15 +37,9 @@ modules and speculative register declarations are unnecessary.
 | Area | Questions and evidence to carry forward | Starting record |
 | --- | --- | --- |
 | Boot and lifecycle | M7/M4 ownership, boot addresses/options, reset, clocks/power/timebase, watchdog/RTC needs, startup and fault recovery | [Connection evidence](../../../Hardware/Products/ST/STM32H747I_DISCO/docs/CONNECTION_CHECK.md) |
-| Memory and device transfers | Reachability, image roles, alignment/extents, MPU/cache policy, DMA/BDMA/MDMA/DMA2D requests, publication and completion | [Memory and proof design](../../../docs/STM32H7_SYNTH_DESIGN.md) |
-| Board controls | Joystick/LED behavior, debounce, event ownership, optional analog controls/encoders | [Driver inventory](../../../docs/STM32H7_DRIVER_ROADMAP.md) |
-| Shared control bus | I2C4 clients, canonical addresses, register widths/order, serialization, timeout/recovery and shared reset lines | [Driver inventory](../../../docs/STM32H7_DRIVER_ROADMAP.md) |
-| Audio output and capture | Codec routes, SAI framing, clock error, sample/slot distinction, bounded refill, silence/mute, optional microphone/PDM paths | [Synth design](../../../docs/STM32H7_SYNTH_DESIGN.md) |
-| Display and touch | Accepted NT35510 timing, implemented immutable L8 frame/palette handoff, future repaint ownership, coordinate transforms and shared resources | [Display model](../../../docs/DISPLAY_MODEL.md) |
 | Storage | Internal assets, QSPI/SDMMC, SDRAM needs, read integrity, presets and interrupted-write recovery | [Product audit](../../../Hardware/Products/ST/STM32H747I_DISCO/docs/SOURCE_AUDIT.md) |
-| Radio (optional) | DISCO needs an external device; Bluetooth/Wi-Fi/LoRa selection, transport, power/pin conflicts, bounded control messages and backend trust | [Radio model](../../../docs/RADIO_MODEL.md) |
 | Diagnostics and validation | Fault/reset records, VCP/trace needs, timing measurements, reproducible binaries, numeric/reference and hardware evidence | [Accepted display profile](../../STM32H747I_DISCO_HelloDISCO_Display/README.md) |
-| DSP and cryptography premises | Numeric and bit semantics, bounded storage, lowering fidelity, side-channel obligations and entropy requirements | [Language readiness](LANGUAGE_READINESS.md) |
+| DSP and cryptography premises | Numeric and bit semantics, bounded storage, lowering fidelity, side-channel obligations and entropy requirements | [Clef Language Specification](../../../../clef-lang-spec/spec/platform-bindings.md) |
 | Optional expansion | MIDI/USB, network, camera, SPDIF/DFSDM, second-core workloads and their pin/resource conflicts | [Board routes](../../../Hardware/Products/ST/STM32H747I_DISCO/docs/CONNECTOR_MAP.md) |
 
 ## Minimal note for a future work item
@@ -76,9 +70,8 @@ document location, known source gaps and dependencies are visible, and the
 next experiment has an acceptance question. It does not need a full register
 catalog or an executable placeholder for each peripheral.
 
-Before resuming driver implementation, close the relevant
-[language-readiness checks](LANGUAGE_READINESS.md), revisit the provisional
-representations against that implementation, and resolve the selected hardware
-authority gaps. Then choose one small consumer. Codec control plus PCM
+Before resuming driver implementation, verify the required language-readiness
+premises against `clef-lang-spec`, revisit the provisional representations
+against that implementation, and resolve the selected hardware authority gaps. Then choose one small consumer. Codec control plus PCM
 silence/tone is the current first audio candidate, subject to that review.
 Touch, external memory and other capabilities wait for their actual consumers.

@@ -27,8 +27,7 @@ let Callback_Fidelity_002E_Libc_002E_Process_003A__003A_atexit_003A__003A__005F_
 ///
 /// C signature: unsigned int sleep(unsigned int __seconds)
 [<FidelityExtern("c", "sleep")>]
-let sleep (seconds: int) : int =
-    NativeDefault.zeroed ()
+val sleep (seconds: int) : int
 
 /// ABI descriptor of `sleep` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let sleepDescriptor : Expr<FunctionDescriptor> =
@@ -47,8 +46,7 @@ let sleepDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int usleep(__useconds_t __useconds)
 [<FidelityExtern("c", "usleep")>]
-let usleep (useconds: int) : int =
-    NativeDefault.zeroed ()
+val usleep (useconds: int) : int
 
 /// ABI descriptor of `usleep` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let usleepDescriptor : Expr<FunctionDescriptor> =
@@ -67,8 +65,7 @@ let usleepDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int chdir(const char * __path)
 [<FidelityExtern("c", "chdir")>]
-let chdir (path: CHandle<int>) : int =
-    NativeDefault.zeroed ()
+val chdir (path: CHandle<int>) : int
 
 /// ABI descriptor of `chdir` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let chdirDescriptor : Expr<FunctionDescriptor> =
@@ -87,8 +84,7 @@ let chdirDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int fchdir(int __fd)
 [<FidelityExtern("c", "fchdir")>]
-let fchdir (fd: int) : int =
-    NativeDefault.zeroed ()
+val fchdir (fd: int) : int
 
 /// ABI descriptor of `fchdir` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let fchdirDescriptor : Expr<FunctionDescriptor> =
@@ -108,8 +104,7 @@ let fchdirDescriptor : Expr<FunctionDescriptor> =
 /// C signature: char * getcwd(char * __buf, size_t __size)
 /// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "getcwd")>]
-let getcwd (buf: option<CHandle<int>>) (size: int) : option<CHandle<int>> =
-    NativeDefault.zeroed ()
+val getcwd (buf: option<CHandle<int>>) (size: int) : option<CHandle<int>>
 
 /// ABI descriptor of `getcwd` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let getcwdDescriptor : Expr<FunctionDescriptor> =
@@ -129,8 +124,7 @@ let getcwdDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int execve(const char * __path, char *const * __argv, char *const * __envp)
 [<FidelityExtern("c", "execve")>]
-let execve (path: CHandle<int>) (argv: CHandle<CHandle<int>>) (envp: option<CHandle<CHandle<int>>>) : int =
-    NativeDefault.zeroed ()
+val execve (path: CHandle<int>) (argv: CHandle<CHandle<int>>) (envp: option<CHandle<CHandle<int>>>) : int
 
 /// ABI descriptor of `execve` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let execveDescriptor : Expr<FunctionDescriptor> =
@@ -151,8 +145,7 @@ let execveDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: void _exit(int __status)
 [<FidelityExtern("c", "_exit")>]
-let _exit (status: int) : unit =
-    NativeDefault.zeroed ()
+val _exit (status: int) : unit
 
 /// ABI descriptor of `_exit` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let _exitDescriptor : Expr<FunctionDescriptor> =
@@ -171,8 +164,7 @@ let _exitDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: __pid_t getpid()
 [<FidelityExtern("c", "getpid")>]
-let getpid () : int =
-    NativeDefault.zeroed ()
+val getpid () : int
 
 /// ABI descriptor of `getpid` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let getpidDescriptor : Expr<FunctionDescriptor> =
@@ -189,8 +181,7 @@ let getpidDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: __pid_t getppid()
 [<FidelityExtern("c", "getppid")>]
-let getppid () : int =
-    NativeDefault.zeroed ()
+val getppid () : int
 
 /// ABI descriptor of `getppid` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let getppidDescriptor : Expr<FunctionDescriptor> =
@@ -207,8 +198,7 @@ let getppidDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: __uid_t getuid()
 [<FidelityExtern("c", "getuid")>]
-let getuid () : int =
-    NativeDefault.zeroed ()
+val getuid () : int
 
 /// ABI descriptor of `getuid` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let getuidDescriptor : Expr<FunctionDescriptor> =
@@ -225,8 +215,7 @@ let getuidDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: __gid_t getgid()
 [<FidelityExtern("c", "getgid")>]
-let getgid () : int =
-    NativeDefault.zeroed ()
+val getgid () : int
 
 /// ABI descriptor of `getgid` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let getgidDescriptor : Expr<FunctionDescriptor> =
@@ -243,8 +232,7 @@ let getgidDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: __pid_t fork()
 [<FidelityExtern("c", "fork")>]
-let fork () : int =
-    NativeDefault.zeroed ()
+val fork () : int
 
 /// ABI descriptor of `fork` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let forkDescriptor : Expr<FunctionDescriptor> =
@@ -261,8 +249,7 @@ let forkDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: void abort()
 [<FidelityExtern("c", "abort")>]
-let abort () : unit =
-    NativeDefault.zeroed ()
+val abort () : unit
 
 /// ABI descriptor of `abort` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let abortDescriptor : Expr<FunctionDescriptor> =
@@ -280,8 +267,7 @@ let abortDescriptor : Expr<FunctionDescriptor> =
 /// C signature: int atexit(void (*)(void) __func)
 /// Callback parameter `__func` nonnull is an external execution hypothesis from header nonnull attribute; it is not a proof of foreign behavior.
 [<FidelityExtern("c", "atexit")>]
-let private atexitNative (func: FnPtr<unit -> unit>) : int =
-    NativeDefault.zeroed ()
+val private atexitNative (func: FnPtr<unit -> unit>) : int
 
 /// ABI descriptor of `atexit` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let atexitNativeDescriptor : Expr<FunctionDescriptor> =
@@ -303,8 +289,7 @@ let atexit (func: Callback_Fidelity_002E_Libc_002E_Process_003A__003A_atexit_003
 ///
 /// C signature: void exit(int __status)
 [<FidelityExtern("c", "exit")>]
-let exit (status: int) : unit =
-    NativeDefault.zeroed ()
+val exit (status: int) : unit
 
 /// ABI descriptor of `exit` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let exitDescriptor : Expr<FunctionDescriptor> =
@@ -324,8 +309,7 @@ let exitDescriptor : Expr<FunctionDescriptor> =
 /// C signature: char * getenv(const char * __name)
 /// Result `char *` is kept opaque: no borrowed_result declares its owner, extent and validity, so it is not read as text or bytes.
 [<FidelityExtern("c", "getenv")>]
-let getenv (name: CHandle<int>) : option<CHandle<int>> =
-    NativeDefault.zeroed ()
+val getenv (name: CHandle<int>) : option<CHandle<int>>
 
 /// ABI descriptor of `getenv` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let getenvDescriptor : Expr<FunctionDescriptor> =
@@ -344,8 +328,7 @@ let getenvDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int setenv(const char * __name, const char * __value, int __replace)
 [<FidelityExtern("c", "setenv")>]
-let setenv (name: option<CHandle<int>>) (value: CHandle<int>) (replace: int) : int =
-    NativeDefault.zeroed ()
+val setenv (name: option<CHandle<int>>) (value: CHandle<int>) (replace: int) : int
 
 /// ABI descriptor of `setenv` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let setenvDescriptor : Expr<FunctionDescriptor> =
@@ -366,8 +349,7 @@ let setenvDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int unsetenv(const char * __name)
 [<FidelityExtern("c", "unsetenv")>]
-let unsetenv (name: CHandle<int>) : int =
-    NativeDefault.zeroed ()
+val unsetenv (name: CHandle<int>) : int
 
 /// ABI descriptor of `unsetenv` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let unsetenvDescriptor : Expr<FunctionDescriptor> =

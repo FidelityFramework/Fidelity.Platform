@@ -7,27 +7,27 @@ open BAREWire.Descriptors
 open Fidelity.Wayland.Bridge.Types
 
 [<FidelityExtern("c", "calloc")>]
-let allocate (count: int) (size: int) : option<CHandle<unit>> = NativeDefault.zeroed ()
+val allocate (count: int) (size: int) : option<CHandle<unit>>
 let allocateDescriptor: Expr<FunctionDescriptor> = <@ { CName = "calloc"; Parameters = [| { Name = "count"; Type = Integer (Unsigned, 64); PassBy = Value }; { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } |]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = CallerOwns } @>
 
 [<FidelityExtern("c", "strdup")>]
-let duplicateString (value: string) : option<CHandle<unit>> = NativeDefault.zeroed ()
+val duplicateString (value: string) : option<CHandle<unit>>
 let duplicateStringDescriptor: Expr<FunctionDescriptor> = <@ { CName = "strdup"; Parameters = [| { Name = "value"; Type = Pointer 64; PassBy = Value } |]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = CallerOwns } @>
 
 [<FidelityExtern("c", "free")>]
-let release (value: CHandle<unit>) : unit = NativeDefault.zeroed ()
+val release (value: CHandle<unit>) : unit
 let releaseDescriptor: Expr<FunctionDescriptor> = <@ { CName = "free"; Parameters = [| { Name = "value"; Type = Pointer 64; PassBy = Value } |]; ReturnType = Void; CallingConvention = CDecl; OwnershipTransfer = CalleeOwns } @>
 
 [<FidelityExtern("c", "mempcpy")>]
-let private copyMessageNative (destination: CHandle<unit>) (source: WlMessage) (count: int) : option<CHandle<unit>> = NativeDefault.zeroed ()
+val private copyMessageNative (destination: CHandle<unit>) (source: WlMessage) (count: int) : option<CHandle<unit>>
 let copyMessageNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "mempcpy"; Parameters = [| { Name = "destination"; Type = Pointer 64; PassBy = Value }; { Name = "source"; Type = Named "WlMessage"; PassBy = ReadOnlyReference }; { Name = "count"; Type = Integer (Unsigned, 64); PassBy = Value } |]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = Borrowed } @>
 
 [<FidelityExtern("c", "mempcpy")>]
-let private copyInterfaceNative (destination: CHandle<unit>) (source: WlInterface) (count: int) : option<CHandle<unit>> = NativeDefault.zeroed ()
+val private copyInterfaceNative (destination: CHandle<unit>) (source: WlInterface) (count: int) : option<CHandle<unit>>
 let copyInterfaceNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "mempcpy"; Parameters = [| { Name = "destination"; Type = Pointer 64; PassBy = Value }; { Name = "source"; Type = Named "WlInterface"; PassBy = ReadOnlyReference }; { Name = "count"; Type = Integer (Unsigned, 64); PassBy = Value } |]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = Borrowed } @>
 
 [<FidelityExtern("c", "mempcpy")>]
-let private copyInterfacePointerNative (destination: CHandle<unit>) (source: option<CHandle<unit>> array) (count: int) : option<CHandle<unit>> = NativeDefault.zeroed ()
+val private copyInterfacePointerNative (destination: CHandle<unit>) (source: option<CHandle<unit>> array) (count: int) : option<CHandle<unit>>
 let copyInterfacePointerNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "mempcpy"; Parameters = [| { Name = "destination"; Type = Pointer 64; PassBy = Value }; { Name = "source"; Type = Pointer 64; PassBy = ReadOnlyReference }; { Name = "count"; Type = Integer (Unsigned, 64); PassBy = Value } |]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = Borrowed } @>
 
 let copyMessage (destination: CHandle<unit>) (source: WlMessage) : option<CHandle<unit>> = copyMessageNative destination source WlMessage.Size

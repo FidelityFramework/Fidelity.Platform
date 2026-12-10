@@ -9,8 +9,7 @@ open BAREWire.Descriptors
 ///
 /// C signature: int pthread_mutex_init(pthread_mutex_t * __mutex, const pthread_mutexattr_t * __mutexattr)
 [<FidelityExtern("c", "pthread_mutex_init")>]
-let pthread_mutex_init (mutex: CHandle<pthread_mutex_t>) (mutexattr: option<CHandle<unit>>) : int =
-    NativeDefault.zeroed ()
+val pthread_mutex_init (mutex: CHandle<pthread_mutex_t>) (mutexattr: option<CHandle<unit>>) : int
 
 /// ABI descriptor of `pthread_mutex_init` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_mutex_initDescriptor : Expr<FunctionDescriptor> =
@@ -30,8 +29,7 @@ let pthread_mutex_initDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int pthread_mutex_destroy(pthread_mutex_t * __mutex)
 [<FidelityExtern("c", "pthread_mutex_destroy")>]
-let pthread_mutex_destroy (mutex: CHandle<pthread_mutex_t>) : int =
-    NativeDefault.zeroed ()
+val pthread_mutex_destroy (mutex: CHandle<pthread_mutex_t>) : int
 
 /// ABI descriptor of `pthread_mutex_destroy` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_mutex_destroyDescriptor : Expr<FunctionDescriptor> =
@@ -50,8 +48,7 @@ let pthread_mutex_destroyDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int pthread_mutex_trylock(pthread_mutex_t * __mutex)
 [<FidelityExtern("c", "pthread_mutex_trylock")>]
-let pthread_mutex_trylock (mutex: CHandle<pthread_mutex_t>) : int =
-    NativeDefault.zeroed ()
+val pthread_mutex_trylock (mutex: CHandle<pthread_mutex_t>) : int
 
 /// ABI descriptor of `pthread_mutex_trylock` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_mutex_trylockDescriptor : Expr<FunctionDescriptor> =
@@ -70,8 +67,7 @@ let pthread_mutex_trylockDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int pthread_mutex_lock(pthread_mutex_t * __mutex)
 [<FidelityExtern("c", "pthread_mutex_lock")>]
-let pthread_mutex_lock (mutex: CHandle<pthread_mutex_t>) : int =
-    NativeDefault.zeroed ()
+val pthread_mutex_lock (mutex: CHandle<pthread_mutex_t>) : int
 
 /// ABI descriptor of `pthread_mutex_lock` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_mutex_lockDescriptor : Expr<FunctionDescriptor> =
@@ -90,8 +86,7 @@ let pthread_mutex_lockDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int pthread_mutex_unlock(pthread_mutex_t * __mutex)
 [<FidelityExtern("c", "pthread_mutex_unlock")>]
-let pthread_mutex_unlock (mutex: CHandle<pthread_mutex_t>) : int =
-    NativeDefault.zeroed ()
+val pthread_mutex_unlock (mutex: CHandle<pthread_mutex_t>) : int
 
 /// ABI descriptor of `pthread_mutex_unlock` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_mutex_unlockDescriptor : Expr<FunctionDescriptor> =

@@ -27,4 +27,3 @@ arch = "x86_64"
 
 [dependencies]
 "Fidelity.Platform" = { path = "../../../Profiles/Linux_x86_64_Default/Fidelity.Platform.fidproj" }
-BAREWire = { path = "../../../../BAREWire/src/BAREWire.BindingMetadata.fidproj" }

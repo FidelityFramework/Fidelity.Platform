@@ -9,8 +9,7 @@ open BAREWire.Descriptors
 ///
 /// C signature: int pthread_cond_init(pthread_cond_t *restrict __cond, const pthread_condattr_t *restrict __cond_attr)
 [<FidelityExtern("c", "pthread_cond_init")>]
-let pthread_cond_init (cond: CHandle<pthread_cond_t>) (cond_attr: option<CHandle<unit>>) : int =
-    NativeDefault.zeroed ()
+val pthread_cond_init (cond: CHandle<pthread_cond_t>) (cond_attr: option<CHandle<unit>>) : int
 
 /// ABI descriptor of `pthread_cond_init` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_cond_initDescriptor : Expr<FunctionDescriptor> =
@@ -30,8 +29,7 @@ let pthread_cond_initDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int pthread_cond_destroy(pthread_cond_t * __cond)
 [<FidelityExtern("c", "pthread_cond_destroy")>]
-let pthread_cond_destroy (cond: CHandle<pthread_cond_t>) : int =
-    NativeDefault.zeroed ()
+val pthread_cond_destroy (cond: CHandle<pthread_cond_t>) : int
 
 /// ABI descriptor of `pthread_cond_destroy` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_cond_destroyDescriptor : Expr<FunctionDescriptor> =
@@ -50,8 +48,7 @@ let pthread_cond_destroyDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int pthread_cond_signal(pthread_cond_t * __cond)
 [<FidelityExtern("c", "pthread_cond_signal")>]
-let pthread_cond_signal (cond: CHandle<pthread_cond_t>) : int =
-    NativeDefault.zeroed ()
+val pthread_cond_signal (cond: CHandle<pthread_cond_t>) : int
 
 /// ABI descriptor of `pthread_cond_signal` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_cond_signalDescriptor : Expr<FunctionDescriptor> =
@@ -70,8 +67,7 @@ let pthread_cond_signalDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int pthread_cond_broadcast(pthread_cond_t * __cond)
 [<FidelityExtern("c", "pthread_cond_broadcast")>]
-let pthread_cond_broadcast (cond: CHandle<pthread_cond_t>) : int =
-    NativeDefault.zeroed ()
+val pthread_cond_broadcast (cond: CHandle<pthread_cond_t>) : int
 
 /// ABI descriptor of `pthread_cond_broadcast` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_cond_broadcastDescriptor : Expr<FunctionDescriptor> =
@@ -90,8 +86,7 @@ let pthread_cond_broadcastDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int pthread_cond_wait(pthread_cond_t *restrict __cond, pthread_mutex_t *restrict __mutex)
 [<FidelityExtern("c", "pthread_cond_wait")>]
-let pthread_cond_wait (cond: CHandle<pthread_cond_t>) (mutex: CHandle<pthread_mutex_t>) : int =
-    NativeDefault.zeroed ()
+val pthread_cond_wait (cond: CHandle<pthread_cond_t>) (mutex: CHandle<pthread_mutex_t>) : int
 
 /// ABI descriptor of `pthread_cond_wait` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let pthread_cond_waitDescriptor : Expr<FunctionDescriptor> =

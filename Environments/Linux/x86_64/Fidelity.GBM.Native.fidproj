@@ -23,4 +23,4 @@ arch = "x86_64"
 word_size = 64
 
 [dependencies]
-BAREWire = { path = "../../../../BAREWire/src/BAREWire.BindingMetadata.fidproj" }
+BAREWire = { path = "../../../../BAREWire/clef/BAREWire.BindingMetadata.fidproj" }

@@ -9,8 +9,7 @@ open BAREWire.Descriptors
 ///
 /// C signature: xrtDeviceHandle xrtAIEDeviceOpen(unsigned int index)
 [<FidelityExtern("xrt_coreutil", "xrtAIEDeviceOpen")>]
-let xrtAIEDeviceOpen (index: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtAIEDeviceOpen (index: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtAIEDeviceOpen` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtAIEDeviceOpenDescriptor : Expr<FunctionDescriptor> =
@@ -29,8 +28,7 @@ let xrtAIEDeviceOpenDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: xrtDeviceHandle xrtAIEDeviceOpenExclusive(unsigned int index)
 [<FidelityExtern("xrt_coreutil", "xrtAIEDeviceOpenExclusive")>]
-let xrtAIEDeviceOpenExclusive (index: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtAIEDeviceOpenExclusive (index: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtAIEDeviceOpenExclusive` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtAIEDeviceOpenExclusiveDescriptor : Expr<FunctionDescriptor> =
@@ -49,8 +47,7 @@ let xrtAIEDeviceOpenExclusiveDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: xrtDeviceHandle xrtAIEDeviceOpenShared(unsigned int index)
 [<FidelityExtern("xrt_coreutil", "xrtAIEDeviceOpenShared")>]
-let xrtAIEDeviceOpenShared (index: int) : option<CHandle<unit>> =
-    NativeDefault.zeroed ()
+val xrtAIEDeviceOpenShared (index: int) : option<CHandle<unit>>
 
 /// ABI descriptor of `xrtAIEDeviceOpenShared` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. Ownership CallerOwns is declared by the pilot as an external execution hypothesis.
 let xrtAIEDeviceOpenSharedDescriptor : Expr<FunctionDescriptor> =
@@ -69,8 +66,7 @@ let xrtAIEDeviceOpenSharedDescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtAIESyncBO(xrtDeviceHandle handle, xrtBufferHandle bohdl, const char * gmioName, enum xclBOSyncDirection dir, size_t size, size_t offset)
 [<FidelityExtern("xrt_coreutil", "xrtAIESyncBO")>]
-let xrtAIESyncBO (handle: CHandle<unit>) (bohdl: CHandle<unit>) (gmioName: string) (dir: int) (size: int) (offset: int) : int =
-    NativeDefault.zeroed ()
+val xrtAIESyncBO (handle: CHandle<unit>) (bohdl: CHandle<unit>) (gmioName: string) (dir: int) (size: int) (offset: int) : int
 
 /// ABI descriptor of `xrtAIESyncBO` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtAIESyncBODescriptor : Expr<FunctionDescriptor> =
@@ -94,8 +90,7 @@ let xrtAIESyncBODescriptor : Expr<FunctionDescriptor> =
 ///
 /// C signature: int xrtAIEResetArray(xrtDeviceHandle handle)
 [<FidelityExtern("xrt_coreutil", "xrtAIEResetArray")>]
-let xrtAIEResetArray (handle: CHandle<unit>) : int =
-    NativeDefault.zeroed ()
+val xrtAIEResetArray (handle: CHandle<unit>) : int
 
 /// ABI descriptor of `xrtAIEResetArray` (Layer 2): each parameter's and the return's representation under LP64, every width naming its stratum. No ownership hypothesis is declared; Undeclared grants no lifetime or transfer authority.
 let xrtAIEResetArrayDescriptor : Expr<FunctionDescriptor> =
