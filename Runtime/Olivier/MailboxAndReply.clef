@@ -1,5 +1,6 @@
 module Fidelity.Platform.Runtime.Olivier.MailboxAndReply
 
+open Clef.Core.Actors
 open Clef.SI
 open Fidelity.Platform.Contracts.PlatformAsync
 open Fidelity.Platform.Runtime.Prospero.ControlPlane
@@ -707,7 +708,7 @@ let armTimer (port: PlatformAsyncPort) (slotState: SlotState) (timer: int) (dead
     let refused = { BootEpoch = tt.BootEpoch; Slot = tt.Slot; Gen = tt.Gen; Capacity = tt.Capacity; Pending = tt.Pending
                     Teardown = tt.Teardown; Fired = tt.Fired; Dropped = tt.Dropped; OpSeq = curSeq; Accepted = false }
     if tt.Pending < tt.Capacity && tt.Teardown < MAX_COUNTER && slotAcceptsSends slotState then
-        let tr = submit port tt.BootEpoch tt.Slot tt.Gen states.[timer] tt.Teardown
+        let tr = paSubmit port tt.BootEpoch tt.Slot tt.Gen states.[timer] tt.Teardown
         if tr.Accepted && tr.Teardown = tt.Teardown + 1 then
             states.[timer] <- tr.State
             deadlines.[timer] <- deadline
@@ -786,7 +787,7 @@ let cancelTimer (port: PlatformAsyncPort) (token: IncarnationToken) (slotState: 
                      Teardown = tt.Teardown; Fired = tt.Fired; Dropped = tt.Dropped; Outcome = CancelRejected; Delivered = false }
     if token.BootEpoch = tt.BootEpoch && token.Slot = tt.Slot && token.Gen = tt.Gen
        && isLiveIncarnationState slotState && expectedSeq = opSeqs.[timer] && tt.Pending >= 1 then
-        let tr = cancel port token.BootEpoch token.Slot token.Gen adapterResult states.[timer] tt.Teardown
+        let tr = paCancel port token.BootEpoch token.Slot token.Gen adapterResult states.[timer] tt.Teardown
         let outcome = cancelOutcomeOf tr
         match outcome with
         | CancelQuiesced ->
@@ -823,7 +824,7 @@ let fireTimerExpiry (port: PlatformAsyncPort) (token: IncarnationToken) (slotSta
     if token.BootEpoch = tt.BootEpoch && token.Slot = tt.Slot && token.Gen = tt.Gen
        && isLiveIncarnationState slotState && expectedSeq = opSeqs.[timer] then
         let st = states.[timer]
-        let tr = onComplete port token.BootEpoch token.Slot token.Gen st tt.Teardown
+        let tr = paOnComplete port token.BootEpoch token.Slot token.Gen st tt.Teardown
         if tr.Accepted && tt.Pending >= 1 then
             states.[timer] <- tr.State
             if slotAcceptsSends slotState && opStateRank st = 1 then

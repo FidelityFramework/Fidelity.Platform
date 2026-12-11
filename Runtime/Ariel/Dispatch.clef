@@ -1,5 +1,6 @@
 module Fidelity.Platform.Runtime.Ariel.Dispatch
 
+open Clef.Core.Actors
 open Fidelity.Platform.Runtime.Prospero.ControlPlane
 
 // Ariel actor dispatch (clef-lang-spec/spec/scheduler-contract.md §§3-8).

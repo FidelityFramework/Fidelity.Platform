@@ -1,11 +1,13 @@
 module Fidelity.Platform.Runtime.ActorsRuntimeTests
 
+open Clef.Core.Actors
 open Clef.SI
 open Fidelity.Platform.Contracts.PlatformAsync
 open Fidelity.Platform.Runtime.Prospero.ControlPlane
 open Fidelity.Platform.Runtime.Olivier.MailboxAndReply
 open Fidelity.Platform.Runtime.Ariel.Dispatch
 open Fidelity.Platform.Runtime.Ariel.ReactorRuntime
+open Fidelity.Platform.Runtime.Ariel.ActorSystemRuntime
 
 let verify (stats: int array) (name: string) (cond: bool) : unit =
     require (stats.Length >= 2)
@@ -23,24 +25,24 @@ let testPlatformAsync (stats: int array) : unit =
     let port : PlatformAsyncPort = { Adapter = AdapterIoUring; BootEpoch = 2; Slot = 5; Gen = 3; Capacity = 2 }
 
     // submit acceptance & refusal pinning
-    let tSub = submit port 2 5 3 OpIdle 0
+    let tSub = paSubmit port 2 5 3 OpIdle 0
     verify stats "pa.submit.accept" (tSub.Accepted && opStateRank tSub.State = 1 && tSub.Teardown = 1)
-    let tSubWrong = submit port 2 5 4 OpIdle 0
+    let tSubWrong = paSubmit port 2 5 4 OpIdle 0
     verify stats "pa.submit.rejectWrongGen" (not tSubWrong.Accepted && opStateRank tSubWrong.State = 0 && tSubWrong.Teardown = 0)
-    let tSubFull = submit port 2 5 3 OpIdle 2
+    let tSubFull = paSubmit port 2 5 3 OpIdle 2
     verify stats "pa.submit.rejectFull" (not tSubFull.Accepted && tSubFull.Teardown = 2)
 
     // MA3-18: cancel & onComplete reject wrong port binding
-    let tCanBad = cancel port 2 5 9 QuiescedNow OpArmed 1
+    let tCanBad = paCancel port 2 5 9 QuiescedNow OpArmed 1
     verify stats "pa.cancel.rejectWrongGen" (not tCanBad.Accepted && opStateRank tCanBad.State = 1 && tCanBad.Teardown = 1)
-    let tCanOk = cancel port 2 5 3 QuiescedNow OpArmed 1
+    let tCanOk = paCancel port 2 5 3 QuiescedNow OpArmed 1
     verify stats "pa.cancel.quiescedNow" (tCanOk.Accepted && opStateRank tCanOk.State = 3 && tCanOk.Teardown = 0)
 
-    let tCompBad = onComplete port 1 5 3 OpArmed 1
+    let tCompBad = paOnComplete port 1 5 3 OpArmed 1
     verify stats "pa.onComplete.rejectWrongEpoch" (not tCompBad.Accepted && tCompBad.Teardown = 1)
-    let tCompOk = onComplete port 2 5 3 OpCancelPending 1
+    let tCompOk = paOnComplete port 2 5 3 OpCancelPending 1
     verify stats "pa.onComplete.owedDecrements" (tCompOk.Accepted && opStateRank tCompOk.State = 3 && tCompOk.Teardown = 0)
-    let tCompDup = onComplete port 2 5 3 OpRetired 1
+    let tCompDup = paOnComplete port 2 5 3 OpRetired 1
     verify stats "pa.onComplete.retiredInert" (not tCompDup.Accepted && tCompDup.Teardown = 1)
 
     // MA3-17: OpSeq recycling prevents ABA
@@ -50,9 +52,9 @@ let testPlatformAsync (stats: int array) : unit =
     let liveSlot : OpSlotState = { State = OpArmed; OpSeq = 1 }
     let notRecycled = resetRetiredOp liveSlot
     verify stats "pa.resetRetiredOp.refusesArmed" (opStateRank notRecycled.State = 1 && notRecycled.OpSeq = 1)
-    let staleComplete = onCompleteWithSeq port 2 5 3 0 liveSlot 1
+    let staleComplete = paOnCompleteWithSeq port 2 5 3 0 liveSlot 1
     verify stats "pa.onCompleteWithSeq.rejectsStaleABA" (not staleComplete.Accepted && staleComplete.Teardown = 1)
-    let freshComplete = onCompleteWithSeq port 2 5 3 1 liveSlot 1
+    let freshComplete = paOnCompleteWithSeq port 2 5 3 1 liveSlot 1
     verify stats "pa.onCompleteWithSeq.acceptsCurrentSeq" (freshComplete.Accepted && opStateRank freshComplete.State = 3 && freshComplete.Teardown = 0)
     let satSlot : OpSlotState = { State = OpRetired; OpSeq = MAX_OP_SEQ }
     let satReset = resetRetiredOp satSlot
@@ -673,6 +675,205 @@ let testReactorRuntime (stats: int array) : unit =
     let prodMismatch = match samplePort true 0 1 99 with | None -> true | Some _ -> false
     verify stats "rr.samplePort.tag0HazardFixed" (unprod0 && prod0 && prodMismatch)
 
+// ===========================================================================
+// 6. ActorSystemRuntime: live multi-actor carrier (Wave 3 Baker entry points)
+// ===========================================================================
+
+/// True iff `r` is `Ok` naming slot `slot` of boot epoch `epoch`.
+let refIs (r: Result<ActorRef<int>, RpcFault>) (epoch: int) (slot: int) : bool =
+    match r with
+    | Ok a -> a.BootEpoch = epoch && a.Slot = slot
+    | Error _ -> false
+
+/// True iff a unit result is `Ok`.
+let unitOk (r: Result<unit, RpcFault>) : bool =
+    match r with
+    | Ok _ -> true
+    | Error _ -> false
+
+/// True iff a result is `Error f` with `rpcFaultRank f = rank`.
+let unitFault (r: Result<unit, RpcFault>) (rank: int) : bool =
+    match r with
+    | Ok _ -> false
+    | Error f -> rpcFaultRank f = rank
+
+let intFault (r: Result<int, RpcFault>) (rank: int) : bool =
+    match r with
+    | Ok _ -> false
+    | Error f -> rpcFaultRank f = rank
+
+let intOkIs (r: Result<int, RpcFault>) (v: int) : bool =
+    match r with
+    | Ok x -> x = v
+    | Error _ -> false
+
+/// The `Ok` payload of an int result, or `-1`.
+let intOkOr (r: Result<int, RpcFault>) : int =
+    match r with
+    | Ok x -> x
+    | Error _ -> -1
+
+/// Spawn, self, tell, dispatch and mailbox admission.
+let testRtSpawnTell (stats: int array) : unit =
+    require (stats.Length >= 2)
+    let sys = rtCreateSystem 4 4 2 1
+    let a0 = rtSpawnSlot sys 10
+    let a1 = rtSpawnSlot sys 20
+    verify stats "rt.spawn.lowestVacantSlots" (refIs a0 1 0 && refIs a1 1 1)
+    verify stats "rt.spawn.vacantInitializingActive" (rtSlotStateRank sys 0 = 2 && rtSlotStateRank sys 1 = 2
+                                                      && rtSlotStateRank sys 2 = 0 && rtSlotGen sys 1 = 0)
+    let root = rtSelfRef sys
+    verify stats "rt.self.outsideTurnIsRoot" (root.BootEpoch = 1 && root.Slot = 0)
+    let r1 : ActorRef<int> = { BootEpoch = 1; Slot = 1 }
+    verify stats "rt.tell.accepted" (unitOk (rtTellSlot sys r1 7 99) && rtQueuedOf sys 1 = 1)
+    let d1 = rtDispatchNext sys
+    let me = rtSelfRef sys
+    let myTok = rtSelfToken sys
+    verify stats "rt.dispatch.selfIsActiveSlot" (d1 = 1 && me.Slot = 1 && me.BootEpoch = 1 && myTok.Slot = 1 && myTok.Gen = 0)
+    verify stats "rt.dispatch.deliversEnvelope" (rtCurrentField sys CUR_TAG = 7 && rtCurrentField sys CUR_PAYLOAD = 99
+                                                 && rtCurrentField sys CUR_CALLER_SLOT = NO_CALLER && rtQueuedOf sys 1 = 0)
+    verify stats "rt.endTurn.idle" (rtEndTurn sys 1 false && rtDispatchNext sys = NO_ACTOR)
+    let staleEpoch : ActorRef<int> = { BootEpoch = 2; Slot = 1 }
+    let vacant : ActorRef<int> = { BootEpoch = 1; Slot = 3 }
+    verify stats "rt.tell.staleEpochStopped" (unitFault (rtTellSlot sys staleEpoch 1 1) 2)
+    verify stats "rt.tell.vacantStopped" (unitFault (rtTellSlot sys vacant 1 1) 2)
+    let t1 = rtTellSlot sys r1 1 1
+    let t2 = rtTellSlot sys r1 2 2
+    let t3 = rtTellSlot sys r1 3 3
+    let t4 = rtTellSlot sys r1 4 4
+    let t5 = rtTellSlot sys r1 5 5
+    verify stats "rt.tell.poolCreditBound" (unitOk t1 && unitOk t2 && unitOk t3 && unitOk t4 && unitFault t5 4
+                                            && rtQueuedOf sys 1 = 4)
+    let d2 = rtDispatchNext sys
+    verify stats "rt.dispatch.fifoHead" (d2 = 1 && rtCurrentField sys CUR_TAG = 1)
+    verify stats "rt.endTurn.requeuesWithWork" (rtEndTurn sys 1 false && rtDispatchNext sys = 1 && rtCurrentField sys CUR_TAG = 2)
+    let a2 = rtSpawnSlot sys 30
+    let a3 = rtSpawnSlot sys 40
+    let a4 = rtSpawnSlot sys 50
+    let a4Refused = match a4 with | Ok _ -> false | Error f -> rpcFaultRank f = 4
+    verify stats "rt.spawn.fullDomainRefused" (refIs a2 1 2 && refIs a3 1 3 && a4Refused)
+
+/// Suspended `postAndReply`: arm, request delivery, `rtCompleteReply` resume, poll, timeout.
+let testRtPostAndReply (stats: int array) : unit =
+    require (stats.Length >= 2)
+    let sys = rtCreateSystem 4 4 2 1
+    let c0 = rtSpawnSlot sys 0
+    let c1 = rtSpawnSlot sys 0
+    let r0 : ActorRef<int> = { BootEpoch = 1; Slot = 0 }
+    let r1 : ActorRef<int> = { BootEpoch = 1; Slot = 1 }
+    verify stats "rt.rpc.setup" (refIs c0 1 0 && refIs c1 1 1 && unitOk (rtTellSlot sys r0 1 0) && rtDispatchNext sys = 0)
+    verify stats "rt.rpc.selfCallRefused" (intFault (rtBeginPostAndReply sys r0 1 100<ms>) 4)
+    let call = rtBeginPostAndReply sys r1 55 100<ms>
+    let seq = intOkOr call
+    verify stats "rt.rpc.beginSuspendsCaller" (seq >= 0 && rtSuspendRank sys 0 = 1 && rtQueuedOf sys 1 = 1)
+    verify stats "rt.rpc.suspendedNotRequeued" (rtEndTurn sys 0 false)
+    let d1 = rtDispatchNext sys
+    verify stats "rt.rpc.requestCarriesReplyKey" (d1 = 1 && rtCurrentField sys CUR_TAG = RPC_REQUEST_TAG
+                                                  && rtCurrentField sys CUR_PAYLOAD = 55
+                                                  && rtCurrentField sys CUR_CALLER_SLOT = 0
+                                                  && rtCurrentField sys CUR_CALLER_GEN = 0
+                                                  && rtCurrentField sys CUR_CALLER_SEQ = seq)
+    verify stats "rt.rpc.pollWhileArmedRefused" (intFault (rtPollReply sys 0 seq) 4)
+    if 0 <= seq && seq <= MAX_SEQ then
+        let done1 = rtCompleteReply sys 0 1 0 seq 110
+        let dup = rtCompleteReply sys 0 1 0 seq 111
+        verify stats "rt.rpc.completeClaimsCutOnce" (done1 && not dup && rtSuspendRank sys 0 = 2)
+        verify stats "rt.rpc.staleGenReplyRejected" (not (rtCompleteReply sys 0 1 1 seq 7))
+    else verify stats "rt.rpc.seqRange" false
+    verify stats "rt.rpc.calleeEndsTurn" (rtEndTurn sys 1 false)
+    let d2 = rtDispatchNext sys
+    verify stats "rt.rpc.resumeDispatch" (d2 = 0 && rtCurrentField sys CUR_TAG = RESUME_TAG)
+    verify stats "rt.rpc.pollDelivered" (intOkIs (rtPollReply sys 0 seq) 110 && rtSuspendRank sys 0 = 0)
+    // Timeout: the deadline edge settles the entry first, so a late reply loses.
+    let call2 = rtBeginPostAndReply sys r1 66 30<ms>
+    let seq2 = intOkOr call2
+    verify stats "rt.rpc.secondCallArmed" (seq2 > seq && rtEndTurn sys 0 false)
+    let fired = rtAdvanceClock sys 50<ms>
+    verify stats "rt.rpc.timeoutFires" (fired >= 1 && rtSuspendRank sys 0 = 2)
+    if 0 <= seq2 && seq2 <= MAX_SEQ then
+        verify stats "rt.rpc.lateReplyLoses" (not (rtCompleteReply sys 0 1 0 seq2 5))
+    else verify stats "rt.rpc.seq2Range" false
+    verify stats "rt.rpc.pollTimedOut" (intFault (rtPollReply sys 0 seq2) 0 && rtSuspendRank sys 0 = 0)
+
+/// Standalone timers: arm, `QuiescedNow` cancel, capacity, expiry delivery.
+let testRtTimers (stats: int array) : unit =
+    require (stats.Length >= 2)
+    let sys = rtCreateSystem 2 4 2 1
+    let s0 = rtSpawnSlot sys 0
+    let r0 : ActorRef<int> = { BootEpoch = 1; Slot = 0 }
+    verify stats "rt.timer.setup" (refIs s0 1 0 && unitOk (rtTellSlot sys r0 1 0) && rtDispatchNext sys = 0)
+    let t0 = rtArmTimer sys 100<ms> 5
+    let t1 = rtArmTimer sys 10<ms> 6
+    let t2 = rtArmTimer sys 10<ms> 7
+    verify stats "rt.timer.armCountsTeardown" (intOkIs t0 0 && intOkIs t1 1 && rtTeardownOf sys 0 = 2)
+    verify stats "rt.timer.capacityRefused" (intFault t2 4)
+    let c0 = rtCancelTimer sys 0
+    verify stats "rt.timer.cancelQuiescedNow" (cancelResultRank c0 = 0 && rtTeardownOf sys 0 = 1)
+    verify stats "rt.timer.cancelTwiceNotQuiescence" (cancelResultRank (rtCancelTimer sys 0) = 1 && rtTeardownOf sys 0 = 1)
+    verify stats "rt.timer.cancelOutOfRange" (cancelResultRank (rtCancelTimer sys 9) = 1)
+    verify stats "rt.timer.endTurn" (rtEndTurn sys 0 false)
+    let early = rtAdvanceClock sys 5<ms>
+    verify stats "rt.timer.notYetExpired" (early = 0 && rtTeardownOf sys 0 = 1)
+    let fired = rtAdvanceClock sys 10<ms>
+    verify stats "rt.timer.expiryCountsDown" (fired = 1 && rtTeardownOf sys 0 = 0 && rtQueuedOf sys 0 = 1)
+    verify stats "rt.timer.expiryDelivered" (rtDispatchNext sys = 0 && rtCurrentField sys CUR_TAG = 6
+                                             && rtEndTurn sys 0 false)
+    verify stats "rt.timer.reusesRecycledCell" (unitOk (rtTellSlot sys r0 1 0) && rtDispatchNext sys = 0
+                                                && intOkIs (rtArmTimer sys 10<ms> 8) 0)
+
+/// Crash and supervision: two-stage quiescence, OneForOne / OneForAll / RestForOne /
+/// Temporary, escalation, stale-token rejection, and callee-crash fault delivery.
+let testRtSupervision (stats: int array) : unit =
+    require (stats.Length >= 2)
+    let sys = rtCreateSystem 4 4 2 1
+    let s0 = rtSpawnSlot sys 0
+    let s1 = rtSpawnSlot sys 0
+    let s2 = rtSpawnSlot sys 0
+    let r0 : ActorRef<int> = { BootEpoch = 1; Slot = 0 }
+    let r1 : ActorRef<int> = { BootEpoch = 1; Slot = 1 }
+    let r2 : ActorRef<int> = { BootEpoch = 1; Slot = 2 }
+    verify stats "rt.sup.setup" (refIs s0 1 0 && refIs s1 1 1 && refIs s2 1 2)
+    // Slot 1 arms a timer, so its crash must cancel the edge before it may restart.
+    verify stats "rt.sup.armBeforeCrash" (unitOk (rtTellSlot sys r1 1 0) && rtDispatchNext sys = 1
+                                          && intOkIs (rtArmTimer sys 500<ms> 1) 0 && rtTeardownOf sys 1 = 1
+                                          && rtEndTurn sys 1 false)
+    // Slot 0 calls slot 2 and suspends; slot 2 then crashes.
+    let call = rtBeginPostAndReply sys r2 9 1000<ms>
+    verify stats "rt.sup.callerSuspends" (unitOk (rtTellSlot sys r0 1 0) && rtDispatchNext sys = 0)
+    let call2 = rtBeginPostAndReply sys r2 9 1000<ms>
+    let seq = intOkOr call2
+    verify stats "rt.sup.callArmed" (intFault call 4 && seq >= 0 && rtEndTurn sys 0 false && rtSuspendRank sys 0 = 1)
+    let tok1 : IncarnationToken = { BootEpoch = 1; Slot = 1; Gen = 0 }
+    let d1 = rtCrashAndSupervise sys 1 OneForOne 3 1000<ms>
+    verify stats "rt.sup.oneForOneRestart" (directiveRank d1 = 0 && rtSlotGen sys 1 = 1 && rtSlotStateRank sys 1 = 2
+                                            && rtTeardownOf sys 1 = 0 && rtSlotGen sys 0 = 0 && rtSlotGen sys 2 = 0)
+    verify stats "rt.sup.staleTokenRejected" (unitFault (rtSendWithToken sys tok1 1 1) 2)
+    let tok1b : IncarnationToken = { BootEpoch = 1; Slot = 1; Gen = 1 }
+    verify stats "rt.sup.freshTokenAccepted" (unitOk (rtSendWithToken sys tok1b 1 1))
+    verify stats "rt.sup.actorRefSurvivesRestart" (unitOk (rtTellSlot sys r1 2 2))
+    let d2 = rtCrashAndSupervise sys 2 OneForOne 3 1000<ms>
+    verify stats "rt.sup.calleeCrashFaultsCaller" (directiveRank d2 = 0 && rtSlotGen sys 2 = 1 && rtSuspendRank sys 0 = 2
+                                                   && intFault (rtPollReply sys 0 seq) 1)
+    let d3 = rtCrashAndSupervise sys 0 OneForAll 3 1000<ms>
+    verify stats "rt.sup.oneForAllRestartsAll" (directiveRank d3 = 0 && rtSlotGen sys 0 = 1 && rtSlotGen sys 1 = 2
+                                                && rtSlotGen sys 2 = 2 && rtSlotStateRank sys 0 = 2
+                                                && rtSlotStateRank sys 1 = 2 && rtSlotStateRank sys 2 = 2
+                                                && rtQueuedOf sys 1 = 0)
+    let d4 = rtCrashAndSupervise sys 1 RestForOne 3 1000<ms>
+    verify stats "rt.sup.restForOneLaterSiblings" (directiveRank d4 = 0 && rtSlotGen sys 1 = 3 && rtSlotGen sys 2 = 3
+                                                   && rtSlotGen sys 0 = 1 && rtSlotStateRank sys 2 = 2)
+    let d5 = rtCrashAndSupervise sys 2 Temporary 3 1000<ms>
+    verify stats "rt.sup.temporaryRetires" (directiveRank d5 = 1 && rtSlotStateRank sys 2 = 5
+                                            && unitFault (rtTellSlot sys r2 1 1) 2)
+    verify stats "rt.sup.vacantSlotNoop" (directiveRank (rtCrashAndSupervise sys 3 OneForOne 3 1000<ms>) = 1
+                                          && directiveRank (rtCrashAndSupervise sys 9 OneForOne 3 1000<ms>) = 1)
+    let esc = rtCreateSystem 1 2 1 1
+    let e0 = rtSpawnSlot esc 0
+    let e1 = rtCrashAndSupervise esc 0 OneForOne 1 1000<ms>
+    let e2 = rtCrashAndSupervise esc 0 OneForOne 1 1000<ms>
+    verify stats "rt.sup.intensityEscalates" (refIs e0 1 0 && directiveRank e1 = 0 && directiveRank e2 = 2
+                                              && rtSlotStateRank esc 0 = 4 && rtSlotGen esc 0 = 1)
+
 [<EntryPoint>]
 let main (argv: string array) : int =
     let stats : int array = Array.zeroCreate 2
@@ -682,6 +883,10 @@ let main (argv: string array) : int =
         testMailboxAndReply stats
         testDispatch stats
         testReactorRuntime stats
+        testRtSpawnTell stats
+        testRtPostAndReply stats
+        testRtTimers stats
+        testRtSupervision stats
         Console.writeln
             (String.concat2
                 (String.concat2 "ActorsRuntimeTests: passed=" (Format.int stats.[0]))

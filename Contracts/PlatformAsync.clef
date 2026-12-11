@@ -1,5 +1,6 @@
 module Fidelity.Platform.Contracts.PlatformAsync
 
+open Clef.Core.Actors
 // The 3-op PlatformAsync quiescence boundary
 // (clef-lang-spec/spec/platform-bindings.md "PlatformAsync Quiescence Boundary";
 //  spec/prospero-supervision.md §7 stage 2; ClefSpec.Semantics.Prospero
@@ -14,11 +15,6 @@ module Fidelity.Platform.Contracts.PlatformAsync
 /// Maximum per-slot sequence number before slot recycling saturates (prevents signed 32-bit
 /// overflow while remaining strictly monotonic to prevent ABA hazards).
 let literal MAX_OP_SEQ = 2147483646
-
-/// Result of `cancel` (Platform Bindings). Case order mirrors Rocq `CancelResult`.
-type CancelResult : struct =
-    | QuiescedNow       // never completes nor touches its buffers again; counted down at once
-    | CancelPending     // exactly one post-quiescence `onComplete` is still owed
 
 /// Rank of `CancelResult` in declaration order.
 let cancelResultRank (r: CancelResult) : int =
@@ -60,7 +56,7 @@ type PlatformAsyncPort : struct = {
     Capacity  : int
 } invariant (BootEpoch >= 1 && Slot >= 0 && Gen >= 0 && Capacity >= 1)
 
-/// Outcome of a `cancel` request as observed by its caller. Unlike `CancelResult`, which is
+/// Outcome of a `paCancel` request as observed by its caller. Unlike `CancelResult`, which is
 /// the adapter's report for an armed submission, it names the refused case explicitly: a
 /// cancel of a submission that is not armed changes nothing and is never read as quiescence.
 type CancelOutcome : struct =
@@ -140,7 +136,7 @@ type AsyncTransition : struct = {
 /// edge. A live or retired submission is never re-armed; a submission from another
 /// incarnation, or one that would exceed the port capacity, is refused unchanged.
 /// Both acceptance and refusal conditions are pinned in the contract (no vacuous stub).
-let submit (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (st: AsyncOpState) (teardown: int) : AsyncTransition =
+let paSubmit (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (st: AsyncOpState) (teardown: int) : AsyncTransition =
     require (port.Capacity >= 1 && teardown >= 0 && teardown <= port.Capacity)
     ensure fun t -> t.Teardown >= teardown && t.Teardown <= port.Capacity && t.Teardown - teardown <= 1
     ensure fun t -> t.Accepted = false || teardown < port.Capacity
@@ -174,7 +170,7 @@ let submit (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (st
 /// owes exactly one post-quiescence completion (`CancelPending`). Every other state or
 /// mismatched incarnation is refused unchanged. Read the caller-visible outcome with
 /// `cancelOutcomeOf`.
-let cancel (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (adapterResult: CancelResult) (st: AsyncOpState) (teardown: int) : AsyncTransition =
+let paCancel (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (adapterResult: CancelResult) (st: AsyncOpState) (teardown: int) : AsyncTransition =
     require (port.Capacity >= 1 && teardown >= 0)
     ensure fun t -> t.Teardown <= teardown && teardown - t.Teardown <= 1
     ensure fun t -> t.Accepted = false || teardown >= 1
@@ -209,7 +205,7 @@ let cancel (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (ad
 
 /// Sequence-checked cancellation over an `OpSlotState`: rejects mismatched `expectedSeq`
 /// without touching state or teardownCount (ABA-safe across slot recycling).
-let cancelWithSeq (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (expectedSeq: int) (adapterResult: CancelResult) (slotState: OpSlotState) (teardown: int) : AsyncTransition =
+let paCancelWithSeq (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (expectedSeq: int) (adapterResult: CancelResult) (slotState: OpSlotState) (teardown: int) : AsyncTransition =
     require (port.Capacity >= 1 && teardown >= 0 && 0 <= slotState.OpSeq && slotState.OpSeq <= MAX_OP_SEQ)
     ensure fun t -> t.Teardown <= teardown && teardown - t.Teardown <= 1
     ensure fun t -> t.Accepted = false || expectedSeq = slotState.OpSeq
@@ -242,7 +238,7 @@ let cancelWithSeq (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: i
         else { Accepted = false; State = slotState.State; Teardown = teardown }
     else { Accepted = false; State = slotState.State; Teardown = teardown }
 
-/// The caller-visible outcome of a `cancel` transition. A refused cancel is `CancelRejected`
+/// The caller-visible outcome of a `paCancel` transition. A refused cancel is `CancelRejected`
 /// and is never reported as quiescence, so no caller can release the buffers of a submission
 /// that is still armed. Only an accepted transition into `OpRetired` reads as quiesced.
 let cancelOutcomeOf (t: AsyncTransition) : CancelOutcome =
@@ -259,7 +255,7 @@ let cancelOutcomeOf (t: AsyncTransition) : CancelOutcome =
 /// exactly one (`prospero_oncomplete_decrements_live`); after `QuiescedNow`, after the
 /// single owed completion, or for a mismatched `(bootEpoch, slot, gen)`, the completion is
 /// rejected with the count untouched (`prospero_oncomplete_post_quiescence_inert`).
-let onComplete (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (st: AsyncOpState) (teardown: int) : AsyncTransition =
+let paOnComplete (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (st: AsyncOpState) (teardown: int) : AsyncTransition =
     require (port.Capacity >= 1 && teardown >= 0)
     ensure fun t -> t.Teardown <= teardown && teardown - t.Teardown <= 1
     ensure fun t -> t.Accepted = false || teardown >= 1
@@ -289,7 +285,7 @@ let onComplete (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int)
 
 /// Sequence-checked completion over an `OpSlotState`: rejects completions carrying a stale
 /// `expectedSeq` after slot recycling (ABA-safe).
-let onCompleteWithSeq (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (expectedSeq: int) (slotState: OpSlotState) (teardown: int) : AsyncTransition =
+let paOnCompleteWithSeq (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (expectedSeq: int) (slotState: OpSlotState) (teardown: int) : AsyncTransition =
     require (port.Capacity >= 1 && teardown >= 0 && 0 <= slotState.OpSeq && slotState.OpSeq <= MAX_OP_SEQ)
     ensure fun t -> t.Teardown <= teardown && teardown - t.Teardown <= 1
     ensure fun t -> t.Accepted = false || expectedSeq = slotState.OpSeq

@@ -1,5 +1,6 @@
 module Fidelity.Platform.Runtime.Prospero.ControlPlane
 
+open Clef.Core.Actors
 open Clef.SI
 open Fidelity.Platform.Contracts.PlatformAsync
 open BAREWire.ActorDescriptors
@@ -20,73 +21,6 @@ let literal MAX_COUNTER = 2147483646
 let literal MAX_RING_CAPACITY = 1073741823
 let literal MAX_TELEMETRY_SLOT = 268435455
 
-/// Lifecycle state of a supervised slot.
-type SlotState : struct =
-    | SlotVacant          // no incarnation; zero state
-    | SlotInitializing    // incarnation constructed, first turn not yet admitted
-    | SlotActive          // admitting and dispatching turns
-    | SlotQuarantined     // two-stage quiescence in progress (§7)
-    | SlotDown            // quiesced; awaiting a supervisor directive
-    | SlotRetired         // permanent; never reused in this boot epoch
-
-/// Requested stop severity, a monotone lattice in declaration order.
-type StopSeverity : struct =
-    | StopUnrequested
-    | StopGraceful
-    | StopBudgetFault
-    | StopEscalatedKill
-
-/// The terminal outcome of one incarnation. Write-once and exclusive.
-type IncarnationFate : struct =
-    | FatePending
-    | FateCompleted
-    | FateCrashed
-    | FateBudgetFault
-    | FateStopped
-
-/// Why a synchronous call returned no reply.
-type RpcFault : struct =
-    | RpcTimeout
-    | RpcCalleeCrashed
-    | RpcCalleeStopped
-    | RpcBudgetFault
-    | RpcAdmissionRefused
-
-/// As RpcFault, returning ownership of the unconsumed request to the caller.
-type RpcOwnedFault<'Req> : struct =
-    | RpcOwnedTimeout of 'Req
-    | RpcOwnedCalleeCrashed of 'Req
-    | RpcOwnedCalleeStopped of 'Req
-    | RpcOwnedBudgetFault of 'Req
-    | RpcOwnedAdmissionRefused of 'Req
-
-type RestartStrategy : struct =
-    | OneForOne
-    | OneForAll
-    | RestForOne
-    | Temporary
-
-type SupervisorDirective : struct =
-    | DirRestart
-    | DirStop
-    | DirEscalate
-    | DirRetire
-
-/// Kinds recorded in the bounded control-plane event record (Scheduler Contract §9).
-type ControlEventKind : struct =
-    | EvtTurnFault
-    | EvtBudgetFault
-    | EvtRestart
-    | EvtRetire
-    | EvtEscalate
-    | EvtQuarantine
-    | EvtAdmissionRefused
-    | EvtBootReset
-
-// CancelResult (QuiescedNow | CancelPending), the ninth §2 union, is declared once by the
-// boundary contract Fidelity.Platform.Contracts.PlatformAsync (opened above) so the
-// control plane and every adapter share a single declaration.
-
 /// `RpcOwnedFault` erases to `RpcFault` case for case, returning the request
 /// (Rocq `owned_fault_kind`).
 let ownedFaultKind (f: RpcOwnedFault<'Req>) : RpcFault * 'Req =
@@ -101,37 +35,18 @@ let ownedFaultKind (f: RpcOwnedFault<'Req>) : RpcFault * 'Req =
 // §3 Dual handles (non-ZeroInhabited: BootEpoch >= 1)
 // ---------------------------------------------------------------------------
 
-/// Slot-stable: names a supervised position. Survives restarts.
-type ActorRef<'Msg> : struct = {
-    BootEpoch : int
-    Slot      : int
-} invariant (BootEpoch >= 1 && Slot >= 0)
-
-/// Incarnation-pinned: names one incarnation of a slot. Invalidated by restart.
-type IncarnationToken : struct = {
-    BootEpoch : int
-    Slot      : int
-    Gen       : int
-} invariant (BootEpoch >= 1 && Slot >= 0 && Gen >= 0)
-
 /// BAREWire boundary projections (§4: the width resolves only at this boundary).
 let actorRefToWire (r: ActorRef<'Msg>) : ActorRefWire =
     { BootEpoch = r.BootEpoch; Slot = r.Slot }
 
 let tokenToWire (t: IncarnationToken) : IncarnationTokenWire =
+    require (0 <= t.Gen && t.Gen <= MAX_GEN)
+    ensure fun wire -> wire.Gen = t.Gen && wire.Slot = t.Slot && wire.BootEpoch = t.BootEpoch
     { BootEpoch = t.BootEpoch; Slot = t.Slot; Gen = t.Gen }
 
 // ---------------------------------------------------------------------------
 // §5 Control-plane layout
 // ---------------------------------------------------------------------------
-
-/// Packed per-slot header; every field is statically bounded (§4, §6).
-type SlotHeader : struct(layout = BitPacked) = {
-    State    : SlotState
-    Severity : StopSeverity
-    Fate     : IncarnationFate
-    Gen      : int
-} invariant (0 <= Gen && Gen <= MAX_GEN)
 
 /// One structure-of-arrays per supervision domain, outside every actor arena. The type
 /// invariant is an erased header-only CT_TYPE_INVARIANT: equal column lengths and

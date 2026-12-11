@@ -9,7 +9,7 @@
 [package]
 name = "Fidelity.Platform.ActorsRuntime"
 version = "0.1.0"
-description = "Prospero supervision step, Olivier reserve/commit envelope pool, epoch-keyed replyTable and TeardownLedger, and Ariel profile dispatch legs."
+description = "Prospero supervision step, Olivier reserve/commit envelope pool, epoch-keyed replyTable and TeardownLedger, Ariel profile dispatch legs, and the live ActorSystemRuntime carrier."
 
 [compilation]
 target = "library"
@@ -25,5 +25,6 @@ sources = [
     "Prospero/ControlPlane.clef",
     "Olivier/MailboxAndReply.clef",
     "Ariel/Dispatch.clef",
-    "Ariel/ReactorRuntime.clef"
+    "Ariel/ReactorRuntime.clef",
+    "Ariel/ActorSystemRuntime.clef"
 ]
