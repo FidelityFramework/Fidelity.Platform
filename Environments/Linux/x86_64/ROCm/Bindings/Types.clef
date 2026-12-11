@@ -221,8 +221,7 @@ type hipChannelFormatKind =
     | hipChannelFormatKindNone = 3
 
 /// HIP array format
-[<System.Flags>]
-type hipArray_Format =
+type hipArray_Format : flags =
     | HIP_AD_FORMAT_UNSIGNED_INT8 = 1
     | HIP_AD_FORMAT_UNSIGNED_INT16 = 2
     | HIP_AD_FORMAT_UNSIGNED_INT32 = 3
@@ -356,8 +355,7 @@ type hipMemcpySrcAccessOrder =
     | hipMemcpySrcAccessOrderMax = 2147483647
 
 /// Operand types for individual copies within a batch
-[<System.Flags>]
-type hipMemcpy3DOperandType =
+type hipMemcpy3DOperandType : flags =
     | hipMemcpyOperandTypePointer = 1
     | hipMemcpyOperandTypeArray = 2
     | hipMemcpyOperandTypeMax = 2147483647
@@ -484,16 +482,14 @@ type hipMemAccessFlags =
     | hipMemAccessFlagsProtReadWrite = 3
 
 /// Defines the allocation types
-[<System.Flags>]
-type hipMemAllocationType =
+type hipMemAllocationType : flags =
     | hipMemAllocationTypeInvalid = 0
     | hipMemAllocationTypePinned = 1
     | hipMemAllocationTypeUncached = 1073741824
     | hipMemAllocationTypeMax = 2147483647
 
 /// Flags for specifying handle types for memory pool allocations
-[<System.Flags>]
-type hipMemAllocationHandleType =
+type hipMemAllocationHandleType : flags =
     | hipMemHandleTypeNone = 0
     | hipMemHandleTypePosixFileDescriptor = 1
     | hipMemHandleTypeWin32 = 2
@@ -528,8 +524,7 @@ type hipExternalSemaphoreHandleType_enum =
     | hipExternalSemaphoreHandleTypeTimelineSemaphoreWin32 = 10
 
 /// HIP Access falgs for Interop resources.
-[<System.Flags>]
-type hipGraphicsRegisterFlags =
+type hipGraphicsRegisterFlags : flags =
     | hipGraphicsRegisterFlagsNone = 0
     | hipGraphicsRegisterFlagsReadOnly = 1
     | hipGraphicsRegisterFlagsWriteDiscard = 2
@@ -594,15 +589,13 @@ type hipUserObjectFlags =
 type hipUserObjectRetainFlags =
     | hipGraphUserObjectMove = 1
 
-[<System.Flags>]
-type hipGraphInstantiateFlags =
+type hipGraphInstantiateFlags : flags =
     | hipGraphInstantiateFlagAutoFreeOnLaunch = 1
     | hipGraphInstantiateFlagUpload = 2
     | hipGraphInstantiateFlagDeviceLaunch = 4
     | hipGraphInstantiateFlagUseNodePriority = 8
 
-[<System.Flags>]
-type hipGraphDebugDotFlags =
+type hipGraphDebugDotFlags : flags =
     | hipGraphDebugDotFlagsVerbose = 1
     | hipGraphDebugDotFlagsKernelNodeParams = 4
     | hipGraphDebugDotFlagsMemcpyNodeParams = 8
@@ -1152,245 +1145,124 @@ type HIP_LAUNCH_CONFIG_st = {
 }
 
 // Macro constants
-[<Literal>]
-let AIO_PRIO_DELTA_MAX = 20
-[<Literal>]
-let CHARCLASS_NAME_MAX = 2048
-[<Literal>]
-let COLL_WEIGHTS_MAX = 255
-[<Literal>]
-let DELAYTIMER_MAX = 2147483647
-[<Literal>]
-let EXIT_FAILURE = 1
-[<Literal>]
-let EXIT_SUCCESS = 0
-[<Literal>]
-let GENERIC_GRID_LAUNCH = 1
-[<Literal>]
-let HIP_IMAGE_OBJECT_SIZE_DWORD = 12
-[<Literal>]
-let HIP_IPC_HANDLE_SIZE = 64
-[<Literal>]
-let HIP_SAMPLER_OBJECT_SIZE_DWORD = 8
-[<Literal>]
-let HIP_TRSA_OVERRIDE_FORMAT = 1
-[<Literal>]
-let HIP_TRSF_NORMALIZED_COORDINATES = 2
-[<Literal>]
-let HIP_TRSF_READ_AS_INTEGER = 1
-[<Literal>]
-let HIP_TRSF_SRGB = 16
-[<Literal>]
-let HIP_VERSION_BUILD_ID = 0
-[<Literal>]
-let HIP_VERSION_MAJOR = 7
-[<Literal>]
-let HIP_VERSION_MINOR = 2
-[<Literal>]
-let HIP_VERSION_PATCH = 26043
-[<Literal>]
-let HOST_NAME_MAX = 64
-[<Literal>]
-let INT8_MIN = -128
-[<Literal>]
-let INT_FAST8_MIN = -128
-[<Literal>]
-let INT_LEAST8_MIN = -128
-[<Literal>]
-let LOGIN_NAME_MAX = 256
-[<Literal>]
-let MAX_CANON = 255
-[<Literal>]
-let MAX_INPUT = 255
-[<Literal>]
-let MB_LEN_MAX = 16
-[<Literal>]
-let MQ_PRIO_MAX = 32768
-[<Literal>]
-let NAME_MAX = 255
-[<Literal>]
-let NGROUPS_MAX = 65536
-[<Literal>]
-let PATH_MAX = 4096
-[<Literal>]
-let PIPE_BUF = 4096
-[<Literal>]
-let PTHREAD_KEYS_MAX = 1024
-[<Literal>]
-let PTHREAD_STACK_MIN = 16384
-[<Literal>]
-let RAND_MAX = 2147483647
-[<Literal>]
-let RTSIG_MAX = 32
-[<Literal>]
-let TTY_NAME_MAX = 32
-[<Literal>]
-let WCONTINUED = 8
-[<Literal>]
-let WEXITED = 4
-[<Literal>]
-let WNOHANG = 1
-[<Literal>]
-let WNOWAIT = 16777216
-[<Literal>]
-let WSTOPPED = 2
-[<Literal>]
-let WUNTRACED = 2
-[<Literal>]
-let XATTR_LIST_MAX = 65536
-[<Literal>]
-let XATTR_NAME_MAX = 255
-[<Literal>]
-let XATTR_SIZE_MAX = 65536
-[<Literal>]
-let hipArrayCubemap = 4
-[<Literal>]
-let hipArrayDefault = 0
-[<Literal>]
-let hipArrayLayered = 1
-[<Literal>]
-let hipArraySurfaceLoadStore = 2
-[<Literal>]
-let hipArrayTextureGather = 8
-[<Literal>]
-let hipCooperativeLaunchMultiDeviceNoPostSync = 2
-[<Literal>]
-let hipCooperativeLaunchMultiDeviceNoPreSync = 1
-[<Literal>]
-let hipDeviceLmemResizeToMax = 16
-[<Literal>]
-let hipDeviceMallocContiguous = 4
-[<Literal>]
-let hipDeviceMallocDefault = 0
-[<Literal>]
-let hipDeviceMallocFinegrained = 1
-[<Literal>]
-let hipDeviceMallocUncached = 3
-[<Literal>]
-let hipDeviceMapHost = 8
-[<Literal>]
-let hipDeviceScheduleAuto = 0
-[<Literal>]
-let hipDeviceScheduleBlockingSync = 4
-[<Literal>]
-let hipDeviceScheduleMask = 7
-[<Literal>]
-let hipDeviceScheduleSpin = 1
-[<Literal>]
-let hipDeviceScheduleYield = 2
-[<Literal>]
-let hipEnableDefault = 0
-[<Literal>]
-let hipEnableLegacyStream = 1
-[<Literal>]
-let hipEnablePerThreadDefaultStream = 2
-[<Literal>]
-let hipEventBlockingSync = 1
-[<Literal>]
-let hipEventDefault = 0
-[<Literal>]
-let hipEventDisableSystemFence = 536870912
-[<Literal>]
-let hipEventDisableTiming = 2
-[<Literal>]
-let hipEventInterprocess = 4
-[<Literal>]
-let hipEventRecordDefault = 0
-[<Literal>]
-let hipEventRecordExternal = 1
-[<Literal>]
-let hipEventReleaseToDevice = 1073741824
-[<Literal>]
-let hipEventReleaseToSystem = 2147483648
-[<Literal>]
-let hipEventWaitDefault = 0
-[<Literal>]
-let hipEventWaitExternal = 1
-[<Literal>]
-let hipExtAnyOrderLaunch = 1
-[<Literal>]
-let hipExtHostRegisterCoarseGrained = 8
-[<Literal>]
-let hipExtHostRegisterUncached = 2147483648
-[<Literal>]
-let hipExternalMemoryDedicated = 1
-[<Literal>]
-let hipGraphKernelNodePortDefault = 0
-[<Literal>]
-let hipGraphKernelNodePortLaunchCompletion = 2
-[<Literal>]
-let hipGraphKernelNodePortProgrammatic = 1
-[<Literal>]
-let hipHostAllocDefault = 0
-[<Literal>]
-let hipHostAllocMapped = 2
-[<Literal>]
-let hipHostAllocPortable = 1
-[<Literal>]
-let hipHostAllocWriteCombined = 4
-[<Literal>]
-let hipHostMallocCoherent = 1073741824
-[<Literal>]
-let hipHostMallocDefault = 0
-[<Literal>]
-let hipHostMallocMapped = 2
-[<Literal>]
-let hipHostMallocNonCoherent = 2147483648
-[<Literal>]
-let hipHostMallocNumaUser = 536870912
-[<Literal>]
-let hipHostMallocPortable = 1
-[<Literal>]
-let hipHostMallocUncached = 268435456
-[<Literal>]
-let hipHostMallocWriteCombined = 4
-[<Literal>]
-let hipHostRegisterDefault = 0
-[<Literal>]
-let hipHostRegisterIoMemory = 4
-[<Literal>]
-let hipHostRegisterMapped = 2
-[<Literal>]
-let hipHostRegisterPortable = 1
-[<Literal>]
-let hipHostRegisterReadOnly = 8
-[<Literal>]
-let hipIpcMemLazyEnablePeerAccess = 1
-[<Literal>]
-let hipMallocSignalMemory = 2
-[<Literal>]
-let hipMemAttachGlobal = 1
-[<Literal>]
-let hipMemAttachHost = 2
-[<Literal>]
-let hipMemAttachSingle = 4
-[<Literal>]
-let hipOccupancyDefault = 0
-[<Literal>]
-let hipOccupancyDisableCachingOverride = 1
-[<Literal>]
-let hipStreamDefault = 0
-[<Literal>]
-let hipStreamNonBlocking = 1
-[<Literal>]
-let hipStreamWaitValueAnd = 2
-[<Literal>]
-let hipStreamWaitValueEq = 1
-[<Literal>]
-let hipStreamWaitValueGte = 0
-[<Literal>]
-let hipStreamWaitValueNor = 3
-[<Literal>]
-let hipTextureType1D = 1
-[<Literal>]
-let hipTextureType1DLayered = 241
-[<Literal>]
-let hipTextureType2D = 2
-[<Literal>]
-let hipTextureType2DLayered = 242
-[<Literal>]
-let hipTextureType3D = 3
-[<Literal>]
-let hipTextureTypeCubemap = 12
-[<Literal>]
-let hipTextureTypeCubemapLayered = 252
+let literal AIO_PRIO_DELTA_MAX = 20
+let literal CHARCLASS_NAME_MAX = 2048
+let literal COLL_WEIGHTS_MAX = 255
+let literal DELAYTIMER_MAX = 2147483647
+let literal EXIT_FAILURE = 1
+let literal EXIT_SUCCESS = 0
+let literal GENERIC_GRID_LAUNCH = 1
+let literal HIP_IMAGE_OBJECT_SIZE_DWORD = 12
+let literal HIP_IPC_HANDLE_SIZE = 64
+let literal HIP_SAMPLER_OBJECT_SIZE_DWORD = 8
+let literal HIP_TRSA_OVERRIDE_FORMAT = 1
+let literal HIP_TRSF_NORMALIZED_COORDINATES = 2
+let literal HIP_TRSF_READ_AS_INTEGER = 1
+let literal HIP_TRSF_SRGB = 16
+let literal HIP_VERSION_BUILD_ID = 0
+let literal HIP_VERSION_MAJOR = 7
+let literal HIP_VERSION_MINOR = 2
+let literal HIP_VERSION_PATCH = 26043
+let literal HOST_NAME_MAX = 64
+let literal INT8_MIN = -128
+let literal INT_FAST8_MIN = -128
+let literal INT_LEAST8_MIN = -128
+let literal LOGIN_NAME_MAX = 256
+let literal MAX_CANON = 255
+let literal MAX_INPUT = 255
+let literal MB_LEN_MAX = 16
+let literal MQ_PRIO_MAX = 32768
+let literal NAME_MAX = 255
+let literal NGROUPS_MAX = 65536
+let literal PATH_MAX = 4096
+let literal PIPE_BUF = 4096
+let literal PTHREAD_KEYS_MAX = 1024
+let literal PTHREAD_STACK_MIN = 16384
+let literal RAND_MAX = 2147483647
+let literal RTSIG_MAX = 32
+let literal TTY_NAME_MAX = 32
+let literal WCONTINUED = 8
+let literal WEXITED = 4
+let literal WNOHANG = 1
+let literal WNOWAIT = 16777216
+let literal WSTOPPED = 2
+let literal WUNTRACED = 2
+let literal XATTR_LIST_MAX = 65536
+let literal XATTR_NAME_MAX = 255
+let literal XATTR_SIZE_MAX = 65536
+let literal hipArrayCubemap = 4
+let literal hipArrayDefault = 0
+let literal hipArrayLayered = 1
+let literal hipArraySurfaceLoadStore = 2
+let literal hipArrayTextureGather = 8
+let literal hipCooperativeLaunchMultiDeviceNoPostSync = 2
+let literal hipCooperativeLaunchMultiDeviceNoPreSync = 1
+let literal hipDeviceLmemResizeToMax = 16
+let literal hipDeviceMallocContiguous = 4
+let literal hipDeviceMallocDefault = 0
+let literal hipDeviceMallocFinegrained = 1
+let literal hipDeviceMallocUncached = 3
+let literal hipDeviceMapHost = 8
+let literal hipDeviceScheduleAuto = 0
+let literal hipDeviceScheduleBlockingSync = 4
+let literal hipDeviceScheduleMask = 7
+let literal hipDeviceScheduleSpin = 1
+let literal hipDeviceScheduleYield = 2
+let literal hipEnableDefault = 0
+let literal hipEnableLegacyStream = 1
+let literal hipEnablePerThreadDefaultStream = 2
+let literal hipEventBlockingSync = 1
+let literal hipEventDefault = 0
+let literal hipEventDisableSystemFence = 536870912
+let literal hipEventDisableTiming = 2
+let literal hipEventInterprocess = 4
+let literal hipEventRecordDefault = 0
+let literal hipEventRecordExternal = 1
+let literal hipEventReleaseToDevice = 1073741824
+let literal hipEventReleaseToSystem = 2147483648
+let literal hipEventWaitDefault = 0
+let literal hipEventWaitExternal = 1
+let literal hipExtAnyOrderLaunch = 1
+let literal hipExtHostRegisterCoarseGrained = 8
+let literal hipExtHostRegisterUncached = 2147483648
+let literal hipExternalMemoryDedicated = 1
+let literal hipGraphKernelNodePortDefault = 0
+let literal hipGraphKernelNodePortLaunchCompletion = 2
+let literal hipGraphKernelNodePortProgrammatic = 1
+let literal hipHostAllocDefault = 0
+let literal hipHostAllocMapped = 2
+let literal hipHostAllocPortable = 1
+let literal hipHostAllocWriteCombined = 4
+let literal hipHostMallocCoherent = 1073741824
+let literal hipHostMallocDefault = 0
+let literal hipHostMallocMapped = 2
+let literal hipHostMallocNonCoherent = 2147483648
+let literal hipHostMallocNumaUser = 536870912
+let literal hipHostMallocPortable = 1
+let literal hipHostMallocUncached = 268435456
+let literal hipHostMallocWriteCombined = 4
+let literal hipHostRegisterDefault = 0
+let literal hipHostRegisterIoMemory = 4
+let literal hipHostRegisterMapped = 2
+let literal hipHostRegisterPortable = 1
+let literal hipHostRegisterReadOnly = 8
+let literal hipIpcMemLazyEnablePeerAccess = 1
+let literal hipMallocSignalMemory = 2
+let literal hipMemAttachGlobal = 1
+let literal hipMemAttachHost = 2
+let literal hipMemAttachSingle = 4
+let literal hipOccupancyDefault = 0
+let literal hipOccupancyDisableCachingOverride = 1
+let literal hipStreamDefault = 0
+let literal hipStreamNonBlocking = 1
+let literal hipStreamWaitValueAnd = 2
+let literal hipStreamWaitValueEq = 1
+let literal hipStreamWaitValueGte = 0
+let literal hipStreamWaitValueNor = 3
+let literal hipTextureType1D = 1
+let literal hipTextureType1DLayered = 241
+let literal hipTextureType2D = 2
+let literal hipTextureType2DLayered = 242
+let literal hipTextureType3D = 3
+let literal hipTextureTypeCubemap = 12
+let literal hipTextureTypeCubemapLayered = 252

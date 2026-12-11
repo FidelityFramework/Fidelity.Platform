@@ -6,44 +6,34 @@ open Fidelity.Libc.Types
 open BAREWire.Descriptors
 
 /// POSIX error return floor (`-1`) for status and file-descriptor returning functions.
-[<Literal>]
-let PosixErrorReturnFloor : int = -1
+let literal PosixErrorReturnFloor : int = -1
 
 /// POSIX `MAP_FAILED = (void *)-1` failure sentinel for `mmap(2)` (two's-complement all-ones pointer word, never `0`/`NULL`).
-[<Literal>]
-let PosixMapFailedSentinel : int = -1
+let literal PosixMapFailedSentinel : int = -1
 
 /// POSIX status return ceiling (`0`) for functions returning `0` on success or `-1` on error.
-[<Literal>]
-let PosixStatusSuccessCeiling : int = 0
+let literal PosixStatusSuccessCeiling : int = 0
 
 /// POSIX 32-bit signed file-descriptor ceiling (`INT_MAX = 2147483647`).
-[<Literal>]
-let PosixFileDescriptorCeiling : int = 2147483647
+let literal PosixFileDescriptorCeiling : int = 2147483647
 
 /// Zero-based index of the first parameter (`0`).
-[<Literal>]
-let FirstParameterIndex : int = 0
+let literal FirstParameterIndex : int = 0
 
 /// LP64 pointer bit width (`64` bits on Linux x86-64).
-[<Literal>]
-let Lp64PointerBitWidth : int = 64
+let literal Lp64PointerBitWidth : int = 64
 
 /// LP64 `size_t` bit width (`64` bits on Linux x86-64).
-[<Literal>]
-let Lp64SizeTBitWidth : int = 64
+let literal Lp64SizeTBitWidth : int = 64
 
 /// LP64 `int` bit width (`32` bits on Linux x86-64).
-[<Literal>]
-let Lp64IntBitWidth : int = 32
+let literal Lp64IntBitWidth : int = 32
 
 /// LP64 `mode_t` bit width (`32` bits on Linux x86-64).
-[<Literal>]
-let Lp64ModeTBitWidth : int = 32
+let literal Lp64ModeTBitWidth : int = 32
 
 /// LP64 `__off_t` bit width (`64` bits signed file offset on Linux x86-64).
-[<Literal>]
-let Lp64OffTBitWidth : int = 64
+let literal Lp64OffTBitWidth : int = 64
 
 /// Map files or devices into memory. On failure, POSIX `mmap(2)` returns `MAP_FAILED = (void *)-1`
 /// (`PosixMapFailedSentinel`), not `NULL` (`0`); callers must check against `PosixMapFailedSentinel`

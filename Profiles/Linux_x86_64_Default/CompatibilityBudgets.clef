@@ -167,100 +167,76 @@ let heap: MemorySpace = {
 // ===========================================================================
 
 /// 64 KiB (16 pages at 4096-byte page granularity) budget per shared memory space.
-[<Literal>]
-let SharedSpaceCapacityBytes : int = 65536
+let literal SharedSpaceCapacityBytes : int = 65536
 
 /// Page alignment in bytes required by POSIX `mmap(2)` / `shm_open(3)` regions on x86-64.
-[<Literal>]
-let SharedPageAlignmentBytes : int = 4096
+let literal SharedPageAlignmentBytes : int = 4096
 
 /// Page allocation granularity in bytes for `mmap(2)` regions on x86-64.
-[<Literal>]
-let SharedPageGranularityBytes : int = 4096
+let literal SharedPageGranularityBytes : int = 4096
 
 /// Element byte width of one 32-byte 4-field 64-bit integer shared tensor tile descriptor.
-[<Literal>]
-let SharedTileElementSizeBytes : int = 32
+let literal SharedTileElementSizeBytes : int = 32
 
 /// Number of 32-byte tile elements per 4096-byte page-aligned shared buffer.
-[<Literal>]
-let SharedTileElementCount : int = 128
+let literal SharedTileElementCount : int = 128
 
 /// Total byte extent of one 4096-byte page-aligned shared buffer region.
-[<Literal>]
-let SharedTileByteExtent : int = 4096
+let literal SharedTileByteExtent : int = 4096
 
 /// Declared buffer schema capacity in bytes for one 4096-byte shared tensor tile buffer.
-[<Literal>]
-let SharedTileCapacityBytes : int = 4096
+let literal SharedTileCapacityBytes : int = 4096
 
 /// Natural System V AMD64 ABI alignment in bytes of a 64-bit integer field (`Repr.I64`).
-[<Literal>]
-let SharedTileAlignmentBytes : int = 8
+let literal SharedTileAlignmentBytes : int = 8
 
 /// Scalar element count (`1`) for each 64-bit field of a shared tensor tile record.
-[<Literal>]
-let SharedTileScalarFieldCount : int = 1
+let literal SharedTileScalarFieldCount : int = 1
 
 /// Byte offset (`0`) of the `Seq` field in a shared tensor tile record.
-[<Literal>]
-let SharedTileSeqOffsetBytes : int = 0
+let literal SharedTileSeqOffsetBytes : int = 0
 
 /// Byte offset (`8`) of the `Extent` field in a shared tensor tile record.
-[<Literal>]
-let SharedTileExtentOffsetBytes : int = 8
+let literal SharedTileExtentOffsetBytes : int = 8
 
 /// Byte offset (`16`) of the `Checksum` field in a shared tensor tile record.
-[<Literal>]
-let SharedTileChecksumOffsetBytes : int = 16
+let literal SharedTileChecksumOffsetBytes : int = 16
 
 /// Byte offset (`24`) of the `Flags` field in a shared tensor tile record.
-[<Literal>]
-let SharedTileFlagsOffsetBytes : int = 24
+let literal SharedTileFlagsOffsetBytes : int = 24
 
 /// Maximum valid zero-based element index (`SharedTileElementCount - 1`) in a 128-element tile buffer.
-[<Literal>]
-let SharedTileMaxElementIndex : int = 127
+let literal SharedTileMaxElementIndex : int = 127
 
 /// Region lifetime lexical depth in `MemorySpaceDescriptor` (`RegionLifetimeDepth <= LibraryRetentionDepth`).
-[<Literal>]
-let SharedRegionLifetimeDepth : int = 1
+let literal SharedRegionLifetimeDepth : int = 1
 
 /// Foreign library retention lexical depth in `MemorySpaceDescriptor`.
-[<Literal>]
-let SharedLibraryRetentionDepth : int = 2
+let literal SharedLibraryRetentionDepth : int = 2
 
 /// Lexical depth at which the shared region is mapped via `mmap` / `shm_open`.
-[<Literal>]
-let SharedPlacementMapDepth : int = 1
+let literal SharedPlacementMapDepth : int = 1
 
 /// Lexical depth of first read/write use of the mapped shared buffer.
-[<Literal>]
-let SharedPlacementFirstUseDepth : int = 2
+let literal SharedPlacementFirstUseDepth : int = 2
 
 /// Lexical depth of last read/write use of the mapped shared buffer before foreign retention ends.
-[<Literal>]
-let SharedPlacementLastUseDepth : int = 3
+let literal SharedPlacementLastUseDepth : int = 3
 
 /// Lexical depth at which foreign library retention of the shared buffer retires.
-[<Literal>]
-let SharedPlacementRetentionEndDepth : int = 4
+let literal SharedPlacementRetentionEndDepth : int = 4
 
 /// Lexical depth at which `munmap` releases the shared mapping (`UnmapDepth > LibraryRetentionEndDepth`).
-[<Literal>]
-let SharedPlacementUnmapDepth : int = 5
+let literal SharedPlacementUnmapDepth : int = 5
 
 /// Byte offset at the start of a shared memory space.
-[<Literal>]
-let SharedSpaceZeroOffset : int = 0
+let literal SharedSpaceZeroOffset : int = 0
 
 /// Sentinel delimiter value for fixed-framing buffers (`Framing.Fixed`).
-[<Literal>]
-let UnframedDelimiterSentinel : int = -1
+let literal UnframedDelimiterSentinel : int = -1
 
 /// Default slot index for unslotted buffer declarations.
-[<Literal>]
-let UnslottedBufferSlot : int = 0
+let literal UnslottedBufferSlot : int = 0
 
 /// Pointer-free 32-byte Clef record type for host shared-memory tensor tile views (`Fidelity.Platform.HostShared`).
 type SharedTensorTileHost = {

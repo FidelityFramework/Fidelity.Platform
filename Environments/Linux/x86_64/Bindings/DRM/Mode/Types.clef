@@ -4,8 +4,7 @@ module Fidelity.DRM.Mode.Types
 
 open Fidelity.DRM.Types
     /// Opaque handle wrapping a native pointer.
-[<Struct>]
-type drmModeAtomicReqPtr = {
+type drmModeAtomicReqPtr : struct = {
     Handle: nativeint
 }
 

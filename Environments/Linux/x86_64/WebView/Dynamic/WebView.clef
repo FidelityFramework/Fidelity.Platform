@@ -9,8 +9,7 @@ namespace Fidelity.Platform.WebView.Dynamic
 /// 3. Frontend HTML/JS loads in WebView
 /// 4. Frontend connects back via WebSocket
 /// 5. BAREWire protocol handles typed communication
-[<Struct>]
-type WebView = {
+type WebView : struct = {
     Window: nativeint
     Widget: nativeint
 }

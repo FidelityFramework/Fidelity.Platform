@@ -33,7 +33,7 @@ val sqlite3_busy_handler (arg0: CHandle<sqlite3>) ([<Callback(OpaqueHandle, Sint
 val sqlite3_busy_timeout (arg0: CHandle<sqlite3>) ([<Abi(Sint32)>] ms: int) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_open_v2", Ret = Sint32)>]
-val sqlite3_open_v2 ([<NullTerminated>] filename: string) ([<ByRef(WriteOnly)>] ppDb: option<CHandle<sqlite3>> array) ([<Abi(Sint32)>] flags: int) (zVfs: option<string>) : int
+val sqlite3_open_v2 ([<NullTerminated>] filename: string) (ppDb: outref<option<CHandle<sqlite3>> array>) ([<Abi(Sint32)>] flags: int) (zVfs: option<string>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_errcode", Ret = Sint32)>]
 val sqlite3_errcode (db: CHandle<sqlite3>) : int

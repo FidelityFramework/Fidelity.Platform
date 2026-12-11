@@ -25,14 +25,11 @@ type pthread_mutexattr_t = private | Opaque_pthread_mutexattr_t
 /// C struct `cpu_set_t`: layout measured (clang record layout dump).
 module cpu_set_t =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size = 128
+    let literal Size = 128
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment = 8
+    let literal Alignment = 8
     /// Offset of `__bits` in bytes (measured).
-    [<Literal>]
-    let __bitsOffset = 0
+    let literal __bitsOffset = 0
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : StructDescriptor =
         { Name = "cpu_set_t"
@@ -51,23 +48,18 @@ module cpu_set_t =
 
 /// Storage for C typedef `pthread_t`; width declared: unsigned long under LP64.
 module pthread_t =
-    [<Literal>]
-    let Size = 8
-    [<Literal>]
-    let Alignment = 8
+    let literal Size = 8
+    let literal Alignment = 8
 
 
 /// C union `pthread_mutex_t`: layout measured (clang record layout dump).
 module pthread_mutex_t =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size = 40
+    let literal Size = 40
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment = 8
+    let literal Alignment = 8
     /// Offset of `Storage` in bytes (measured).
-    [<Literal>]
-    let StorageOffset = 0
+    let literal StorageOffset = 0
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : StructDescriptor =
         { Name = "pthread_mutex_t"
@@ -87,14 +79,11 @@ module pthread_mutex_t =
 /// C union `pthread_cond_t`: layout measured (clang record layout dump).
 module pthread_cond_t =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size = 48
+    let literal Size = 48
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment = 8
+    let literal Alignment = 8
     /// Offset of `Storage` in bytes (measured).
-    [<Literal>]
-    let StorageOffset = 0
+    let literal StorageOffset = 0
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : StructDescriptor =
         { Name = "pthread_cond_t"
@@ -112,9 +101,6 @@ module pthread_cond_t =
 
 
 // Macro constants
-[<Literal>]
-let PTHREAD_ATTR_NO_SIGMASK_NP = -1
-[<Literal>]
-let PTHREAD_BARRIER_SERIAL_THREAD = -1
-[<Literal>]
-let PTHREAD_ONCE_INIT = 0
+let literal PTHREAD_ATTR_NO_SIGMASK_NP = -1
+let literal PTHREAD_BARRIER_SERIAL_THREAD = -1
+let literal PTHREAD_ONCE_INIT = 0
