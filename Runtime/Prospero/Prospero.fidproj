@@ -1,0 +1,24 @@
+# Pure-NTU Clef Prospero supervision control plane
+# Authoritative specs: clef-lang-spec/spec/prospero-supervision.md,
+#                      spec/platform-bindings.md (PlatformAsync Quiescence Boundary),
+#                      spec/scheduler-contract.md §9
+# Mechanized proofs: ClefSpec.Semantics.Prospero, ClefSpec.Semantics.Split32Seqlock
+
+[package]
+name = "Fidelity.Platform.Prospero"
+version = "0.1.0"
+description = "Pure Prospero control-plane step, two-stage quiescence, restart intensity, and Split32Seqlock telemetry ring over the 3-op PlatformAsync boundary."
+
+[compilation]
+target = "library"
+
+[dependencies]
+BAREWire = { path = "../../../BAREWire/clef/BAREWire.fidproj" }
+
+[build]
+output = "prospero"
+output_kind = "library"
+sources = [
+    "../../Contracts/PlatformAsync.clef",
+    "ControlPlane.clef"
+]

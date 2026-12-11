@@ -1,0 +1,795 @@
+module Fidelity.Platform.Runtime.Prospero.ControlPlane
+
+open Clef.SI
+open Fidelity.Platform.Contracts.PlatformAsync
+open BAREWire.ActorDescriptors
+
+// Prospero non-blocking supervision control plane
+// (clef-lang-spec/spec/prospero-supervision.md §§2-9; scheduler-contract.md §9).
+// Every closed union, the per-slot step `prosperoStep`, generation saturation, the
+// dual-handle staleness check and two-stage quiescence mirror ClefSpec.Semantics.Prospero
+// case for case; the telemetry carrier mirrors ClefSpec.Semantics.Split32Seqlock.
+// Pure NTU Clef: `Slot`, `Gen` and every discriminant are `Selected`-width `int`.
+
+// ---------------------------------------------------------------------------
+// §2 Closed lifecycle vocabulary (declaration order = Rocq Inductive order)
+// ---------------------------------------------------------------------------
+
+let literal MAX_GEN = 65535
+
+/// Lifecycle state of a supervised slot.
+type SlotState : struct =
+    | SlotVacant          // no incarnation; zero state
+    | SlotInitializing    // incarnation constructed, first turn not yet admitted
+    | SlotActive          // admitting and dispatching turns
+    | SlotQuarantined     // two-stage quiescence in progress (§7)
+    | SlotDown            // quiesced; awaiting a supervisor directive
+    | SlotRetired         // permanent; never reused in this boot epoch
+
+/// Requested stop severity, a monotone lattice in declaration order.
+type StopSeverity : struct =
+    | StopUnrequested
+    | StopGraceful
+    | StopBudgetFault
+    | StopEscalatedKill
+
+/// The terminal outcome of one incarnation. Write-once and exclusive.
+type IncarnationFate : struct =
+    | FatePending
+    | FateCompleted
+    | FateCrashed
+    | FateBudgetFault
+    | FateStopped
+
+/// Why a synchronous call returned no reply.
+type RpcFault : struct =
+    | RpcTimeout
+    | RpcCalleeCrashed
+    | RpcCalleeStopped
+    | RpcBudgetFault
+    | RpcAdmissionRefused
+
+/// As RpcFault, returning ownership of the unconsumed request to the caller.
+type RpcOwnedFault<'Req> : struct =
+    | RpcOwnedTimeout of 'Req
+    | RpcOwnedCalleeCrashed of 'Req
+    | RpcOwnedCalleeStopped of 'Req
+    | RpcOwnedBudgetFault of 'Req
+    | RpcOwnedAdmissionRefused of 'Req
+
+type RestartStrategy : struct =
+    | OneForOne
+    | OneForAll
+    | RestForOne
+    | Temporary
+
+type SupervisorDirective : struct =
+    | DirRestart
+    | DirStop
+    | DirEscalate
+    | DirRetire
+
+/// Kinds recorded in the bounded control-plane event record (Scheduler Contract §9).
+type ControlEventKind : struct =
+    | EvtTurnFault
+    | EvtBudgetFault
+    | EvtRestart
+    | EvtRetire
+    | EvtEscalate
+    | EvtQuarantine
+    | EvtAdmissionRefused
+    | EvtBootReset
+
+// CancelResult (QuiescedNow | CancelPending), the ninth §2 union, is declared once by the
+// boundary contract Fidelity.Platform.Contracts.PlatformAsync (opened above) so the
+// control plane and every adapter share a single declaration.
+
+/// `RpcOwnedFault` erases to `RpcFault` case for case, returning the request
+/// (Rocq `owned_fault_kind`).
+let ownedFaultKind (f: RpcOwnedFault<'Req>) : RpcFault * 'Req =
+    match f with
+    | RpcOwnedTimeout r -> (RpcTimeout, r)
+    | RpcOwnedCalleeCrashed r -> (RpcCalleeCrashed, r)
+    | RpcOwnedCalleeStopped r -> (RpcCalleeStopped, r)
+    | RpcOwnedBudgetFault r -> (RpcBudgetFault, r)
+    | RpcOwnedAdmissionRefused r -> (RpcAdmissionRefused, r)
+
+// ---------------------------------------------------------------------------
+// §3 Dual handles (non-ZeroInhabited: BootEpoch >= 1)
+// ---------------------------------------------------------------------------
+
+/// Slot-stable: names a supervised position. Survives restarts.
+type ActorRef<'Msg> : struct = {
+    BootEpoch : int
+    Slot      : int
+} invariant (BootEpoch >= 1 && Slot >= 0)
+
+/// Incarnation-pinned: names one incarnation of a slot. Invalidated by restart.
+type IncarnationToken : struct = {
+    BootEpoch : int
+    Slot      : int
+    Gen       : int
+} invariant (BootEpoch >= 1 && Slot >= 0 && Gen >= 0)
+
+/// BAREWire boundary projections (§4: the width resolves only at this boundary).
+let actorRefToWire (r: ActorRef<'Msg>) : ActorRefWire =
+    { BootEpoch = r.BootEpoch; Slot = r.Slot }
+
+let tokenToWire (t: IncarnationToken) : IncarnationTokenWire =
+    { BootEpoch = t.BootEpoch; Slot = t.Slot; Gen = t.Gen }
+
+// ---------------------------------------------------------------------------
+// §5 Control-plane layout
+// ---------------------------------------------------------------------------
+
+/// Packed per-slot header; every field is statically bounded (§4, §6).
+type SlotHeader : struct(layout = BitPacked) = {
+    State    : SlotState
+    Severity : StopSeverity
+    Fate     : IncarnationFate
+    Gen      : int
+} invariant (0 <= Gen && Gen <= MAX_GEN)
+
+/// One structure-of-arrays per supervision domain, outside every actor arena. The type
+/// invariant is an erased header-only CT_TYPE_INVARIANT: equal column lengths and
+/// header/mailbox disjointness. `View.sameLength5` is the five-column instance of the
+/// spec's `View.sameLengthN [ ... ]` (Clef.Core.StructOfArrays ships arity 2..6).
+type ControlPlane : structOfArrays(alignment = CacheLine), noCopy = {
+    Header        : View<SlotHeader>
+    RestartCount  : View<int>
+    WindowStart   : View<int<ms>>
+    TeardownCount : View<int>
+    Mailbox       : View<int>
+} invariant (View.sameLength5 Header RestartCount WindowStart TeardownCount Mailbox
+             && View.disjoint Header Mailbox)
+
+/// Pure specification-form view of one slot (Rocq `SlotCtl`).
+type SlotCtl : struct = {
+    Epoch      : int               // current BootEpoch
+    State      : SlotState
+    Severity   : StopSeverity
+    Fate       : IncarnationFate
+    Gen        : int
+    Teardown   : int               // teardownCount: armed external ResumptionEdges
+    ExecActive : bool              // a DCont turn is between dispatch and its next cut
+} invariant (Epoch >= 1 && 0 <= Gen && Gen <= MAX_GEN && Teardown >= 0)
+
+/// Packed header projection of a slot.
+let headerOf (s: SlotCtl) : SlotHeader =
+    { State = s.State; Severity = s.Severity; Fate = s.Fate; Gen = s.Gen }
+
+// ---------------------------------------------------------------------------
+// §2 rule 1: StopSeverity monotone join
+// ---------------------------------------------------------------------------
+
+let severityRank (s: StopSeverity) : int =
+    ensure fun r -> 0 <= r && r <= 3
+    match s with
+    | StopUnrequested -> 0
+    | StopGraceful -> 1
+    | StopBudgetFault -> 2
+    | StopEscalatedKill -> 3
+
+let severityLe (a: StopSeverity) (b: StopSeverity) : bool =
+    severityRank a <= severityRank b
+
+/// Join = maximum in declaration order: the higher-ranked operand wins, and a
+/// lower-or-equal request is a no-op (Rocq `prospero_severity_monotone`).
+let severityJoin (cur: StopSeverity) (req: StopSeverity) : StopSeverity =
+    ensure fun j -> severityRank j = severityRank cur || severityRank j = severityRank req
+    if severityRank cur < severityRank req then req else cur
+
+// ---------------------------------------------------------------------------
+// §2 rule 2: IncarnationFate write-once first-claim
+// ---------------------------------------------------------------------------
+
+let fateRank (f: IncarnationFate) : int =
+    ensure fun r -> 0 <= r && r <= 4
+    match f with
+    | FatePending -> 0
+    | FateCompleted -> 1
+    | FateCrashed -> 2
+    | FateBudgetFault -> 3
+    | FateStopped -> 4
+
+/// Result of one first-claim on an incarnation's fate.
+type FateClaim : struct = {
+    Fate : IncarnationFate     // the fate after the claim (the winner's, for a loser)
+    Won  : bool
+}
+
+/// Single atomic first-claim (Rocq `prospero_fate_exclusive`): a claim wins only against
+/// `FatePending` with a decided proposal, and writes the proposal; every other claim loses
+/// and observes the current fate unchanged, so a decided fate is never overwritten.
+let claimFate (cur: IncarnationFate) (proposed: IncarnationFate) : FateClaim =
+    ensure fun c -> (c.Won = true && fateRank c.Fate = fateRank proposed) || (c.Won = false && fateRank c.Fate = fateRank cur)
+    let lose = { Fate = cur; Won = false }
+    match cur with
+    | FatePending ->
+        (match proposed with
+         | FatePending -> lose
+         | _ -> { Fate = proposed; Won = true })
+    | _ -> lose
+
+// ---------------------------------------------------------------------------
+// §2 rule 4: the closed admitted SlotState transition table
+// ---------------------------------------------------------------------------
+
+/// SlotState ranks in declaration order (`slotStateRank`).
+let literal SLOT_RANK_VACANT = 0
+let literal SLOT_RANK_INITIALIZING = 1
+let literal SLOT_RANK_ACTIVE = 2
+let literal SLOT_RANK_QUARANTINED = 3
+let literal SLOT_RANK_DOWN = 4
+let literal SLOT_RANK_RETIRED = 5
+
+let slotStateRank (st: SlotState) : int =
+    ensure fun r -> SLOT_RANK_VACANT <= r && r <= SLOT_RANK_RETIRED
+    match st with
+    | SlotVacant -> SLOT_RANK_VACANT
+    | SlotInitializing -> SLOT_RANK_INITIALIZING
+    | SlotActive -> SLOT_RANK_ACTIVE
+    | SlotQuarantined -> SLOT_RANK_QUARANTINED
+    | SlotDown -> SLOT_RANK_DOWN
+    | SlotRetired -> SLOT_RANK_RETIRED
+
+let slotTransitionAdmitted (from: SlotState) (into: SlotState) : bool =
+    match from, into with
+    | SlotVacant, SlotInitializing -> true
+    | SlotInitializing, SlotActive -> true
+    | SlotActive, SlotQuarantined -> true
+    | SlotInitializing, SlotQuarantined -> true
+    | SlotQuarantined, SlotDown -> true
+    | SlotQuarantined, SlotInitializing -> true
+    | SlotQuarantined, SlotRetired -> true
+    | SlotDown, SlotInitializing -> true
+    | SlotDown, SlotRetired -> true
+    | _, _ -> false
+
+let isRetired (st: SlotState) : bool =
+    match st with
+    | SlotRetired -> true
+    | _ -> false
+
+// ---------------------------------------------------------------------------
+// §3 Dual-handle (BootEpoch, Slot, Gen) staleness check
+// ---------------------------------------------------------------------------
+
+/// Rocq `is_live_incarnation_state`: an incarnation is live, and so addressable by an
+/// `IncarnationToken`, only in SlotInitializing, SlotActive or SlotQuarantined.
+let isLiveIncarnationState (st: SlotState) : bool =
+    match st with
+    | SlotInitializing -> true
+    | SlotActive -> true
+    | SlotQuarantined -> true
+    | SlotVacant -> false
+    | SlotDown -> false
+    | SlotRetired -> false
+
+/// Rocq `token_is_current`: the slot hosts a live incarnation, the token's BootEpoch is
+/// strictly positive, and (BootEpoch, Slot, Gen) all match. A token addressing a vacant,
+/// down or retired slot is rejected whatever its tuple (`prospero_token_rejected_not_live`).
+let tokenMatchesSlot (t: IncarnationToken) (slot: int) (s: SlotCtl) : bool =
+    isLiveIncarnationState s.State && t.BootEpoch >= 1
+    && t.BootEpoch = s.Epoch && t.Slot = slot && t.Gen = s.Gen
+
+/// Rocq `is_addressable_state`: every state but SlotVacant and SlotRetired.
+let isAddressableState (st: SlotState) : bool =
+    match st with
+    | SlotRetired -> false
+    | SlotVacant -> false
+    | _ -> true
+
+/// Rocq `actor_ref_valid`: an `ActorRef` names (BootEpoch, Slot) only, so it survives every
+/// non-saturating restart (`actor_ref_survives_restart`) while the prior incarnation's
+/// tokens are invalidated.
+let actorRefValid (r: ActorRef<'Msg>) (curEpoch: int) (slot: int) (s: SlotCtl) : bool =
+    isAddressableState s.State && r.BootEpoch >= 1
+    && r.BootEpoch = curEpoch && r.Slot = slot
+
+/// Rocq `apply_bound_effect`: a token-bound effect applies iff current; otherwise it is
+/// dropped and counted. Returns (next slot, dropped count).
+let applyBoundEffect (t: IncarnationToken) (slot: int) (eff: SlotCtl -> SlotCtl) (s: SlotCtl) (dropped: int) : SlotCtl * int =
+    require (dropped >= 0)
+    if tokenMatchesSlot t slot s then (eff s, dropped) else (s, dropped + 1)
+
+// ---------------------------------------------------------------------------
+// §7 Two-stage non-blocking quiescence
+// ---------------------------------------------------------------------------
+
+/// Both stages complete: no turn executing and teardownCount = 0
+/// (Rocq `quiescence_complete`).
+let canLeaveQuarantine (execActive: bool) (teardown: int) : bool =
+    require (teardown >= 0)
+    ensure fun ok -> ok = false || teardown = 0
+    if execActive then false
+    elif teardown = 0 then true
+    else false
+
+let quiescenceComplete (s: SlotCtl) : bool =
+    canLeaveQuarantine s.ExecActive s.Teardown
+
+// ---------------------------------------------------------------------------
+// §6 Generation saturation
+// ---------------------------------------------------------------------------
+
+/// A fresh incarnation of the slot at generation `gen`: no stop requested, fate pending,
+/// no armed edges, no executing turn.
+let freshIncarnation (s: SlotCtl) (gen: int) : SlotCtl =
+    require (0 <= gen && gen <= MAX_GEN && s.Epoch >= 1)
+    ensure fun t -> t.Epoch = s.Epoch && t.Gen = gen && t.Teardown = 0
+    ensure fun t -> slotStateRank t.State = slotStateRank SlotInitializing && fateRank t.Fate = fateRank FatePending
+    { s with State = SlotInitializing; Severity = StopUnrequested; Fate = FatePending; Gen = gen; Teardown = 0; ExecActive = false }
+
+/// Rocq `restart_slot`: a restart at gen >= maxGen saturates to permanent SlotRetired;
+/// Gen is never wrapped to a value a live token may hold (`prospero_gen_monotone`,
+/// `prospero_gen_bounded`).
+let restartSlot (maxGen: int) (s: SlotCtl) : SlotCtl =
+    require (0 <= maxGen && maxGen <= MAX_GEN && s.Epoch >= 1 && 0 <= s.Gen && s.Gen <= MAX_GEN && s.Teardown >= 0)
+    ensure fun t -> t.Epoch = s.Epoch && t.Teardown >= 0 && t.Teardown <= s.Teardown && 0 <= t.Gen && t.Gen <= MAX_GEN
+    ensure fun t -> (maxGen <= s.Gen && slotStateRank t.State = slotStateRank SlotRetired && t.Gen = s.Gen && t.Teardown = s.Teardown)
+                    || (s.Gen < maxGen && slotStateRank t.State = slotStateRank SlotInitializing && t.Gen = s.Gen + 1
+                        && t.Gen <= maxGen && t.Teardown = 0 && fateRank t.Fate = fateRank FatePending)
+    if maxGen <= s.Gen then { s with State = SlotRetired }
+    else { s with State = SlotInitializing; Severity = StopUnrequested; Fate = FatePending; Gen = s.Gen + 1; Teardown = 0; ExecActive = false }
+
+// ---------------------------------------------------------------------------
+// §6 / §9 OTP sliding-window restart intensity (RFC 0011 durations)
+// ---------------------------------------------------------------------------
+
+/// Restart count within the current window. Zero-filled storage is a valid empty window.
+type RestartWindow : struct = {
+    WindowStart  : int<ms>
+    RestartCount : int
+} invariant (RestartCount >= 0)
+
+let directiveRank (d: SupervisorDirective) : int =
+    ensure fun r -> 0 <= r && r <= 3
+    match d with
+    | DirRestart -> 0
+    | DirStop -> 1
+    | DirEscalate -> 2
+    | DirRetire -> 3
+
+/// One restart-intensity decision and the window it leaves behind.
+type RestartDecision : struct = {
+    Directive    : SupervisorDirective
+    WindowStart  : int<ms>
+    RestartCount : int
+} invariant (RestartCount >= 0)
+
+/// Admit or escalate one restart at `now`. An empty window (`RestartCount = 0`) or an
+/// expired one (`now - WindowStart >= windowMs`) is reopened at `now` with this restart as
+/// its first; otherwise the restart is counted in the open window, and the restart that
+/// would exceed `maxRestarts` escalates with the window unchanged. A clock that runs
+/// backwards against an open window, or a non-positive `windowMs`, escalates.
+let admitRestart (now: int<ms>) (windowMs: int<ms>) (maxRestarts: int) (w: RestartWindow) : RestartDecision =
+    require (maxRestarts >= 1 && w.RestartCount >= 0)
+    ensure fun d -> (directiveRank d.Directive = directiveRank DirRestart && 1 <= d.RestartCount && d.RestartCount <= maxRestarts)
+                    || (directiveRank d.Directive = directiveRank DirEscalate && d.RestartCount = w.RestartCount && d.WindowStart = w.WindowStart)
+    ensure fun d -> w.RestartCount <> 0
+                    || (directiveRank d.Directive = directiveRank DirRestart && d.RestartCount = 1 && d.WindowStart = now)
+    ensure fun d -> w.RestartCount < maxRestarts || directiveRank d.Directive = directiveRank DirEscalate
+                    || (d.WindowStart = now && d.RestartCount = 1)
+    let escalate = { Directive = DirEscalate; WindowStart = w.WindowStart; RestartCount = w.RestartCount }
+    let opened = { Directive = DirRestart; WindowStart = now; RestartCount = 1 }
+    let elapsed = int (now - w.WindowStart)
+    let span = int windowMs
+    if w.RestartCount = 0 then opened
+    elif span < 1 then escalate
+    elif elapsed < 0 then escalate
+    elif elapsed >= span then opened
+    elif w.RestartCount < maxRestarts then { Directive = DirRestart; WindowStart = w.WindowStart; RestartCount = w.RestartCount + 1 }
+    else escalate
+
+/// Directive under a strategy: Temporary never restarts (DirStop leads to SlotRetired).
+let superviseDirective (strategy: RestartStrategy) (now: int<ms>) (windowMs: int<ms>) (maxRestarts: int) (w: RestartWindow) : RestartDecision =
+    require (maxRestarts >= 1 && w.RestartCount >= 0)
+    match strategy with
+    | Temporary -> { Directive = DirStop; WindowStart = w.WindowStart; RestartCount = w.RestartCount }
+    | _ -> admitRestart now windowMs maxRestarts w
+
+let directiveEventKind (d: SupervisorDirective) : ControlEventKind =
+    match d with
+    | DirRestart -> EvtRestart
+    | DirStop -> EvtRetire
+    | DirEscalate -> EvtEscalate
+    | DirRetire -> EvtRetire
+
+// ---------------------------------------------------------------------------
+// §5 The pure Prospero step (Rocq `prospero_step`)
+// ---------------------------------------------------------------------------
+
+type ControlEvent : struct =
+    | EvSpawn
+    | EvFirstTurn
+    | EvInitFault
+    | EvTurnBegin
+    | EvTurnCut                               // stage 1: running turn reached its next cut
+    | EvFateClaim of IncarnationFate
+    | EvStopRequest of StopSeverity
+    | EvSubmit                                // PlatformAsync.submit
+    | EvCancel of CancelResult                // PlatformAsync.cancel
+    | EvOnComplete                            // PlatformAsync.onComplete
+    | EvQuiesced
+    | EvDirective of SupervisorDirective * RestartStrategy
+
+/// `controlEventRank` of `EvOnComplete`.
+let literal ON_COMPLETE_RANK = 9
+
+let controlEventRank (ev: ControlEvent) : int =
+    ensure fun r -> 0 <= r && r <= 11
+    match ev with
+    | EvSpawn -> 0
+    | EvFirstTurn -> 1
+    | EvInitFault -> 2
+    | EvTurnBegin -> 3
+    | EvTurnCut -> 4
+    | EvFateClaim _ -> 5
+    | EvStopRequest _ -> 6
+    | EvSubmit -> 7
+    | EvCancel _ -> 8
+    | EvOnComplete -> ON_COMPLETE_RANK
+    | EvQuiesced -> 10
+    | EvDirective _ -> 11
+
+let isTemporary (strategy: RestartStrategy) : bool =
+    match strategy with
+    | Temporary -> true
+    | _ -> false
+
+let stepInitializing (ev: ControlEvent) (s: SlotCtl) : SlotCtl =
+    require (s.Epoch >= 1 && 0 <= s.Gen && s.Gen <= MAX_GEN && s.Teardown >= 0)
+    ensure fun t -> t.Epoch = s.Epoch && t.Gen = s.Gen && t.Teardown >= s.Teardown && t.Teardown - s.Teardown <= 1
+    match ev with
+    | EvFirstTurn ->
+        // A stop requested during initialization pre-empts activation (§2 Init -> Quarantined).
+        if 0 < severityRank s.Severity then { s with State = SlotQuarantined; ExecActive = false }
+        else { s with State = SlotActive }
+    | EvInitFault ->
+        let c = claimFate s.Fate FateCrashed
+        { s with Fate = c.Fate; State = SlotQuarantined }
+    | EvSubmit -> { s with Teardown = s.Teardown + 1 }
+    | EvStopRequest sv ->
+        let joined = severityJoin s.Severity sv
+        { s with Severity = joined }
+    | _ -> s
+
+let stepActive (ev: ControlEvent) (s: SlotCtl) : SlotCtl =
+    require (s.Epoch >= 1 && 0 <= s.Gen && s.Gen <= MAX_GEN && s.Teardown >= 0)
+    ensure fun t -> t.Epoch = s.Epoch && t.Gen = s.Gen && t.Teardown >= s.Teardown && t.Teardown - s.Teardown <= 1
+    match ev with
+    | EvTurnBegin -> { s with ExecActive = true }
+    | EvTurnCut -> { s with ExecActive = false }
+    | EvSubmit -> { s with Teardown = s.Teardown + 1 }
+    | EvFateClaim f ->
+        let c = claimFate s.Fate f
+        if c.Won then { s with Fate = c.Fate; State = SlotQuarantined } else s
+    | EvStopRequest sv ->
+        let joined = severityJoin s.Severity sv
+        if 0 < severityRank joined then { s with Severity = joined; State = SlotQuarantined } else s
+    | _ -> s
+
+/// The quarantined step. Nothing leaves SlotQuarantined unless both stages of §7 are
+/// complete: no turn executing and teardownCount = 0 (`prospero_quarantine_exit_quiesced`).
+let stepQuarantined (maxGen: int) (ev: ControlEvent) (s: SlotCtl) : SlotCtl =
+    require (0 <= maxGen && maxGen <= MAX_GEN && s.Epoch >= 1 && 0 <= s.Gen && s.Gen <= MAX_GEN && s.Teardown >= 0)
+    require (slotStateRank s.State = slotStateRank SlotQuarantined)
+    ensure fun t -> t.Epoch = s.Epoch && t.Teardown >= 0 && t.Teardown <= s.Teardown && 0 <= t.Gen && t.Gen <= MAX_GEN
+    ensure fun t -> slotStateRank t.State = slotStateRank s.State || s.Teardown = 0
+    match ev with
+    | EvTurnCut -> { s with ExecActive = false }
+    | EvCancel r ->
+        (match r with
+         | QuiescedNow -> if s.Teardown >= 1 then { s with Teardown = s.Teardown - 1 } else s
+         | CancelPending -> s)
+    | EvFateClaim f ->
+        let c = claimFate s.Fate f
+        { s with Fate = c.Fate }
+    | EvStopRequest sv ->
+        let joined = severityJoin s.Severity sv
+        { s with Severity = joined }
+    | EvQuiesced ->
+        if s.Teardown = 0 then (if s.ExecActive then s else { s with State = SlotDown }) else s
+    | EvDirective (d, strategy) ->
+        if s.Teardown = 0 then
+            (if s.ExecActive then s
+             else
+                 match d with
+                 | DirRestart -> if isTemporary strategy then s else restartSlot maxGen s
+                 | DirRetire -> { s with State = SlotRetired }
+                 | _ -> s)
+        else s
+    | _ -> s
+
+let stepDown (maxGen: int) (ev: ControlEvent) (s: SlotCtl) : SlotCtl =
+    require (0 <= maxGen && maxGen <= MAX_GEN && s.Epoch >= 1 && 0 <= s.Gen && s.Gen <= MAX_GEN && s.Teardown >= 0)
+    ensure fun t -> t.Epoch = s.Epoch && t.Teardown >= 0 && t.Teardown <= s.Teardown && 0 <= t.Gen && t.Gen <= MAX_GEN
+    match ev with
+    | EvDirective (d, strategy) ->
+        (match d with
+         | DirRestart -> if isTemporary strategy then s else restartSlot maxGen s
+         | DirRetire -> { s with State = SlotRetired }
+         | DirStop -> if isTemporary strategy then { s with State = SlotRetired } else s
+         | DirEscalate -> s)
+    | _ -> s
+
+/// Step core dispatched on the slot-state rank `sr` and event rank `er`. Its contract is
+/// stated over those ranks: SlotRetired is absorbing; an `onComplete` decrements
+/// teardownCount (floored at zero) in every live state (SlotInitializing, SlotActive,
+/// SlotQuarantined) and is inert in SlotVacant, SlotDown and SlotRetired
+/// (`prospero_oncomplete_decrements_live`, `prospero_oncomplete_post_quiescence_inert`);
+/// SlotQuarantined is stepped by `stepQuarantined`, whose contract keeps the slot
+/// quarantined until teardownCount = 0 (`prospero_quarantine_exit_quiesced`).
+let prosperoStepRanked (sr: int) (er: int) (maxGen: int) (ev: ControlEvent) (s: SlotCtl) : SlotCtl =
+    require (sr = slotStateRank s.State && er = controlEventRank ev)
+    require (0 <= maxGen && maxGen <= MAX_GEN && s.Epoch >= 1 && 0 <= s.Gen && s.Gen <= MAX_GEN && s.Teardown >= 0)
+    ensure fun t -> t.Epoch = s.Epoch && t.Teardown >= 0 && 0 <= t.Gen && t.Gen <= MAX_GEN
+    ensure fun t -> sr <> SLOT_RANK_RETIRED || (t.Gen = s.Gen && t.Teardown = s.Teardown)
+    ensure fun t -> er <> ON_COMPLETE_RANK || sr < SLOT_RANK_INITIALIZING || sr > SLOT_RANK_QUARANTINED
+                    || s.Teardown = 0 || t.Teardown = s.Teardown - 1
+    ensure fun t -> er <> ON_COMPLETE_RANK || sr < SLOT_RANK_INITIALIZING || sr > SLOT_RANK_QUARANTINED
+                    || s.Teardown >= 1 || t.Teardown = 0
+    ensure fun t -> er <> ON_COMPLETE_RANK || (SLOT_RANK_INITIALIZING <= sr && sr <= SLOT_RANK_QUARANTINED)
+                    || t.Teardown = s.Teardown
+    if sr = SLOT_RANK_RETIRED then { s with Teardown = s.Teardown }   // absorbing: the slot is returned unchanged
+    elif er = ON_COMPLETE_RANK then
+        if sr < SLOT_RANK_INITIALIZING then s                     // SlotVacant: inert
+        elif sr > SLOT_RANK_QUARANTINED then s                    // SlotDown: inert
+        elif s.Teardown >= 1 then { s with Teardown = s.Teardown - 1 }
+        else { s with Teardown = 0 }                              // Nat.pred floor
+    elif sr = SLOT_RANK_VACANT then
+        (match ev with
+         | EvSpawn -> freshIncarnation s s.Gen
+         | _ -> s)
+    elif sr = SLOT_RANK_INITIALIZING then stepInitializing ev s
+    elif sr = SLOT_RANK_ACTIVE then stepActive ev s
+    elif sr = SLOT_RANK_QUARANTINED then stepQuarantined maxGen ev s
+    else stepDown maxGen ev s
+
+/// The control-plane step over one slot (§5 rule 5, specification form): pure,
+/// non-blocking, allocation-free. Dispatches through `prosperoStepRanked`, whose contract
+/// carries the per-state guarantees.
+let prosperoStep (maxGen: int) (ev: ControlEvent) (s: SlotCtl) : SlotCtl =
+    require (0 <= maxGen && maxGen <= MAX_GEN && s.Epoch >= 1 && 0 <= s.Gen && s.Gen <= MAX_GEN && s.Teardown >= 0)
+    ensure fun t -> t.Epoch = s.Epoch && t.Teardown >= 0 && 0 <= t.Gen && t.Gen <= MAX_GEN
+    prosperoStepRanked (slotStateRank s.State) (controlEventRank ev) maxGen ev s
+
+/// Rocq `prospero_run`: fold of the step over a source sequence.
+let prosperoRun (maxGen: int) (events: ControlEvent array) (s: SlotCtl) : SlotCtl =
+    require (0 <= maxGen && maxGen <= MAX_GEN && s.Epoch >= 1 && 0 <= s.Gen && s.Gen <= MAX_GEN && s.Teardown >= 0)
+    let n = events.Length
+    let mutable acc = s
+    let mutable i = 0
+    while i < n do
+        invariant (0 <= i && i <= n && acc.Epoch >= 1 && 0 <= acc.Gen && acc.Gen <= MAX_GEN && acc.Teardown >= 0)
+        decreases (n - i)
+        acc <- prosperoStep maxGen events.[i] acc
+        i <- i + 1
+    acc
+
+/// Rocq `slot_accepts_sends` (§8): reserve is refused outside SlotActive / SlotInitializing.
+let slotAcceptsSends (st: SlotState) : bool =
+    match st with
+    | SlotActive -> true
+    | SlotInitializing -> true
+    | _ -> false
+
+// ---------------------------------------------------------------------------
+// §5 In-place structure-of-arrays step over the ControlPlane columns
+// ---------------------------------------------------------------------------
+
+/// Outcome of one in-place control-plane step.
+type ControlPlaneStep : struct = {
+    Escalate : bool    // a DirRestart was refused by restart intensity: the parent must act
+    State    : SlotState
+    Gen      : int
+    Teardown : int
+} invariant (0 <= Gen && Gen <= MAX_GEN && Teardown >= 0)
+
+/// Writes the stepped slot `t` back into its columns. On entering SlotRetired the slot's
+/// `Mailbox` binding is cleared, so a retired slot admits no further sends.
+let writeBackSlot (slot: int) (s: SlotCtl) (t: SlotCtl) (escalate: bool) (cp: ControlPlane) : ControlPlaneStep =
+    require (0 <= slot && slot < cp.Header.Length && cp.TeardownCount.Length = cp.Header.Length
+             && cp.Mailbox.Length = cp.Header.Length)
+    require (0 <= t.Gen && t.Gen <= MAX_GEN && t.Teardown >= 0)
+    ensure fun q -> q.Gen = t.Gen && q.Teardown = t.Teardown
+    cp.Header.[slot] <- headerOf t
+    cp.TeardownCount.[slot] <- t.Teardown
+    if slotStateRank t.State = SLOT_RANK_RETIRED && slotStateRank s.State <> SLOT_RANK_RETIRED then
+        cp.Mailbox.[slot] <- 0
+    { Escalate = escalate; State = t.State; Gen = t.Gen; Teardown = t.Teardown }
+
+/// Advances slot `slot` of the domain's control plane by one event, in place under
+/// `noCopy` (§5 rule 5): the slot is read out of the `Header` and `TeardownCount` columns,
+/// stepped by `prosperoStep` and written back (`writeBackSlot`). A `DirRestart` for a
+/// non-Temporary child is first put through restart-intensity admission (`admitRestart`)
+/// against the `RestartCount` / `WindowStart` columns: an admitted restart is applied and
+/// the window columns advance only when the slot actually restarted; a refused restart
+/// leaves the slot unchanged and is reported as `Escalate = true`. A Temporary child never
+/// restarts (Rocq `is_temporary`); its supervisor issues `DirStop`. `execActive` is the
+/// carrier's view of whether a turn of this slot is executing.
+let controlPlaneStepSoA (maxGen: int) (epoch: int) (execActive: bool) (now: int<ms>) (windowMs: int<ms>) (maxRestarts: int) (ev: ControlEvent) (slot: int) (cp: ControlPlane) : ControlPlaneStep =
+    require (0 <= maxGen && maxGen <= MAX_GEN && epoch >= 1 && maxRestarts >= 1)
+    require (0 <= slot && slot < cp.Header.Length && cp.RestartCount.Length = cp.Header.Length
+             && cp.WindowStart.Length = cp.Header.Length && cp.TeardownCount.Length = cp.Header.Length
+             && cp.Mailbox.Length = cp.Header.Length)
+    require (cp.TeardownCount.[slot] >= 0 && cp.RestartCount.[slot] >= 0)
+    ensure fun q -> q.Teardown >= 0 && 0 <= q.Gen && q.Gen <= MAX_GEN
+    let h = cp.Header.[slot]
+    let s = { Epoch = epoch; State = h.State; Severity = h.Severity; Fate = h.Fate; Gen = h.Gen
+              Teardown = cp.TeardownCount.[slot]; ExecActive = execActive }
+    let w = { WindowStart = cp.WindowStart.[slot]; RestartCount = cp.RestartCount.[slot] }
+    match ev with
+    | EvDirective (DirRestart, strategy) when not (isTemporary strategy) ->
+        let decision = admitRestart now windowMs maxRestarts w
+        (match decision.Directive with
+         | DirRestart ->
+             let t = prosperoStep maxGen ev s
+             if t.Gen = s.Gen + 1 then
+                 cp.RestartCount.[slot] <- decision.RestartCount
+                 cp.WindowStart.[slot] <- decision.WindowStart
+             writeBackSlot slot s t false cp
+         | _ -> writeBackSlot slot s s true cp)
+    | _ ->
+        let t = prosperoStep maxGen ev s
+        writeBackSlot slot s t false cp
+
+// ---------------------------------------------------------------------------
+// §9 Split32Seqlock carrier (ClefSpec.Semantics.Split32Seqlock)
+// ---------------------------------------------------------------------------
+
+/// Writer progress within one commit (Rocq `WriterPhase`).
+type WriterPhase : struct =
+    | PhIdle          // quiescent: even sequence, payload of the last completed commit
+    | PhSeqOdd        // odd sequence published; payload not yet touched
+    | PhLoWritten     // lo32 of the next commit written
+    | PhHiWritten     // hi32 written; even sequence not yet published
+
+/// One seqlock cell: a sequence word and a payload split in two 32-bit halves.
+type SeqlockCell : struct = {
+    Seq  : int
+    Lo32 : int
+    Hi32 : int
+} invariant (Seq >= 0)
+
+/// Largest sequence word the 32-bit carrier holds before the drain must re-arm the cell
+/// (the Rocq model is unbounded `nat`; the carrier word is not).
+let literal SEQ_WORD_MAX = 2147483646
+
+let phaseRank (ph: WriterPhase) : int =
+    ensure fun r -> 0 <= r && r <= 3
+    match ph with
+    | PhIdle -> 0
+    | PhSeqOdd -> 1
+    | PhLoWritten -> 2
+    | PhHiWritten -> 3
+
+/// Rocq `writer_step`.
+let writerStep (ph: WriterPhase) : WriterPhase =
+    match ph with
+    | PhIdle -> PhSeqOdd
+    | PhSeqOdd -> PhLoWritten
+    | PhLoWritten -> PhHiWritten
+    | PhHiWritten -> PhIdle
+
+/// Rocq `writer_apply`: one writer micro-operation publishing payload (lo, hi). PhIdle
+/// publishes the odd sequence, PhSeqOdd writes lo32, PhLoWritten writes hi32 and
+/// PhHiWritten publishes the next even sequence. Sequence stores are Release; the writer
+/// never waits. Each micro-operation changes exactly one word.
+let writerApply (ph: WriterPhase) (lo: int) (hi: int) (m: SeqlockCell) : SeqlockCell =
+    require (0 <= m.Seq && m.Seq <= SEQ_WORD_MAX - 1)
+    ensure fun c -> (c.Seq = m.Seq + 1 && c.Lo32 = m.Lo32 && c.Hi32 = m.Hi32)
+                    || (c.Seq = m.Seq && c.Lo32 = lo && c.Hi32 = m.Hi32)
+                    || (c.Seq = m.Seq && c.Lo32 = m.Lo32 && c.Hi32 = hi)
+    match ph with
+    | PhIdle -> { m with Seq = m.Seq + 1 }
+    | PhSeqOdd -> { m with Lo32 = lo }
+    | PhLoWritten -> { m with Hi32 = hi }
+    | PhHiWritten -> { m with Seq = m.Seq + 1 }
+
+/// The complete writer protocol from a quiescent cell, the four `writerApply`
+/// micro-operations in `writerStep` order: the sequence advances 2q -> 2q + 1 (odd,
+/// active) -> 2(q + 1) and the payload becomes (lo, hi) (`split32_writer_step_coherent`).
+let seqlockWrite (lo: int) (hi: int) (m: SeqlockCell) : SeqlockCell =
+    require (0 <= m.Seq && m.Seq <= SEQ_WORD_MAX - 2)
+    ensure fun c -> c.Seq = m.Seq + 2 && c.Lo32 = lo && c.Hi32 = hi
+    let seqOdd = { m with Seq = m.Seq + 1 }           // PhIdle
+    let loWritten = { seqOdd with Lo32 = lo }         // PhSeqOdd
+    let hiWritten = { loWritten with Hi32 = hi }      // PhLoWritten
+    { hiWritten with Seq = hiWritten.Seq + 1 }        // PhHiWritten
+
+/// Rocq `read_accepted`: accept iff s1 is even and s1 = s2 — a read that overlapped a
+/// commit (`split32_seqlock_rejects_concurrent_write`) or sampled an odd, mid-commit word
+/// (`split32_seqlock_rejects_odd_seq`) is rejected.
+let seqlockAccepts (s1: int) (s2: int) : bool =
+    require (s1 >= 0 && s2 >= 0)
+    ensure fun ok -> ok = false || (s1 = s2 && (s1 &&& 1) = 0)
+    if s1 <> s2 then false
+    elif (s1 &&& 1) = 0 then true
+    else false
+
+/// Reader protocol over four Acquire-ordered samples (s1, lo, hi, s2).
+/// Returns Some (lo, hi) for a tearing-free read; None means retry (never blocks the writer).
+let seqlockTryRead (s1: int) (lo: int) (hi: int) (s2: int) : Option<int * int> =
+    require (s1 >= 0 && s2 >= 0)
+    if seqlockAccepts s1 s2 then Some (lo, hi) else None
+
+// ---------------------------------------------------------------------------
+// §9 Wait-free lossy per-carrier SPSC telemetry ring (overwrite-oldest)
+// ---------------------------------------------------------------------------
+
+/// Producer = the carrier's control-plane context; consumer = the drain. `Head` is the cell
+/// of the oldest live record and `Count` the number of live records. The record is lossy
+/// by design (§9): a push into a full ring overwrites the oldest record, advancing `Head`,
+/// and counts the overwrite in `DroppedCount`. A push is never refused and the producer
+/// never waits on the consumer.
+type TelemetryRing : struct = {
+    Head         : int
+    Count        : int
+    Capacity     : int
+    DroppedCount : int
+} invariant (Capacity >= 1 && 0 <= Head && Head < Capacity && 0 <= Count && Count <= Capacity && DroppedCount >= 0)
+
+/// Wrap a raw position in [0, 2 * capacity) into the ring.
+let telemetryWrap (capacity: int) (raw: int) : int =
+    require (capacity >= 1 && 0 <= raw && raw < capacity + capacity)
+    ensure fun idx -> 0 <= idx && idx < capacity
+    if raw >= capacity then raw - capacity else raw
+
+/// The cell the next push publishes into via `seqlockWrite`: the tail when the ring has
+/// room, else the oldest record's cell, which that push overwrites.
+let ringPushCell (r: TelemetryRing) : int =
+    require (r.Capacity >= 1 && 0 <= r.Head && r.Head < r.Capacity && 0 <= r.Count && r.Count <= r.Capacity)
+    ensure fun cell -> 0 <= cell && cell < r.Capacity
+    if r.Count = r.Capacity then r.Head
+    else
+        let cell = telemetryWrap r.Capacity (r.Head + r.Count)
+        cell
+
+/// Push one record (wait-free; always accepted). With room the record is appended; on
+/// overflow the oldest record is overwritten: `Head` advances by one modulo `Capacity`,
+/// `Count` stays at `Capacity` and `DroppedCount` grows by one.
+let ringPush (r: TelemetryRing) : TelemetryRing =
+    require (r.Capacity >= 1 && 0 <= r.Head && r.Head < r.Capacity && 0 <= r.Count && r.Count <= r.Capacity && r.DroppedCount >= 0)
+    ensure fun q -> q.Capacity = r.Capacity && 0 <= q.Head && q.Head < q.Capacity && 1 <= q.Count && q.Count <= q.Capacity
+    ensure fun q -> (r.Count < r.Capacity && q.Count = r.Count + 1 && q.Head = r.Head && q.DroppedCount = r.DroppedCount)
+                    || (r.Count = r.Capacity && q.Count = r.Capacity && q.DroppedCount = r.DroppedCount + 1
+                        && (q.Head = r.Head + 1 || (r.Head + 1 = r.Capacity && q.Head = 0)))
+    if r.Count < r.Capacity then { r with Count = r.Count + 1 }
+    elif r.Head + 1 = r.Capacity then { r with Head = 0; DroppedCount = r.DroppedCount + 1 }
+    else { r with Head = r.Head + 1; DroppedCount = r.DroppedCount + 1 }
+
+let ringIsEmpty (r: TelemetryRing) : bool =
+    r.Count = 0
+
+/// The cell of the oldest live record, which the next pop reads via `seqlockTryRead`.
+let ringPopCell (r: TelemetryRing) : int =
+    require (r.Capacity >= 1 && 0 <= r.Head && r.Head < r.Capacity && 1 <= r.Count && r.Count <= r.Capacity)
+    ensure fun cell -> 0 <= cell && cell < r.Capacity
+    r.Head
+
+/// Pop the oldest live record. Only a non-empty ring is popped (`ringIsEmpty` first).
+let ringPop (r: TelemetryRing) : TelemetryRing =
+    require (r.Capacity >= 1 && 0 <= r.Head && r.Head < r.Capacity && 1 <= r.Count && r.Count <= r.Capacity && r.DroppedCount >= 0)
+    ensure fun q -> q.Capacity = r.Capacity && 0 <= q.Head && q.Head < q.Capacity && 0 <= q.Count && q.Count <= q.Capacity
+    ensure fun q -> q.Count = r.Count - 1 && q.DroppedCount = r.DroppedCount
+                    && (q.Head = r.Head + 1 || (r.Head + 1 = r.Capacity && q.Head = 0))
+    if r.Head + 1 = r.Capacity then { r with Head = 0; Count = r.Count - 1 }
+    else { r with Head = r.Head + 1; Count = r.Count - 1 }
+
+/// Telemetry payload split for the 32-bit carrier: lo32 = (kind, slot), hi32 = gen.
+let telemetryLo (kind: ControlEventKind) (slot: int) : int =
+    require (slot >= 0)
+    let k =
+        match kind with
+        | EvtTurnFault -> 0
+        | EvtBudgetFault -> 1
+        | EvtRestart -> 2
+        | EvtRetire -> 3
+        | EvtEscalate -> 4
+        | EvtQuarantine -> 5
+        | EvtAdmissionRefused -> 6
+        | EvtBootReset -> 7
+    slot * 8 + k
+

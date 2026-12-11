@@ -1,0 +1,374 @@
+module Fidelity.Platform.Runtime.Ariel.Dispatch
+
+open Fidelity.Platform.Runtime.Prospero.ControlPlane
+
+// Ariel actor dispatch (clef-lang-spec/spec/scheduler-contract.md §§3-8).
+// One bounded ready queue with per-actor dispatch uniqueness (§6), and the profile legs that
+// step it: the freestanding single-core interrupt-to-`resume` binding, the hosted event-loop
+// carrier, and the §7 simulated replay driver. The hosted leg is asynchronous event-loop
+// dispatch beside `Fidelity.Ariel.Region` (Environments/Linux/x86_64/Ariel/Region.clef), the
+// synchronous fork-join pool; the two share no ready queue (§5).
+// Mechanized proofs: ClefSpec.Semantics.Prospero `single_core_replay_deterministic`,
+// `single_core_replay_compositional`. Pure NTU Clef: zero width-named types, zero exceptions.
+
+let literal NO_ACTOR = -1
+
+// ---------------------------------------------------------------------------
+// §6 Bounded ready queue with per-actor dispatch uniqueness
+// ---------------------------------------------------------------------------
+
+/// Per-actor dispatch state. `DispIdle` is the zero case, so a zero-filled table is valid.
+type ActorDispatchState : struct =
+    | DispIdle          // neither enqueued nor executing
+    | DispReady         // exactly one entry in the ready ring
+    | DispRunning       // executing a turn; never enqueued meanwhile
+
+/// FIFO ring over actor slots. At most one entry per actor exists, so `Capacity = maxActors`
+/// and the ring can never overflow; it is preallocated on the freestanding profile.
+type ReadyRing : struct = {
+    Capacity : int
+    Head     : int
+    Count    : int
+} invariant (Capacity >= 1 && 0 <= Head && Head < Capacity && 0 <= Count && Count <= Capacity)
+
+/// One dispatch decision of a profile leg. Tag-only, so it is returned by value; the actor
+/// of a `DispatchTurn` travels in `DispatchStep.Actor`.
+type DispatchDecision : struct =
+    | DispatchTurn              // run one turn of `Actor` to its next cut or completion
+    | WaitForInterrupt          // single-core: nothing runnable; WFI / WAITI, zero spin
+    | ParkCarrier               // hosted: nothing runnable; block in the substrate event wait
+    | NoDispatch                // the source was not a dispatch opportunity
+    | Rejected                  // the source or ring entry named no valid actor, or ended the
+                                // turn of an actor that is not running: refused, nothing changed
+
+let decisionRank (d: DispatchDecision) : int =
+    ensure fun r -> 0 <= r && r <= 4
+    match d with
+    | DispatchTurn -> 0
+    | WaitForInterrupt -> 1
+    | ParkCarrier -> 2
+    | NoDispatch -> 3
+    | Rejected -> 4
+
+/// One profile-leg step: the ring afterwards (flattened) and the decision.
+type DispatchStep : struct = {
+    Capacity : int
+    Head     : int
+    Count    : int
+    Decision : DispatchDecision
+    Actor    : int                // the dispatched actor, or NO_ACTOR
+} invariant (Capacity >= 1 && 0 <= Head && Head < Capacity && 0 <= Count && Count <= Capacity && Actor >= NO_ACTOR)
+
+/// The ready ring a step leaves behind.
+let stepRing (d: DispatchStep) : ReadyRing =
+    require (d.Capacity >= 1 && 0 <= d.Head && d.Head < d.Capacity && 0 <= d.Count && d.Count <= d.Capacity)
+    ensure fun q -> q.Capacity = d.Capacity && q.Head = d.Head && q.Count = d.Count
+    let q : ReadyRing = { Capacity = d.Capacity; Head = d.Head; Count = d.Count }
+    q
+
+/// A step that leaves the ring `r` unchanged with decision `decision` and no actor.
+let quietStep (decision: DispatchDecision) (r: ReadyRing) : DispatchStep =
+    require (r.Capacity >= 1 && 0 <= r.Head && r.Head < r.Capacity && 0 <= r.Count && r.Count <= r.Capacity)
+    ensure fun d -> d.Capacity = r.Capacity && d.Head = r.Head && d.Count = r.Count && d.Actor = NO_ACTOR
+    { Capacity = r.Capacity; Head = r.Head; Count = r.Count; Decision = decision; Actor = NO_ACTOR }
+
+/// Wrap a raw position in [0, 2 * capacity) into the ring.
+let ringWrap (capacity: int) (raw: int) : int =
+    require (capacity >= 1 && 0 <= raw && raw < capacity + capacity)
+    ensure fun idx -> 0 <= idx && idx < capacity
+    if raw >= capacity then raw - capacity else raw
+
+/// Ring index of the next free cell.
+let ringTail (capacity: int) (head: int) (count: int) : int =
+    require (capacity >= 1 && 0 <= head && head < capacity && 0 <= count && count < capacity)
+    ensure fun idx -> 0 <= idx && idx < capacity
+    ringWrap capacity (head + count)
+
+/// Ring index after `head`.
+let ringAdvance (capacity: int) (head: int) : int =
+    require (capacity >= 1 && 0 <= head && head < capacity)
+    ensure fun h -> 0 <= h && h < capacity
+    if head + 1 = capacity then 0 else head + 1
+
+/// Mark `actor` ready. An actor already enqueued or executing is not enqueued again; its
+/// further deliverable messages wait in its mailbox (§6 per-actor dispatch uniqueness).
+let enqueueReady (actor: int) (slots: int array) (disp: ActorDispatchState array) (r: ReadyRing) : ReadyRing =
+    require (r.Capacity >= 1 && 0 <= r.Head && r.Head < r.Capacity && 0 <= r.Count && r.Count <= r.Capacity)
+    require (slots.Length = r.Capacity && disp.Length = r.Capacity && 0 <= actor && actor < r.Capacity)
+    ensure fun q -> q.Capacity = r.Capacity && q.Head = r.Head && q.Count <= q.Capacity
+    ensure fun q -> q.Count = r.Count || q.Count = r.Count + 1
+    match disp.[actor] with
+    | DispIdle when r.Count < r.Capacity ->
+        slots.[ringTail r.Capacity r.Head r.Count] <- actor
+        disp.[actor] <- DispReady
+        { r with Count = r.Count + 1 }
+    | _ -> r
+
+/// Ring after removing its head entry.
+let readyRingPop (r: ReadyRing) : ReadyRing =
+    require (r.Capacity >= 1 && 0 <= r.Head && r.Head < r.Capacity && 1 <= r.Count && r.Count <= r.Capacity)
+    ensure fun q -> q.Capacity = r.Capacity && q.Count = r.Count - 1 && 0 <= q.Head && q.Head < q.Capacity
+    if r.Head + 1 = r.Capacity then { r with Head = 0; Count = r.Count - 1 }
+    else { r with Head = r.Head + 1; Count = r.Count - 1 }
+
+/// Dequeue the oldest ready actor and mark it running (FIFO: fair within `Capacity`
+/// dequeues, §3). With nothing runnable the leg's `idle` decision is returned
+/// (`WaitForInterrupt`, `ParkCarrier`, or `NoDispatch` under replay); a ring entry naming
+/// no valid actor is consumed and reported as `Rejected`, never dispatched.
+let dequeueReady (idle: DispatchDecision) (slots: int array) (disp: ActorDispatchState array) (r: ReadyRing) : DispatchStep =
+    require (r.Capacity >= 1 && 0 <= r.Head && r.Head < r.Capacity && 0 <= r.Count && r.Count <= r.Capacity)
+    require (slots.Length = r.Capacity && disp.Length = r.Capacity)
+    ensure fun d -> d.Capacity = r.Capacity && 0 <= d.Head && d.Head < d.Capacity && 0 <= d.Count && d.Count <= d.Capacity
+    ensure fun d -> (decisionRank d.Decision = decisionRank DispatchTurn && 0 <= d.Actor && d.Actor < r.Capacity && d.Count = r.Count - 1)
+                    || (decisionRank d.Decision = decisionRank idle && d.Actor = NO_ACTOR && r.Count = 0 && d.Count = 0)
+                    || (decisionRank d.Decision = decisionRank Rejected && d.Actor = NO_ACTOR && d.Count = r.Count - 1)
+    ensure fun d -> NO_ACTOR <= d.Actor && d.Actor < r.Capacity
+    if r.Count = 0 then { Capacity = r.Capacity; Head = r.Head; Count = r.Count; Decision = idle; Actor = NO_ACTOR }
+    else
+        let actor = slots.[r.Head]
+        let next = readyRingPop r
+        if 0 <= actor then
+            if actor < r.Capacity then
+                disp.[actor] <- DispRunning
+                { Capacity = next.Capacity; Head = next.Head; Count = next.Count; Decision = DispatchTurn; Actor = actor }
+            else { Capacity = next.Capacity; Head = next.Head; Count = next.Count; Decision = Rejected; Actor = NO_ACTOR }
+        else { Capacity = next.Capacity; Head = next.Head; Count = next.Count; Decision = Rejected; Actor = NO_ACTOR }
+
+/// Ring after ending a turn, and whether the turn end was accepted.
+type TurnEnd : struct = {
+    Capacity : int
+    Head     : int
+    Count    : int
+    Ended    : bool
+} invariant (Capacity >= 1 && 0 <= Head && Head < Capacity && 0 <= Count && Count <= Capacity)
+
+/// End `actor`'s turn. Only a running actor's turn can end: for an idle or ready actor the
+/// call is refused (`Ended = false`) with ring and tables unchanged, so per-actor dispatch
+/// uniqueness can never be corrupted. If the mailbox still holds a deliverable message the
+/// actor is re-enqueued at the tail, behind every actor that became ready meanwhile.
+let completeTurn (actor: int) (stillReady: bool) (slots: int array) (disp: ActorDispatchState array) (r: ReadyRing) : TurnEnd =
+    require (r.Capacity >= 1 && 0 <= r.Head && r.Head < r.Capacity && 0 <= r.Count && r.Count <= r.Capacity)
+    require (slots.Length = r.Capacity && disp.Length = r.Capacity && 0 <= actor && actor < r.Capacity)
+    ensure fun t -> t.Capacity = r.Capacity && t.Head = r.Head && 0 <= t.Count && t.Count <= t.Capacity
+    ensure fun t -> t.Ended = true || t.Count = r.Count
+    match disp.[actor] with
+    | DispRunning ->
+        disp.[actor] <- DispIdle
+        if stillReady then
+            let q = enqueueReady actor slots disp r
+            { Capacity = q.Capacity; Head = q.Head; Count = q.Count; Ended = true }
+        else { Capacity = r.Capacity; Head = r.Head; Count = r.Count; Ended = true }
+    | _ -> { Capacity = r.Capacity; Head = r.Head; Count = r.Count; Ended = false }
+
+// ---------------------------------------------------------------------------
+// Freestanding single-core: cooperative interrupt-to-`resume` (§7, DCont Representation)
+// ---------------------------------------------------------------------------
+
+/// One step of the single-core cooperative scheduler. `irqActor` names the actor whose
+/// awaited value the interrupt delivered (`NO_ACTOR` for a timer-only or spurious wake). The
+/// handler only marks the actor ready; resumption runs in thread mode, one turn at a time.
+/// With no runnable frame the core waits for the next interrupt: no polling loop exists.
+let stepSingleCoreInterrupt (irqActor: int) (slots: int array) (disp: ActorDispatchState array) (r: ReadyRing) : DispatchStep =
+    require (r.Capacity >= 1 && 0 <= r.Head && r.Head < r.Capacity && 0 <= r.Count && r.Count <= r.Capacity)
+    require (slots.Length = r.Capacity && disp.Length = r.Capacity && irqActor >= NO_ACTOR && irqActor < r.Capacity)
+    ensure fun d -> d.Capacity = r.Capacity && 0 <= d.Head && d.Head < d.Capacity && 0 <= d.Count && d.Count <= d.Capacity
+    ensure fun d -> NO_ACTOR <= d.Actor && d.Actor < r.Capacity
+    if irqActor >= 0 then
+        let woken = enqueueReady irqActor slots disp r
+        dequeueReady WaitForInterrupt slots disp woken
+    else dequeueReady WaitForInterrupt slots disp r
+
+// ---------------------------------------------------------------------------
+// Hosted multicore: event-loop carrier step
+// ---------------------------------------------------------------------------
+
+/// One step of a hosted carrier. Completions and arrivals harvested from the substrate event
+/// wait (epoll / io_uring / IOCP) are passed in `woken`; the ring is owned by the event loop,
+/// so carriers step it serially and a `DispRunning` actor is never handed to a second carrier
+/// (turn atomicity as observed by the program, §4). With nothing runnable the carrier parks
+/// in the substrate wait; fairness beyond the ring is assumed from the substrate (§7 Hosted).
+let stepHostedCarrier (woken: int array) (slots: int array) (disp: ActorDispatchState array) (r: ReadyRing) : DispatchStep =
+    require (r.Capacity >= 1 && 0 <= r.Head && r.Head < r.Capacity && 0 <= r.Count && r.Count <= r.Capacity)
+    require (slots.Length = r.Capacity && disp.Length = r.Capacity)
+    require (for i in 0 .. woken.Length - 1 -> 0 <= woken.[i] && woken.[i] < r.Capacity)
+    ensure fun d -> d.Capacity = r.Capacity && 0 <= d.Head && d.Head < d.Capacity && 0 <= d.Count && d.Count <= d.Capacity
+    ensure fun d -> NO_ACTOR <= d.Actor && d.Actor < r.Capacity
+    let n = woken.Length
+    let mutable acc = r
+    let mutable i = 0
+    while i < n do
+        invariant (0 <= i && i <= n && acc.Capacity = r.Capacity && 0 <= acc.Head && acc.Head < acc.Capacity && 0 <= acc.Count && acc.Count <= acc.Capacity)
+        decreases (n - i)
+        let a = woken.[i]
+        if 0 <= a && a < acc.Capacity then acc <- enqueueReady a slots disp acc   // in range by `require`
+        i <- i + 1
+    dequeueReady ParkCarrier slots disp acc
+
+// ---------------------------------------------------------------------------
+// §7 Simulated implementation: deterministic replay over scripted sources
+// ---------------------------------------------------------------------------
+
+/// A scripted source event. Time, completion order and arrival are all substituted, so the
+/// script is the whole input of the run.
+type ScriptedSource : struct =
+    | SrcArrival of int             // an admitted delivery made this actor ready
+    | SrcCompletion of int          // a PlatformAsync completion or interrupt for this actor
+    | SrcTimer of int               // a timer expiry delivered to this actor
+    | SrcTurnEnd of int * bool      // this actor's turn ended; its mailbox is still ready
+    | SrcDispatch                   // a dispatch opportunity
+
+/// One replay step: a pure function of (source, ring, tables). A source naming no valid
+/// actor, or a turn end for an actor that is not running, is `Rejected` with the ring and
+/// tables unchanged.
+let replayStep (src: ScriptedSource) (slots: int array) (disp: ActorDispatchState array) (r: ReadyRing) : DispatchStep =
+    require (r.Capacity >= 1 && 0 <= r.Head && r.Head < r.Capacity && 0 <= r.Count && r.Count <= r.Capacity)
+    require (slots.Length = r.Capacity && disp.Length = r.Capacity)
+    ensure fun d -> d.Capacity = r.Capacity && 0 <= d.Head && d.Head < d.Capacity && 0 <= d.Count && d.Count <= d.Capacity
+    match src with
+    | SrcArrival a when 0 <= a && a < r.Capacity ->
+        let q = enqueueReady a slots disp r
+        { Capacity = q.Capacity; Head = q.Head; Count = q.Count; Decision = NoDispatch; Actor = NO_ACTOR }
+    | SrcCompletion a when 0 <= a && a < r.Capacity ->
+        let q = enqueueReady a slots disp r
+        { Capacity = q.Capacity; Head = q.Head; Count = q.Count; Decision = NoDispatch; Actor = NO_ACTOR }
+    | SrcTimer a when 0 <= a && a < r.Capacity ->
+        let q = enqueueReady a slots disp r
+        { Capacity = q.Capacity; Head = q.Head; Count = q.Count; Decision = NoDispatch; Actor = NO_ACTOR }
+    | SrcTurnEnd (a, more) when 0 <= a && a < r.Capacity ->
+        let t = completeTurn a more slots disp r
+        if t.Ended then { Capacity = t.Capacity; Head = t.Head; Count = t.Count; Decision = NoDispatch; Actor = NO_ACTOR }
+        else quietStep Rejected r
+    | SrcDispatch -> dequeueReady NoDispatch slots disp r
+    | _ -> quietStep Rejected r
+
+/// Replays a script, writing one dispatch-log word per source (the dispatched actor, or
+/// `NO_ACTOR`). Identical scripts and initial tables yield bit-identical logs (§7).
+let replayTrace (script: ScriptedSource array) (log: int array) (slots: int array) (disp: ActorDispatchState array) (r: ReadyRing) : ReadyRing =
+    require (r.Capacity >= 1 && 0 <= r.Head && r.Head < r.Capacity && 0 <= r.Count && r.Count <= r.Capacity)
+    require (slots.Length = r.Capacity && disp.Length = r.Capacity && log.Length >= script.Length)
+    let n = script.Length
+    let mutable acc = r
+    let mutable i = 0
+    while i < n do
+        invariant (0 <= i && i <= n && acc.Capacity = r.Capacity && 0 <= acc.Head && acc.Head < acc.Capacity && 0 <= acc.Count && acc.Count <= acc.Capacity)
+        decreases (n - i)
+        let step = replayStep script.[i] slots disp acc
+        let word =
+            match step.Decision with
+            | DispatchTurn -> step.Actor
+            | _ -> NO_ACTOR
+        log.[i] <- word
+        acc <- stepRing step
+        i <- i + 1
+    acc
+
+/// Rocq `TraceEntry` / `observe`: the fate-log record of one control-plane step.
+type TraceEntry : struct = {
+    State : SlotState
+    Fate  : IncarnationFate
+    Gen   : int
+} invariant (0 <= Gen && Gen <= MAX_GEN)
+
+let observe (s: SlotCtl) : TraceEntry =
+    { State = s.State; Fate = s.Fate; Gen = s.Gen }
+
+/// Rocq `replay_run`: folds `prosperoStep` over a scripted control-event source, recording
+/// the observed (state, fate, gen) after every event. The final slot equals `prosperoRun`
+/// over the same script (`single_core_replay_deterministic`).
+let replayFateTrace (maxGen: int) (events: ControlEvent array) (log: TraceEntry array) (s: SlotCtl) : SlotCtl =
+    require (0 <= maxGen && maxGen <= MAX_GEN && log.Length >= events.Length)
+    let n = events.Length
+    let mutable acc = s
+    let mutable i = 0
+    while i < n do
+        invariant (0 <= i && i <= n)
+        decreases (n - i)
+        acc <- prosperoStep maxGen events.[i] acc
+        log.[i] <- observe acc
+        i <- i + 1
+    acc
+
+/// Expected dispatch log of the script [SrcArrival 0; SrcArrival 1; SrcDispatch;
+/// SrcTurnEnd (0, false); SrcDispatch] from an empty ring: FIFO dispatches actor 0, then 1.
+let replayWitnessDispatchLog : int array = [ NO_ACTOR; NO_ACTOR; 0; NO_ACTOR; 1 ]
+
+// ---------------------------------------------------------------------------
+// §7 / §8 Assumption manifest
+// ---------------------------------------------------------------------------
+
+type SchedulerProfile : struct =
+    | ProfileFreestanding
+    | ProfileMicroVm
+    | ProfileContainer
+    | ProfileHosted
+    | ProfileIsolate
+    | ProfileSimulated
+
+type AuthorityPosition : struct =
+    | AuthoritySovereign
+    | AuthorityFederated
+    | AuthorityReplicated
+
+/// How one clause of the Scheduler Contract is discharged.
+type ClauseDischarge : struct =
+    | DischargedLocally         // the implementation discharges the clause itself
+    | DischargedViaAdapter      // discharged through the declared host adapter contract
+    | DischargedPerManifest     // discharged as stated by the published admission manifest
+    | AssumedFromHost           // assumed from the substrate under a named host assumption
+
+/// The published assumption manifest of an isolate realization (§7 Isolate row): dispatch is
+/// host-provided, no synthetic Ariel scheduler is introduced, and host budget termination is
+/// distinguished from a locally dispatched supervision action.
+type IsolateManifest : struct = {
+    Profile                   : SchedulerProfile
+    Authority                 : AuthorityPosition
+    Fairness3                 : ClauseDischarge
+    TurnDiscipline4           : ClauseDischarge
+    ControlPlane5             : ClauseDischarge
+    Admission6                : ClauseDischarge
+    HostProvidedDispatch      : bool
+    SyntheticScheduler        : bool
+    HostCallbackSerialization : bool
+    HostBudgetTermination     : bool
+}
+
+let dischargeRank (c: ClauseDischarge) : int =
+    match c with
+    | DischargedLocally -> 0
+    | DischargedViaAdapter -> 1
+    | DischargedPerManifest -> 2
+    | AssumedFromHost -> 3
+
+/// §7 Isolate row, clause by clause: the isolate profile; §3 fairness assumed from the host
+/// under a named assumption; §4 actor-turn discipline discharged through the adapter; §5
+/// and §6 discharged per manifest; dispatch host-provided with no synthetic Ariel scheduler;
+/// host callback serialization assumed; and host budget termination distinguished from a
+/// locally dispatched supervision action.
+let isolateManifestConforms (m: IsolateManifest) : bool =
+    let isIsolate =
+        match m.Profile with
+        | ProfileIsolate -> true
+        | _ -> false
+    isIsolate
+    && dischargeRank m.Fairness3 = dischargeRank AssumedFromHost
+    && dischargeRank m.TurnDiscipline4 = dischargeRank DischargedViaAdapter
+    && dischargeRank m.ControlPlane5 = dischargeRank DischargedPerManifest
+    && dischargeRank m.Admission6 = dischargeRank DischargedPerManifest
+    && m.HostProvidedDispatch
+    && not m.SyntheticScheduler
+    && m.HostCallbackSerialization
+    && m.HostBudgetTermination
+
+/// The CloudEdge.Actors (Cloudflare, JSIR pathway) manifest: execution and dispatch remain
+/// platform-provided; generated bindings add no independent Ariel dispatch.
+let cloudEdgeIsolateManifest : IsolateManifest =
+    { Profile = ProfileIsolate
+      Authority = AuthoritySovereign
+      Fairness3 = AssumedFromHost
+      TurnDiscipline4 = DischargedViaAdapter
+      ControlPlane5 = DischargedPerManifest
+      Admission6 = DischargedPerManifest
+      HostProvidedDispatch = true
+      SyntheticScheduler = false
+      HostCallbackSerialization = true
+      HostBudgetTermination = true }

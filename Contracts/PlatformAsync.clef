@@ -1,0 +1,153 @@
+module Fidelity.Platform.Contracts.PlatformAsync
+
+// The 3-op PlatformAsync quiescence boundary
+// (clef-lang-spec/spec/platform-bindings.md "PlatformAsync Quiescence Boundary";
+//  spec/prospero-supervision.md §7 stage 2; ClefSpec.Semantics.Prospero
+//  EvSubmit / EvCancel / EvOnComplete, prospero_oncomplete_decrements_live and
+//  prospero_oncomplete_post_quiescence_inert).
+//
+// Concrete adapters (io_uring, epoll, IOCP, MCU interrupts, JSIR promises) realize these
+// three operations below the witness boundary. This module is the reference contract they
+// are held to: per-submission exact-once completion, and a teardownCount that never
+// underflows. Pure NTU Clef: zero width-named types, zero exceptions.
+
+/// Result of `cancel` (Platform Bindings). Case order mirrors Rocq `CancelResult`.
+type CancelResult : struct =
+    | QuiescedNow       // never completes nor touches its buffers again; counted down at once
+    | CancelPending     // exactly one post-quiescence `onComplete` is still owed
+
+/// Lifecycle of one submission. `OpIdle` is the zero case, so a zero-filled ledger is
+/// well-formed (`ZeroInhabited`).
+type AsyncOpState : struct =
+    | OpIdle            // not armed; not counted
+    | OpArmed           // submitted; counted in teardownCount
+    | OpCancelPending   // cancel returned CancelPending; one completion owed
+    | OpRetired         // completed or QuiescedNow; every later completion is rejected
+
+/// Completion adapter realizing the boundary below the witness line.
+type AsyncAdapterKind : struct =
+    | AdapterIoUring
+    | AdapterEpoll
+    | AdapterIocp
+    | AdapterMcuInterrupt
+    | AdapterJsirPromise
+
+/// A port descriptor: one adapter bound to one incarnation, with a bounded number of
+/// simultaneously armed submissions. Non-ZeroInhabited (`BootEpoch >= 1`, `Capacity >= 1`).
+type PlatformAsyncPort : struct = {
+    Adapter   : AsyncAdapterKind
+    BootEpoch : int
+    Slot      : int
+    Gen       : int
+    Capacity  : int
+} invariant (BootEpoch >= 1 && Slot >= 0 && Gen >= 0 && Capacity >= 1)
+
+/// Outcome of a `cancel` request as observed by its caller. Unlike `CancelResult`, which is
+/// the adapter's report for an armed submission, it names the refused case explicitly: a
+/// cancel of a submission that is not armed changes nothing and is never read as quiescence.
+type CancelOutcome : struct =
+    | CancelRejected    // not an armed submission; state and teardownCount unchanged
+    | CancelQuiesced    // accepted; the adapter reported QuiescedNow
+    | CancelOwed        // accepted; the adapter reported CancelPending
+
+/// Rank of a submission state in declaration order.
+let opStateRank (st: AsyncOpState) : int =
+    match st with
+    | OpIdle -> 0
+    | OpArmed -> 1
+    | OpCancelPending -> 2
+    | OpRetired -> 3
+
+/// True while a completion for this submission may still be admitted.
+let completionAdmitted (st: AsyncOpState) : bool =
+    match st with
+    | OpArmed -> true
+    | OpCancelPending -> true
+    | OpIdle -> false
+    | OpRetired -> false
+
+/// True when the submission still contributes to teardownCount.
+let isCounted (st: AsyncOpState) : bool =
+    completionAdmitted st
+
+/// A port accepts work only for the incarnation it was bound to.
+let portBoundTo (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) : bool =
+    port.BootEpoch = bootEpoch && port.Slot = slot && port.Gen = gen
+
+// ---------------------------------------------------------------------------
+// The three operations over (submission state, teardownCount)
+// ---------------------------------------------------------------------------
+
+/// Outcome of one boundary operation on a submission.
+type AsyncTransition : struct = {
+    Accepted : bool            // the operation took effect
+    State    : AsyncOpState    // submission state afterwards
+    Teardown : int             // slot teardownCount afterwards
+} invariant (Teardown >= 0)
+
+/// Arms an idle submission of the incarnation the port is bound to, counting one more armed
+/// edge. A live or retired submission is never re-armed; a submission from another
+/// incarnation, or one that would exceed the port capacity, is refused unchanged.
+let submit (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (st: AsyncOpState) (teardown: int) : AsyncTransition =
+    require (port.Capacity >= 1 && teardown >= 0 && teardown <= port.Capacity)
+    ensure fun t -> t.Teardown >= teardown && t.Teardown <= port.Capacity && t.Teardown - teardown <= 1
+    ensure fun t -> (t.Accepted = true && opStateRank t.State = opStateRank OpArmed && t.Teardown = teardown + 1)
+                    || (t.Accepted = false && opStateRank t.State = opStateRank st && t.Teardown = teardown)
+    let rejected = { Accepted = false; State = st; Teardown = teardown }
+    if teardown < port.Capacity then
+        if portBoundTo port bootEpoch slot gen then
+            match st with
+            | OpIdle -> { Accepted = true; State = OpArmed; Teardown = teardown + 1 }
+            | _ -> rejected
+        else rejected
+    else rejected
+
+/// Requests cancellation without blocking. Only an armed submission can be cancelled; the
+/// adapter's report decides whether it is counted down at once (`QuiescedNow`, retired) or
+/// owes exactly one post-quiescence completion (`CancelPending`). Every other state is
+/// refused unchanged. Read the caller-visible outcome with `cancelOutcomeOf`.
+let cancel (adapterResult: CancelResult) (st: AsyncOpState) (teardown: int) : AsyncTransition =
+    require (teardown >= 0)
+    ensure fun t -> t.Teardown <= teardown && teardown - t.Teardown <= 1
+    ensure fun t -> (t.Accepted = true && opStateRank t.State = opStateRank OpRetired && t.Teardown = teardown - 1)
+                    || (t.Accepted = true && opStateRank t.State = opStateRank OpCancelPending && t.Teardown = teardown)
+                    || (t.Accepted = false && opStateRank t.State = opStateRank st && t.Teardown = teardown)
+    let rejected = { Accepted = false; State = st; Teardown = teardown }
+    match st with
+    | OpArmed ->
+        if teardown >= 1 then
+            (match adapterResult with
+             | QuiescedNow -> { Accepted = true; State = OpRetired; Teardown = teardown - 1 }
+             | CancelPending -> { Accepted = true; State = OpCancelPending; Teardown = teardown })
+        else rejected
+    | _ -> rejected
+
+/// The caller-visible outcome of a `cancel` transition. A refused cancel is `CancelRejected`
+/// and is never reported as quiescence, so no caller can release the buffers of a submission
+/// that is still armed. Only an accepted transition into `OpRetired` reads as quiesced.
+let cancelOutcomeOf (t: AsyncTransition) : CancelOutcome =
+    if t.Accepted then
+        (match t.State with
+         | OpRetired -> CancelQuiesced
+         | OpCancelPending -> CancelOwed
+         | OpIdle -> CancelRejected
+         | OpArmed -> CancelRejected)
+    else CancelRejected
+
+/// Delivers a completion at most once. An armed or cancel-pending submission with a counted
+/// edge retires and decrements teardownCount by exactly one
+/// (`prospero_oncomplete_decrements_live`); after `QuiescedNow`, or after the single owed
+/// completion, the submission is `OpRetired` and every later completion is rejected with
+/// the count untouched (`prospero_oncomplete_post_quiescence_inert`).
+let onComplete (st: AsyncOpState) (teardown: int) : AsyncTransition =
+    require (teardown >= 0)
+    ensure fun t -> t.Teardown <= teardown && teardown - t.Teardown <= 1
+    ensure fun t -> (t.Accepted = true && opStateRank t.State = opStateRank OpRetired && t.Teardown = teardown - 1)
+                    || (t.Accepted = false && opStateRank t.State = opStateRank st && t.Teardown = teardown)
+    let rejected = { Accepted = false; State = st; Teardown = teardown }
+    if teardown >= 1 then
+        match st with
+        | OpArmed -> { Accepted = true; State = OpRetired; Teardown = teardown - 1 }
+        | OpCancelPending -> { Accepted = true; State = OpRetired; Teardown = teardown - 1 }
+        | _ -> rejected
+    else rejected
