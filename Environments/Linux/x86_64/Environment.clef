@@ -49,16 +49,13 @@ let writeBound: Contract = {
 }
 
 /// Negated Linux `MAX_ERRNO` floor (`-4095`) for kernel syscall error returns on x86-64.
-[<Literal>]
-let LinuxMaxErrnoNegated : int = -4095
+let literal LinuxMaxErrnoNegated : int = -4095
 
 /// Maximum shared-memory transport unit in bytes (`65536` bytes = 16 pages at 4096-byte granularity).
-[<Literal>]
-let SharedMemoryMaxUnitBytes : int = 65536
+let literal SharedMemoryMaxUnitBytes : int = 65536
 
 /// Undeclared transport rate sentinel (`0` Hz for demand-driven mappings).
-[<Literal>]
-let UndeclaredTransportRateHz : int = 0
+let literal UndeclaredTransportRateHz : int = 0
 
 /// mmap(2): maps `length` bytes at a 4096-byte page-aligned boundary for the
 /// declared shared space and protection flags, or returns a negative errno

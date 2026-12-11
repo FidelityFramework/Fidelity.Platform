@@ -6,11 +6,11 @@ open Fidelity.SQLite.Types
 
 [<FidelityExtern("sqlite3", "sqlite3_prepare_v2", Ret = Sint32)>]
 [<Fixed(4, OpaqueHandle, 0)>]
-val sqlite3_prepare_v2 (db: CHandle<sqlite3>) ([<CountedBy("nByte")>] zSql: ReadOnlyView<int>) ([<Abi(Sint32)>] nByte: int) ([<ByRef(WriteOnly)>] ppStmt: option<CHandle<sqlite3_stmt>> array) : int
+val sqlite3_prepare_v2 (db: CHandle<sqlite3>) ([<CountedBy("nByte")>] zSql: ReadOnlyView<int>) ([<Abi(Sint32)>] nByte: int) (ppStmt: outref<option<CHandle<sqlite3_stmt>> array>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_prepare_v3", Ret = Sint32)>]
 [<Fixed(5, OpaqueHandle, 0)>]
-val sqlite3_prepare_v3 (db: CHandle<sqlite3>) ([<CountedBy("nByte")>] zSql: ReadOnlyView<int>) ([<Abi(Sint32)>] nByte: int) ([<Abi(Uint32)>] prepFlags: int) ([<ByRef(WriteOnly)>] ppStmt: option<CHandle<sqlite3_stmt>> array) : int
+val sqlite3_prepare_v3 (db: CHandle<sqlite3>) ([<CountedBy("nByte")>] zSql: ReadOnlyView<int>) ([<Abi(Sint32)>] nByte: int) ([<Abi(Uint32)>] prepFlags: int) (ppStmt: outref<option<CHandle<sqlite3_stmt>> array>) : int
 
 [<FidelityExtern("sqlite3", "sqlite3_stmt_readonly", Ret = Sint32)>]
 val sqlite3_stmt_readonly (pStmt: CHandle<sqlite3_stmt>) : int

@@ -15,8 +15,7 @@ type hipArray_t = CHandle<hipArray_t_opaque>
 
 
 
-[<System.Flags>]
-type hipMemcpyKind =
+type hipMemcpyKind : flags =
     | hipMemcpyHostToHost = 0
     | hipMemcpyHostToDevice = 1
     | hipMemcpyDeviceToHost = 2

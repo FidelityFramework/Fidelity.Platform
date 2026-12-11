@@ -4,8 +4,7 @@ namespace Fidelity.Platform.Contracts
 // Composer currently imports these contracts through a restricted type-layout path.
 // String-backed aliases keep call sites stable while avoiding DU layout import failures.
 type SubstrateKind = string
-[<RequireQualifiedAccess>]
-module SubstrateKind =
+module SubstrateKind : requireQualifiedAccess =
     let CPU: SubstrateKind = "CPU"
     let MCU: SubstrateKind = "MCU"
     let GPU: SubstrateKind = "GPU"
@@ -14,29 +13,25 @@ module SubstrateKind =
     let CGRA: SubstrateKind = "CGRA"
 
 type PinDirection = string
-[<RequireQualifiedAccess>]
-module PinDirection =
+module PinDirection : requireQualifiedAccess =
     let Input: PinDirection = "Input"
     let Output: PinDirection = "Output"
     let InOut: PinDirection = "InOut"
 
 type ElectricalStandard = string
-[<RequireQualifiedAccess>]
-module ElectricalStandard =
+module ElectricalStandard : requireQualifiedAccess =
     let LVCMOS33: ElectricalStandard = "LVCMOS33"
     let LVCMOS18: ElectricalStandard = "LVCMOS18"
     let LVDS: ElectricalStandard = "LVDS"
     let Unknown (value: string) : ElectricalStandard = value
 
 type ActiveLevel = string
-[<RequireQualifiedAccess>]
-module ActiveLevel =
+module ActiveLevel : requireQualifiedAccess =
     let High: ActiveLevel = "High"
     let Low: ActiveLevel = "Low"
 
 type ResetKind = string
-[<RequireQualifiedAccess>]
-module ResetKind =
+module ResetKind : requireQualifiedAccess =
     let External: ResetKind = "External"
     let Internal: ResetKind = "Internal"
 
@@ -51,16 +46,14 @@ type RuntimeName = string     // "libc" | "freestanding" | "bare" | "rocm" | "xd
 /// The capability a target has for one numeric representation
 /// (numeric-selection.md §7): native, emulated, or unavailable.
 type Capability = string
-[<RequireQualifiedAccess>]
-module Capability =
+module Capability : requireQualifiedAccess =
     let Native: Capability = "native"
     let Emulated: Capability = "emulated"
     let Unavailable: Capability = "unavailable"
 
 /// The family of a numeric representation; adding one is a declaration.
 type RepresentationFamily = string
-[<RequireQualifiedAccess>]
-module RepresentationFamily =
+module RepresentationFamily : requireQualifiedAccess =
     let Int: RepresentationFamily = "int"
     let UInt: RepresentationFamily = "uint"
     let Ieee: RepresentationFamily = "ieee"
@@ -70,8 +63,7 @@ module RepresentationFamily =
 /// What an operation does at a representation's boundary
 /// (numeric-selection.md §9 item 6): a declared fact of the target.
 type Boundary = string
-[<RequireQualifiedAccess>]
-module Boundary =
+module Boundary : requireQualifiedAccess =
     let Wrap: Boundary = "wrap"
     let Saturate: Boundary = "saturate"
     let Exact: Boundary = "exact"
@@ -80,7 +72,6 @@ module Boundary =
 /// (ntu-dimensional-architecture.md §7.1): the language names it, the
 /// description says how many bits it is here. An undeclared dimension is a
 /// located diagnostic in the compiler, never a default.
-[<CLIMutable>]
 type WidthDeclaration = {
     Name: string
     Bits: int
@@ -89,7 +80,6 @@ type WidthDeclaration = {
 /// One numeric representation the target offers (platform-bindings.md,
 /// descriptor requirements). MinMagnitude and MaxMagnitude bound the
 /// representable range as exact decimal text.
-[<CLIMutable>]
 type Representation = {
     Name: string
     Capability: Capability
@@ -103,7 +93,6 @@ type Representation = {
 /// Selected spatial topology and the ordered external scalar transport.
 /// Input names identify complete integer decoders in Core.Representations;
 /// Result is a destination constraint on the mathematically computed value.
-[<CLIMutable>]
 type KernelTarget = {
     Device: string
     Columns: int
@@ -119,7 +108,6 @@ type KernelTarget = {
 /// "Schema: extend the live descriptor with a TargetCore block"), with the
 /// width dimensions and numeric representations it declares. The twin of
 /// BAREWire.Platform.TargetCore in this vocabulary.
-[<CLIMutable>]
 type TargetCore = {
     Os: OsName
     Arch: ArchName
@@ -136,7 +124,6 @@ type TargetCore = {
     Representations: Representation list
 }
 
-[<CLIMutable>]
 type PinEndpoint = {
     LogicalName: string
     PackagePin: string
@@ -145,7 +132,6 @@ type PinEndpoint = {
     Description: string option
 }
 
-[<CLIMutable>]
 type ClockEndpoint = {
     Name: string
     FrequencyHz: int
@@ -154,7 +140,6 @@ type ClockEndpoint = {
     Description: string option
 }
 
-[<CLIMutable>]
 type ResetEndpoint = {
     Name: string
     Kind: ResetKind
@@ -164,7 +149,6 @@ type ResetEndpoint = {
     Description: string option
 }
 
-[<CLIMutable>]
 type EndpointGroup = {
     Name: string
     Width: int
@@ -172,7 +156,6 @@ type EndpointGroup = {
     Description: string option
 }
 
-[<CLIMutable>]
 type UartEndpoint = {
     Name: string
     Tx: PinEndpoint
@@ -182,7 +165,6 @@ type UartEndpoint = {
     Description: string option
 }
 
-[<CLIMutable>]
 type PlatformDescriptor = {
     Id: string
     DisplayName: string

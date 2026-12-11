@@ -49,26 +49,19 @@ type FILE = private | Opaque_FILE
 /// C struct `flock`: layout measured (clang record layout dump).
 module flock =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size : int = 32
+    let literal Size : int = 32
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment : int = 8
+    let literal Alignment : int = 8
     /// Offset of `l_type` in bytes (measured).
-    [<Literal>]
-    let l_typeOffset : int = 0
+    let literal l_typeOffset : int = 0
     /// Offset of `l_whence` in bytes (measured).
-    [<Literal>]
-    let l_whenceOffset : int = 2
+    let literal l_whenceOffset : int = 2
     /// Offset of `l_start` in bytes (measured).
-    [<Literal>]
-    let l_startOffset : int = 8
+    let literal l_startOffset : int = 8
     /// Offset of `l_len` in bytes (measured).
-    [<Literal>]
-    let l_lenOffset : int = 16
+    let literal l_lenOffset : int = 16
     /// Offset of `l_pid` in bytes (measured).
-    [<Literal>]
-    let l_pidOffset : int = 24
+    let literal l_pidOffset : int = 24
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : Expr<StructDescriptor> =
         <@
@@ -94,17 +87,13 @@ module flock =
 /// C struct `timespec`: layout measured (clang record layout dump).
 module timespec =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size : int = 16
+    let literal Size : int = 16
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment : int = 8
+    let literal Alignment : int = 8
     /// Offset of `tv_sec` in bytes (measured).
-    [<Literal>]
-    let tv_secOffset : int = 0
+    let literal tv_secOffset : int = 0
     /// Offset of `tv_nsec` in bytes (measured).
-    [<Literal>]
-    let tv_nsecOffset : int = 8
+    let literal tv_nsecOffset : int = 8
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : Expr<StructDescriptor> =
         <@
@@ -127,56 +116,39 @@ module timespec =
 /// C struct `stat`: layout measured (clang record layout dump).
 module stat =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size : int = 144
+    let literal Size : int = 144
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment : int = 8
+    let literal Alignment : int = 8
     /// Offset of `st_dev` in bytes (measured).
-    [<Literal>]
-    let st_devOffset : int = 0
+    let literal st_devOffset : int = 0
     /// Offset of `st_ino` in bytes (measured).
-    [<Literal>]
-    let st_inoOffset : int = 8
+    let literal st_inoOffset : int = 8
     /// Offset of `st_nlink` in bytes (measured).
-    [<Literal>]
-    let st_nlinkOffset : int = 16
+    let literal st_nlinkOffset : int = 16
     /// Offset of `st_mode` in bytes (measured).
-    [<Literal>]
-    let st_modeOffset : int = 24
+    let literal st_modeOffset : int = 24
     /// Offset of `st_uid` in bytes (measured).
-    [<Literal>]
-    let st_uidOffset : int = 28
+    let literal st_uidOffset : int = 28
     /// Offset of `st_gid` in bytes (measured).
-    [<Literal>]
-    let st_gidOffset : int = 32
+    let literal st_gidOffset : int = 32
     /// Offset of `__pad0` in bytes (measured).
-    [<Literal>]
-    let __pad0Offset : int = 36
+    let literal __pad0Offset : int = 36
     /// Offset of `st_rdev` in bytes (measured).
-    [<Literal>]
-    let st_rdevOffset : int = 40
+    let literal st_rdevOffset : int = 40
     /// Offset of `st_size` in bytes (measured).
-    [<Literal>]
-    let st_sizeOffset : int = 48
+    let literal st_sizeOffset : int = 48
     /// Offset of `st_blksize` in bytes (measured).
-    [<Literal>]
-    let st_blksizeOffset : int = 56
+    let literal st_blksizeOffset : int = 56
     /// Offset of `st_blocks` in bytes (measured).
-    [<Literal>]
-    let st_blocksOffset : int = 64
+    let literal st_blocksOffset : int = 64
     /// Offset of `st_atim` in bytes (measured).
-    [<Literal>]
-    let st_atimOffset : int = 72
+    let literal st_atimOffset : int = 72
     /// Offset of `st_mtim` in bytes (measured).
-    [<Literal>]
-    let st_mtimOffset : int = 88
+    let literal st_mtimOffset : int = 88
     /// Offset of `st_ctim` in bytes (measured).
-    [<Literal>]
-    let st_ctimOffset : int = 104
+    let literal st_ctimOffset : int = 104
     /// Offset of `__glibc_reserved` in bytes (measured).
-    [<Literal>]
-    let __glibc_reservedOffset : int = 120
+    let literal __glibc_reservedOffset : int = 120
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : Expr<StructDescriptor> =
         <@
@@ -212,17 +184,13 @@ module stat =
 /// C struct `iovec`: layout measured (clang record layout dump).
 module iovec =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size : int = 16
+    let literal Size : int = 16
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment : int = 8
+    let literal Alignment : int = 8
     /// Offset of `iov_base` in bytes (measured).
-    [<Literal>]
-    let iov_baseOffset : int = 0
+    let literal iov_baseOffset : int = 0
     /// Offset of `iov_len` in bytes (measured).
-    [<Literal>]
-    let iov_lenOffset : int = 8
+    let literal iov_lenOffset : int = 8
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : Expr<StructDescriptor> =
         <@
@@ -246,17 +214,13 @@ module iovec =
 /// MayAliasAttr: no layout effect, confirmed by clang measuring this record and its copy without the attribute, in the same unit, at the same size, alignment and field offsets; aliasing: may_alias (clang MayAliasAttr); access through this type is exempt from type-based alias analysis and may alias an object of any type, so Layer 2 may reinterpret another record's storage through it.
 module sockaddr =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size : int = 16
+    let literal Size : int = 16
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment : int = 2
+    let literal Alignment : int = 2
     /// Offset of `sa_family` in bytes (measured).
-    [<Literal>]
-    let sa_familyOffset : int = 0
+    let literal sa_familyOffset : int = 0
     /// Offset of `sa_data` in bytes (measured).
-    [<Literal>]
-    let sa_dataOffset : int = 2
+    let literal sa_dataOffset : int = 2
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : Expr<StructDescriptor> =
         <@
@@ -279,32 +243,23 @@ module sockaddr =
 /// C struct `msghdr`: layout measured (clang record layout dump).
 module msghdr =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size : int = 56
+    let literal Size : int = 56
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment : int = 8
+    let literal Alignment : int = 8
     /// Offset of `msg_name` in bytes (measured).
-    [<Literal>]
-    let msg_nameOffset : int = 0
+    let literal msg_nameOffset : int = 0
     /// Offset of `msg_namelen` in bytes (measured).
-    [<Literal>]
-    let msg_namelenOffset : int = 8
+    let literal msg_namelenOffset : int = 8
     /// Offset of `msg_iov` in bytes (measured).
-    [<Literal>]
-    let msg_iovOffset : int = 16
+    let literal msg_iovOffset : int = 16
     /// Offset of `msg_iovlen` in bytes (measured).
-    [<Literal>]
-    let msg_iovlenOffset : int = 24
+    let literal msg_iovlenOffset : int = 24
     /// Offset of `msg_control` in bytes (measured).
-    [<Literal>]
-    let msg_controlOffset : int = 32
+    let literal msg_controlOffset : int = 32
     /// Offset of `msg_controllen` in bytes (measured).
-    [<Literal>]
-    let msg_controllenOffset : int = 40
+    let literal msg_controllenOffset : int = 40
     /// Offset of `msg_flags` in bytes (measured).
-    [<Literal>]
-    let msg_flagsOffset : int = 48
+    let literal msg_flagsOffset : int = 48
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : Expr<StructDescriptor> =
         <@
@@ -332,23 +287,17 @@ module msghdr =
 /// C struct `cmsghdr`: layout measured (clang record layout dump).
 module cmsghdr =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size : int = 16
+    let literal Size : int = 16
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment : int = 8
+    let literal Alignment : int = 8
     /// Offset of `cmsg_len` in bytes (measured).
-    [<Literal>]
-    let cmsg_lenOffset : int = 0
+    let literal cmsg_lenOffset : int = 0
     /// Offset of `cmsg_level` in bytes (measured).
-    [<Literal>]
-    let cmsg_levelOffset : int = 8
+    let literal cmsg_levelOffset : int = 8
     /// Offset of `cmsg_type` in bytes (measured).
-    [<Literal>]
-    let cmsg_typeOffset : int = 12
+    let literal cmsg_typeOffset : int = 12
     /// Offset of `__cmsg_data` in bytes (measured).
-    [<Literal>]
-    let __cmsg_dataOffset : int = 16
+    let literal __cmsg_dataOffset : int = 16
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : Expr<StructDescriptor> =
         <@
@@ -372,17 +321,13 @@ module cmsghdr =
 /// C struct `linger`: layout measured (clang record layout dump).
 module linger =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size : int = 8
+    let literal Size : int = 8
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment : int = 4
+    let literal Alignment : int = 4
     /// Offset of `l_onoff` in bytes (measured).
-    [<Literal>]
-    let l_onoffOffset : int = 0
+    let literal l_onoffOffset : int = 0
     /// Offset of `l_linger` in bytes (measured).
-    [<Literal>]
-    let l_lingerOffset : int = 4
+    let literal l_lingerOffset : int = 4
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : Expr<StructDescriptor> =
         <@
@@ -407,17 +352,13 @@ module linger =
 /// Structure describing the address of an AF_LOCAL (aka AF_UNIX) socket.
 module sockaddr_un =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size : int = 110
+    let literal Size : int = 110
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment : int = 2
+    let literal Alignment : int = 2
     /// Offset of `sun_family` in bytes (measured).
-    [<Literal>]
-    let sun_familyOffset : int = 0
+    let literal sun_familyOffset : int = 0
     /// Offset of `sun_path` in bytes (measured).
-    [<Literal>]
-    let sun_pathOffset : int = 2
+    let literal sun_pathOffset : int = 2
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : Expr<StructDescriptor> =
         <@
@@ -442,23 +383,17 @@ module sockaddr_un =
 /// Structure describing an Internet socket address.
 module sockaddr_in =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size : int = 16
+    let literal Size : int = 16
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment : int = 4
+    let literal Alignment : int = 4
     /// Offset of `sin_family` in bytes (measured).
-    [<Literal>]
-    let sin_familyOffset : int = 0
+    let literal sin_familyOffset : int = 0
     /// Offset of `sin_port` in bytes (measured).
-    [<Literal>]
-    let sin_portOffset : int = 2
+    let literal sin_portOffset : int = 2
     /// Offset of `sin_addr` in bytes (measured).
-    [<Literal>]
-    let sin_addrOffset : int = 4
+    let literal sin_addrOffset : int = 4
     /// Offset of `sin_zero` in bytes (measured).
-    [<Literal>]
-    let sin_zeroOffset : int = 8
+    let literal sin_zeroOffset : int = 8
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : Expr<StructDescriptor> =
         <@
@@ -485,26 +420,19 @@ module sockaddr_in =
 /// Ditto, for IPv6.
 module sockaddr_in6 =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size : int = 28
+    let literal Size : int = 28
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment : int = 4
+    let literal Alignment : int = 4
     /// Offset of `sin6_family` in bytes (measured).
-    [<Literal>]
-    let sin6_familyOffset : int = 0
+    let literal sin6_familyOffset : int = 0
     /// Offset of `sin6_port` in bytes (measured).
-    [<Literal>]
-    let sin6_portOffset : int = 2
+    let literal sin6_portOffset : int = 2
     /// Offset of `sin6_flowinfo` in bytes (measured).
-    [<Literal>]
-    let sin6_flowinfoOffset : int = 4
+    let literal sin6_flowinfoOffset : int = 4
     /// Offset of `sin6_addr` in bytes (measured).
-    [<Literal>]
-    let sin6_addrOffset : int = 8
+    let literal sin6_addrOffset : int = 8
     /// Offset of `sin6_scope_id` in bytes (measured).
-    [<Literal>]
-    let sin6_scope_idOffset : int = 24
+    let literal sin6_scope_idOffset : int = 24
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : Expr<StructDescriptor> =
         <@
@@ -531,35 +459,25 @@ module sockaddr_in6 =
 /// Structure to contain information about address of a service provider.
 module addrinfo =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size : int = 48
+    let literal Size : int = 48
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment : int = 8
+    let literal Alignment : int = 8
     /// Offset of `ai_flags` in bytes (measured).
-    [<Literal>]
-    let ai_flagsOffset : int = 0
+    let literal ai_flagsOffset : int = 0
     /// Offset of `ai_family` in bytes (measured).
-    [<Literal>]
-    let ai_familyOffset : int = 4
+    let literal ai_familyOffset : int = 4
     /// Offset of `ai_socktype` in bytes (measured).
-    [<Literal>]
-    let ai_socktypeOffset : int = 8
+    let literal ai_socktypeOffset : int = 8
     /// Offset of `ai_protocol` in bytes (measured).
-    [<Literal>]
-    let ai_protocolOffset : int = 12
+    let literal ai_protocolOffset : int = 12
     /// Offset of `ai_addrlen` in bytes (measured).
-    [<Literal>]
-    let ai_addrlenOffset : int = 16
+    let literal ai_addrlenOffset : int = 16
     /// Offset of `ai_addr` in bytes (measured).
-    [<Literal>]
-    let ai_addrOffset : int = 24
+    let literal ai_addrOffset : int = 24
     /// Offset of `ai_canonname` in bytes (measured).
-    [<Literal>]
-    let ai_canonnameOffset : int = 32
+    let literal ai_canonnameOffset : int = 32
     /// Offset of `ai_next` in bytes (measured).
-    [<Literal>]
-    let ai_nextOffset : int = 40
+    let literal ai_nextOffset : int = 40
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : Expr<StructDescriptor> =
         <@
@@ -588,20 +506,15 @@ module addrinfo =
 /// C struct `pollfd`: layout measured (clang record layout dump).
 module pollfd =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size : int = 8
+    let literal Size : int = 8
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment : int = 4
+    let literal Alignment : int = 4
     /// Offset of `fd` in bytes (measured).
-    [<Literal>]
-    let fdOffset : int = 0
+    let literal fdOffset : int = 0
     /// Offset of `events` in bytes (measured).
-    [<Literal>]
-    let eventsOffset : int = 4
+    let literal eventsOffset : int = 4
     /// Offset of `revents` in bytes (measured).
-    [<Literal>]
-    let reventsOffset : int = 6
+    let literal reventsOffset : int = 6
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : Expr<StructDescriptor> =
         <@
@@ -623,998 +536,502 @@ module pollfd =
 
 
 // Macro constants
-[<Literal>]
-let F_LOCK : int = 1
-[<Literal>]
-let F_OK : int = 0
-[<Literal>]
-let F_TEST : int = 3
-[<Literal>]
-let F_TLOCK : int = 2
-[<Literal>]
-let F_ULOCK : int = 0
-[<Literal>]
-let R_OK : int = 4
-[<Literal>]
-let SEEK_CUR : int = 1
-[<Literal>]
-let SEEK_END : int = 2
-[<Literal>]
-let SEEK_SET : int = 0
-[<Literal>]
-let W_OK : int = 2
-[<Literal>]
-let X_OK : int = 1
-[<Literal>]
-let FD_CLOEXEC : int = 1
-[<Literal>]
-let F_DUPFD : int = 0
-[<Literal>]
-let F_DUPFD_CLOEXEC : int = 1030
-[<Literal>]
-let F_EXLCK : int = 4
-[<Literal>]
-let F_GETFD : int = 1
-[<Literal>]
-let F_GETFL : int = 3
-[<Literal>]
-let F_GETLK : int = 5
-[<Literal>]
-let F_GETLK64 : int = 5
-[<Literal>]
-let F_GETOWN : int = 9
-[<Literal>]
-let F_RDLCK : int = 0
-[<Literal>]
-let F_SETFD : int = 2
-[<Literal>]
-let F_SETFL : int = 4
-[<Literal>]
-let F_SETLK : int = 6
-[<Literal>]
-let F_SETLK64 : int = 6
-[<Literal>]
-let F_SETLKW : int = 7
-[<Literal>]
-let F_SETLKW64 : int = 7
-[<Literal>]
-let F_SETOWN : int = 8
-[<Literal>]
-let F_SHLCK : int = 8
-[<Literal>]
-let F_UNLCK : int = 2
-[<Literal>]
-let F_WRLCK : int = 1
-[<Literal>]
-let O_ACCMODE : int = 3
-[<Literal>]
-let O_APPEND : int = 1024
-[<Literal>]
-let O_ASYNC : int = 8192
-[<Literal>]
-let O_CLOEXEC : int = 524288
-[<Literal>]
-let O_CREAT : int = 64
-[<Literal>]
-let O_DIRECTORY : int = 65536
-[<Literal>]
-let O_DSYNC : int = 4096
-[<Literal>]
-let O_EXCL : int = 128
-[<Literal>]
-let O_FSYNC : int = 1052672
-[<Literal>]
-let O_NDELAY : int = 2048
-[<Literal>]
-let O_NOCTTY : int = 256
-[<Literal>]
-let O_NOFOLLOW : int = 131072
-[<Literal>]
-let O_NONBLOCK : int = 2048
-[<Literal>]
-let O_RDONLY : int = 0
-[<Literal>]
-let O_RDWR : int = 2
-[<Literal>]
-let O_RSYNC : int = 1052672
-[<Literal>]
-let O_SYNC : int = 1052672
-[<Literal>]
-let O_TRUNC : int = 512
-[<Literal>]
-let O_WRONLY : int = 1
-[<Literal>]
-let S_IFBLK : int = 24576
-[<Literal>]
-let S_IFCHR : int = 8192
-[<Literal>]
-let S_IFDIR : int = 16384
-[<Literal>]
-let S_IFIFO : int = 4096
-[<Literal>]
-let S_IFLNK : int = 40960
-[<Literal>]
-let S_IFMT : int = 61440
-[<Literal>]
-let S_IFREG : int = 32768
-[<Literal>]
-let S_IFSOCK : int = 49152
-[<Literal>]
-let S_IRGRP : int = 32
-[<Literal>]
-let S_IROTH : int = 4
-[<Literal>]
-let S_IRUSR : int = 256
-[<Literal>]
-let S_IRWXG : int = 56
-[<Literal>]
-let S_IRWXO : int = 7
-[<Literal>]
-let S_IRWXU : int = 448
-[<Literal>]
-let S_ISGID : int = 1024
-[<Literal>]
-let S_ISUID : int = 2048
-[<Literal>]
-let S_ISVTX : int = 512
-[<Literal>]
-let S_IWGRP : int = 16
-[<Literal>]
-let S_IWOTH : int = 2
-[<Literal>]
-let S_IWUSR : int = 128
-[<Literal>]
-let S_IXGRP : int = 8
-[<Literal>]
-let S_IXOTH : int = 1
-[<Literal>]
-let S_IXUSR : int = 64
-[<Literal>]
-let MADV_COLD : int = 20
-[<Literal>]
-let MADV_COLLAPSE : int = 25
-[<Literal>]
-let MADV_DODUMP : int = 17
-[<Literal>]
-let MADV_DOFORK : int = 11
-[<Literal>]
-let MADV_DONTDUMP : int = 16
-[<Literal>]
-let MADV_DONTFORK : int = 10
-[<Literal>]
-let MADV_DONTNEED : int = 4
-[<Literal>]
-let MADV_DONTNEED_LOCKED : int = 24
-[<Literal>]
-let MADV_FREE : int = 8
-[<Literal>]
-let MADV_GUARD_INSTALL : int = 102
-[<Literal>]
-let MADV_GUARD_REMOVE : int = 103
-[<Literal>]
-let MADV_HUGEPAGE : int = 14
-[<Literal>]
-let MADV_HWPOISON : int = 100
-[<Literal>]
-let MADV_KEEPONFORK : int = 19
-[<Literal>]
-let MADV_MERGEABLE : int = 12
-[<Literal>]
-let MADV_NOHUGEPAGE : int = 15
-[<Literal>]
-let MADV_NORMAL : int = 0
-[<Literal>]
-let MADV_PAGEOUT : int = 21
-[<Literal>]
-let MADV_POPULATE_READ : int = 22
-[<Literal>]
-let MADV_POPULATE_WRITE : int = 23
-[<Literal>]
-let MADV_RANDOM : int = 1
-[<Literal>]
-let MADV_REMOVE : int = 9
-[<Literal>]
-let MADV_SEQUENTIAL : int = 2
-[<Literal>]
-let MADV_UNMERGEABLE : int = 13
-[<Literal>]
-let MADV_WILLNEED : int = 3
-[<Literal>]
-let MADV_WIPEONFORK : int = 18
-[<Literal>]
-let MAP_32BIT : int = 64
-[<Literal>]
-let MAP_ABOVE4G : int = 128
-[<Literal>]
-let MAP_ANON : int = 32
-[<Literal>]
-let MAP_ANONYMOUS : int = 32
-[<Literal>]
-let MAP_DENYWRITE : int = 2048
-[<Literal>]
-let MAP_DROPPABLE : int = 8
-[<Literal>]
-let MAP_EXECUTABLE : int = 4096
-[<Literal>]
-let MAP_FILE : int = 0
-[<Literal>]
-let MAP_FIXED : int = 16
-[<Literal>]
-let MAP_FIXED_NOREPLACE : int = 1048576
-[<Literal>]
-let MAP_GROWSDOWN : int = 256
-[<Literal>]
-let MAP_HUGETLB : int = 262144
-[<Literal>]
-let MAP_HUGE_16GB : int = 2281701376
-[<Literal>]
-let MAP_HUGE_16KB : int = 939524096
-[<Literal>]
-let MAP_HUGE_16MB : int = 1610612736
-[<Literal>]
-let MAP_HUGE_1GB : int = 2013265920
-[<Literal>]
-let MAP_HUGE_1MB : int = 1342177280
-[<Literal>]
-let MAP_HUGE_256MB : int = 1879048192
-[<Literal>]
-let MAP_HUGE_2GB : int = 2080374784
-[<Literal>]
-let MAP_HUGE_2MB : int = 1409286144
-[<Literal>]
-let MAP_HUGE_32MB : int = 1677721600
-[<Literal>]
-let MAP_HUGE_512KB : int = 1275068416
-[<Literal>]
-let MAP_HUGE_512MB : int = 1946157056
-[<Literal>]
-let MAP_HUGE_64KB : int = 1073741824
-[<Literal>]
-let MAP_HUGE_8MB : int = 1543503872
-[<Literal>]
-let MAP_HUGE_MASK : int = 63
-[<Literal>]
-let MAP_HUGE_SHIFT : int = 26
-[<Literal>]
-let MAP_LOCKED : int = 8192
-[<Literal>]
-let MAP_NONBLOCK : int = 65536
-[<Literal>]
-let MAP_NORESERVE : int = 16384
-[<Literal>]
-let MAP_POPULATE : int = 32768
-[<Literal>]
-let MAP_PRIVATE : int = 2
-[<Literal>]
-let MAP_SHARED : int = 1
-[<Literal>]
-let MAP_SHARED_VALIDATE : int = 3
-[<Literal>]
-let MAP_STACK : int = 131072
-[<Literal>]
-let MAP_SYNC : int = 524288
-[<Literal>]
-let MAP_TYPE : int = 15
-[<Literal>]
-let MS_ASYNC : int = 1
-[<Literal>]
-let MS_INVALIDATE : int = 2
-[<Literal>]
-let MS_SYNC : int = 4
-[<Literal>]
-let PROT_EXEC : int = 4
-[<Literal>]
-let PROT_GROWSDOWN : int = 16777216
-[<Literal>]
-let PROT_GROWSUP : int = 33554432
-[<Literal>]
-let PROT_NONE : int = 0
-[<Literal>]
-let PROT_READ : int = 1
-[<Literal>]
-let PROT_WRITE : int = 2
-[<Literal>]
-let AF_ALG : int = 38
-[<Literal>]
-let AF_APPLETALK : int = 5
-[<Literal>]
-let AF_ASH : int = 18
-[<Literal>]
-let AF_ATMPVC : int = 8
-[<Literal>]
-let AF_ATMSVC : int = 20
-[<Literal>]
-let AF_AX25 : int = 3
-[<Literal>]
-let AF_BLUETOOTH : int = 31
-[<Literal>]
-let AF_BRIDGE : int = 7
-[<Literal>]
-let AF_CAIF : int = 37
-[<Literal>]
-let AF_CAN : int = 29
-[<Literal>]
-let AF_DECnet : int = 12
-[<Literal>]
-let AF_ECONET : int = 19
-[<Literal>]
-let AF_FILE : int = 1
-[<Literal>]
-let AF_IB : int = 27
-[<Literal>]
-let AF_IEEE802154 : int = 36
-[<Literal>]
-let AF_INET : int = 2
-[<Literal>]
-let AF_INET6 : int = 10
-[<Literal>]
-let AF_IPX : int = 4
-[<Literal>]
-let AF_IRDA : int = 23
-[<Literal>]
-let AF_ISDN : int = 34
-[<Literal>]
-let AF_IUCV : int = 32
-[<Literal>]
-let AF_KCM : int = 41
-[<Literal>]
-let AF_KEY : int = 15
-[<Literal>]
-let AF_LLC : int = 26
-[<Literal>]
-let AF_LOCAL : int = 1
-[<Literal>]
-let AF_MAX : int = 46
-[<Literal>]
-let AF_MCTP : int = 45
-[<Literal>]
-let AF_MPLS : int = 28
-[<Literal>]
-let AF_NETBEUI : int = 13
-[<Literal>]
-let AF_NETLINK : int = 16
-[<Literal>]
-let AF_NETROM : int = 6
-[<Literal>]
-let AF_NFC : int = 39
-[<Literal>]
-let AF_PACKET : int = 17
-[<Literal>]
-let AF_PHONET : int = 35
-[<Literal>]
-let AF_PPPOX : int = 24
-[<Literal>]
-let AF_QIPCRTR : int = 42
-[<Literal>]
-let AF_RDS : int = 21
-[<Literal>]
-let AF_ROSE : int = 11
-[<Literal>]
-let AF_ROUTE : int = 16
-[<Literal>]
-let AF_RXRPC : int = 33
-[<Literal>]
-let AF_SECURITY : int = 14
-[<Literal>]
-let AF_SMC : int = 43
-[<Literal>]
-let AF_SNA : int = 22
-[<Literal>]
-let AF_TIPC : int = 30
-[<Literal>]
-let AF_UNIX : int = 1
-[<Literal>]
-let AF_UNSPEC : int = 0
-[<Literal>]
-let AF_VSOCK : int = 40
-[<Literal>]
-let AF_WANPIPE : int = 25
-[<Literal>]
-let AF_X25 : int = 9
-[<Literal>]
-let AF_XDP : int = 44
-[<Literal>]
-let FD_SETSIZE : int = 1024
-[<Literal>]
-let MSG_BATCH : int = 262144
-[<Literal>]
-let MSG_CMSG_CLOEXEC : int = 1073741824
-[<Literal>]
-let MSG_CONFIRM : int = 2048
-[<Literal>]
-let MSG_CTRUNC : int = 8
-[<Literal>]
-let MSG_DONTROUTE : int = 4
-[<Literal>]
-let MSG_DONTWAIT : int = 64
-[<Literal>]
-let MSG_EOR : int = 128
-[<Literal>]
-let MSG_ERRQUEUE : int = 8192
-[<Literal>]
-let MSG_FASTOPEN : int = 536870912
-[<Literal>]
-let MSG_FIN : int = 512
-[<Literal>]
-let MSG_MORE : int = 32768
-[<Literal>]
-let MSG_NOSIGNAL : int = 16384
-[<Literal>]
-let MSG_OOB : int = 1
-[<Literal>]
-let MSG_PEEK : int = 2
-[<Literal>]
-let MSG_PROXY : int = 16
-[<Literal>]
-let MSG_RST : int = 4096
-[<Literal>]
-let MSG_SOCK_DEVMEM : int = 33554432
-[<Literal>]
-let MSG_SYN : int = 1024
-[<Literal>]
-let MSG_TRUNC : int = 32
-[<Literal>]
-let MSG_WAITALL : int = 256
-[<Literal>]
-let MSG_WAITFORONE : int = 65536
-[<Literal>]
-let MSG_ZEROCOPY : int = 67108864
-[<Literal>]
-let PF_ALG : int = 38
-[<Literal>]
-let PF_APPLETALK : int = 5
-[<Literal>]
-let PF_ASH : int = 18
-[<Literal>]
-let PF_ATMPVC : int = 8
-[<Literal>]
-let PF_ATMSVC : int = 20
-[<Literal>]
-let PF_AX25 : int = 3
-[<Literal>]
-let PF_BLUETOOTH : int = 31
-[<Literal>]
-let PF_BRIDGE : int = 7
-[<Literal>]
-let PF_CAIF : int = 37
-[<Literal>]
-let PF_CAN : int = 29
-[<Literal>]
-let PF_DECnet : int = 12
-[<Literal>]
-let PF_ECONET : int = 19
-[<Literal>]
-let PF_FILE : int = 1
-[<Literal>]
-let PF_IB : int = 27
-[<Literal>]
-let PF_IEEE802154 : int = 36
-[<Literal>]
-let PF_INET : int = 2
-[<Literal>]
-let PF_INET6 : int = 10
-[<Literal>]
-let PF_IPX : int = 4
-[<Literal>]
-let PF_IRDA : int = 23
-[<Literal>]
-let PF_ISDN : int = 34
-[<Literal>]
-let PF_IUCV : int = 32
-[<Literal>]
-let PF_KCM : int = 41
-[<Literal>]
-let PF_KEY : int = 15
-[<Literal>]
-let PF_LLC : int = 26
-[<Literal>]
-let PF_LOCAL : int = 1
-[<Literal>]
-let PF_MAX : int = 46
-[<Literal>]
-let PF_MCTP : int = 45
-[<Literal>]
-let PF_MPLS : int = 28
-[<Literal>]
-let PF_NETBEUI : int = 13
-[<Literal>]
-let PF_NETLINK : int = 16
-[<Literal>]
-let PF_NETROM : int = 6
-[<Literal>]
-let PF_NFC : int = 39
-[<Literal>]
-let PF_PACKET : int = 17
-[<Literal>]
-let PF_PHONET : int = 35
-[<Literal>]
-let PF_PPPOX : int = 24
-[<Literal>]
-let PF_QIPCRTR : int = 42
-[<Literal>]
-let PF_RDS : int = 21
-[<Literal>]
-let PF_ROSE : int = 11
-[<Literal>]
-let PF_ROUTE : int = 16
-[<Literal>]
-let PF_RXRPC : int = 33
-[<Literal>]
-let PF_SECURITY : int = 14
-[<Literal>]
-let PF_SMC : int = 43
-[<Literal>]
-let PF_SNA : int = 22
-[<Literal>]
-let PF_TIPC : int = 30
-[<Literal>]
-let PF_UNIX : int = 1
-[<Literal>]
-let PF_UNSPEC : int = 0
-[<Literal>]
-let PF_VSOCK : int = 40
-[<Literal>]
-let PF_WANPIPE : int = 25
-[<Literal>]
-let PF_X25 : int = 9
-[<Literal>]
-let PF_XDP : int = 44
-[<Literal>]
-let SHUT_RD : int = 0
-[<Literal>]
-let SHUT_RDWR : int = 2
-[<Literal>]
-let SHUT_WR : int = 1
-[<Literal>]
-let SOCK_CLOEXEC : int = 524288
-[<Literal>]
-let SOCK_DCCP : int = 6
-[<Literal>]
-let SOCK_DGRAM : int = 2
-[<Literal>]
-let SOCK_NONBLOCK : int = 2048
-[<Literal>]
-let SOCK_PACKET : int = 10
-[<Literal>]
-let SOCK_RAW : int = 3
-[<Literal>]
-let SOCK_RDM : int = 4
-[<Literal>]
-let SOCK_SEQPACKET : int = 5
-[<Literal>]
-let SOCK_STREAM : int = 1
-[<Literal>]
-let SOL_AAL : int = 265
-[<Literal>]
-let SOL_ALG : int = 279
-[<Literal>]
-let SOL_ATM : int = 264
-[<Literal>]
-let SOL_BLUETOOTH : int = 274
-[<Literal>]
-let SOL_CAIF : int = 278
-[<Literal>]
-let SOL_DCCP : int = 269
-[<Literal>]
-let SOL_DECNET : int = 261
-[<Literal>]
-let SOL_IRDA : int = 266
-[<Literal>]
-let SOL_IUCV : int = 277
-[<Literal>]
-let SOL_KCM : int = 281
-[<Literal>]
-let SOL_LLC : int = 268
-[<Literal>]
-let SOL_MCTP : int = 285
-[<Literal>]
-let SOL_MPTCP : int = 284
-[<Literal>]
-let SOL_NETBEUI : int = 267
-[<Literal>]
-let SOL_NETLINK : int = 270
-[<Literal>]
-let SOL_NFC : int = 280
-[<Literal>]
-let SOL_PACKET : int = 263
-[<Literal>]
-let SOL_PNPIPE : int = 275
-[<Literal>]
-let SOL_PPPOL2TP : int = 273
-[<Literal>]
-let SOL_RAW : int = 255
-[<Literal>]
-let SOL_RDS : int = 276
-[<Literal>]
-let SOL_RXRPC : int = 272
-[<Literal>]
-let SOL_SMC : int = 286
-[<Literal>]
-let SOL_SOCKET : int = 1
-[<Literal>]
-let SOL_TIPC : int = 271
-[<Literal>]
-let SOL_TLS : int = 282
-[<Literal>]
-let SOL_VSOCK : int = 287
-[<Literal>]
-let SOL_X25 : int = 262
-[<Literal>]
-let SOL_XDP : int = 283
-[<Literal>]
-let SOMAXCONN : int = 4096
-[<Literal>]
-let SO_ACCEPTCONN : int = 30
-[<Literal>]
-let SO_ATTACH_BPF : int = 50
-[<Literal>]
-let SO_ATTACH_FILTER : int = 26
-[<Literal>]
-let SO_ATTACH_REUSEPORT_CBPF : int = 51
-[<Literal>]
-let SO_ATTACH_REUSEPORT_EBPF : int = 52
-[<Literal>]
-let SO_BINDTODEVICE : int = 25
-[<Literal>]
-let SO_BINDTOIFINDEX : int = 62
-[<Literal>]
-let SO_BPF_EXTENSIONS : int = 48
-[<Literal>]
-let SO_BROADCAST : int = 6
-[<Literal>]
-let SO_BSDCOMPAT : int = 14
-[<Literal>]
-let SO_BUF_LOCK : int = 72
-[<Literal>]
-let SO_BUSY_POLL : int = 46
-[<Literal>]
-let SO_BUSY_POLL_BUDGET : int = 70
-[<Literal>]
-let SO_CNX_ADVICE : int = 53
-[<Literal>]
-let SO_COOKIE : int = 57
-[<Literal>]
-let SO_DEBUG : int = 1
-[<Literal>]
-let SO_DETACH_BPF : int = 27
-[<Literal>]
-let SO_DETACH_FILTER : int = 27
-[<Literal>]
-let SO_DETACH_REUSEPORT_BPF : int = 68
-[<Literal>]
-let SO_DEVMEM_DMABUF : int = 79
-[<Literal>]
-let SO_DEVMEM_DONTNEED : int = 80
-[<Literal>]
-let SO_DEVMEM_LINEAR : int = 78
-[<Literal>]
-let SO_DOMAIN : int = 39
-[<Literal>]
-let SO_DONTROUTE : int = 5
-[<Literal>]
-let SO_ERROR : int = 4
-[<Literal>]
-let SO_GET_FILTER : int = 26
-[<Literal>]
-let SO_INCOMING_CPU : int = 49
-[<Literal>]
-let SO_INCOMING_NAPI_ID : int = 56
-[<Literal>]
-let SO_INQ : int = 84
-[<Literal>]
-let SO_KEEPALIVE : int = 9
-[<Literal>]
-let SO_LINGER : int = 13
-[<Literal>]
-let SO_LOCK_FILTER : int = 44
-[<Literal>]
-let SO_MARK : int = 36
-[<Literal>]
-let SO_MAX_PACING_RATE : int = 47
-[<Literal>]
-let SO_MEMINFO : int = 55
-[<Literal>]
-let SO_NETNS_COOKIE : int = 71
-[<Literal>]
-let SO_NOFCS : int = 43
-[<Literal>]
-let SO_NO_CHECK : int = 11
-[<Literal>]
-let SO_OOBINLINE : int = 10
-[<Literal>]
-let SO_PASSCRED : int = 16
-[<Literal>]
-let SO_PASSPIDFD : int = 76
-[<Literal>]
-let SO_PASSRIGHTS : int = 83
-[<Literal>]
-let SO_PASSSEC : int = 34
-[<Literal>]
-let SO_PEEK_OFF : int = 42
-[<Literal>]
-let SO_PEERCRED : int = 17
-[<Literal>]
-let SO_PEERGROUPS : int = 59
-[<Literal>]
-let SO_PEERNAME : int = 28
-[<Literal>]
-let SO_PEERPIDFD : int = 77
-[<Literal>]
-let SO_PEERSEC : int = 31
-[<Literal>]
-let SO_PREFER_BUSY_POLL : int = 69
-[<Literal>]
-let SO_PRIORITY : int = 12
-[<Literal>]
-let SO_PROTOCOL : int = 38
-[<Literal>]
-let SO_RCVBUF : int = 8
-[<Literal>]
-let SO_RCVBUFFORCE : int = 33
-[<Literal>]
-let SO_RCVLOWAT : int = 18
-[<Literal>]
-let SO_RCVMARK : int = 75
-[<Literal>]
-let SO_RCVPRIORITY : int = 82
-[<Literal>]
-let SO_RCVTIMEO : int = 20
-[<Literal>]
-let SO_RCVTIMEO_NEW : int = 66
-[<Literal>]
-let SO_RCVTIMEO_OLD : int = 20
-[<Literal>]
-let SO_RESERVE_MEM : int = 73
-[<Literal>]
-let SO_REUSEADDR : int = 2
-[<Literal>]
-let SO_REUSEPORT : int = 15
-[<Literal>]
-let SO_RIGHTS_NOTRUNC : int = 85
-[<Literal>]
-let SO_RXQ_OVFL : int = 40
-[<Literal>]
-let SO_SECURITY_AUTHENTICATION : int = 22
-[<Literal>]
-let SO_SECURITY_ENCRYPTION_NETWORK : int = 24
-[<Literal>]
-let SO_SECURITY_ENCRYPTION_TRANSPORT : int = 23
-[<Literal>]
-let SO_SELECT_ERR_QUEUE : int = 45
-[<Literal>]
-let SO_SNDBUF : int = 7
-[<Literal>]
-let SO_SNDBUFFORCE : int = 32
-[<Literal>]
-let SO_SNDLOWAT : int = 19
-[<Literal>]
-let SO_SNDTIMEO : int = 21
-[<Literal>]
-let SO_SNDTIMEO_NEW : int = 67
-[<Literal>]
-let SO_SNDTIMEO_OLD : int = 21
-[<Literal>]
-let SO_TIMESTAMP : int = 29
-[<Literal>]
-let SO_TIMESTAMPING : int = 37
-[<Literal>]
-let SO_TIMESTAMPING_NEW : int = 65
-[<Literal>]
-let SO_TIMESTAMPING_OLD : int = 37
-[<Literal>]
-let SO_TIMESTAMPNS : int = 35
-[<Literal>]
-let SO_TIMESTAMPNS_NEW : int = 64
-[<Literal>]
-let SO_TIMESTAMPNS_OLD : int = 35
-[<Literal>]
-let SO_TIMESTAMP_NEW : int = 63
-[<Literal>]
-let SO_TIMESTAMP_OLD : int = 29
-[<Literal>]
-let SO_TXREHASH : int = 74
-[<Literal>]
-let SO_TXTIME : int = 61
-[<Literal>]
-let SO_TYPE : int = 3
-[<Literal>]
-let SO_WIFI_STATUS : int = 41
-[<Literal>]
-let SO_ZEROCOPY : int = 60
-[<Literal>]
-let INADDR_ALLHOSTS_GROUP : int = 3758096385
-[<Literal>]
-let INADDR_ALLRTRS_GROUP : int = 3758096386
-[<Literal>]
-let INADDR_ALLSNOOPERS_GROUP : int = 3758096490
-[<Literal>]
-let INADDR_ANY : int = 0
-[<Literal>]
-let INADDR_BROADCAST : int = 4294967295
-[<Literal>]
-let INADDR_DUMMY : int = 3221225480
-[<Literal>]
-let INADDR_LOOPBACK : int = 2130706433
-[<Literal>]
-let INADDR_MAX_LOCAL_GROUP : int = 3758096639
-[<Literal>]
-let INADDR_NONE : int = 4294967295
-[<Literal>]
-let INADDR_UNSPEC_GROUP : int = 3758096384
-[<Literal>]
-let INET_ADDRSTRLEN : int = 16
-[<Literal>]
-let IPPROTO_AGGFRAG : int = 144
-[<Literal>]
-let IPPROTO_AH : int = 51
-[<Literal>]
-let IPPROTO_BEETPH : int = 94
-[<Literal>]
-let IPPROTO_COMP : int = 108
-[<Literal>]
-let IPPROTO_DCCP : int = 33
-[<Literal>]
-let IPPROTO_DSTOPTS : int = 60
-[<Literal>]
-let IPPROTO_EGP : int = 8
-[<Literal>]
-let IPPROTO_ENCAP : int = 98
-[<Literal>]
-let IPPROTO_ESP : int = 50
-[<Literal>]
-let IPPROTO_ETHERNET : int = 143
-[<Literal>]
-let IPPROTO_FRAGMENT : int = 44
-[<Literal>]
-let IPPROTO_GRE : int = 47
-[<Literal>]
-let IPPROTO_HOPOPTS : int = 0
-[<Literal>]
-let IPPROTO_ICMP : int = 1
-[<Literal>]
-let IPPROTO_ICMPV6 : int = 58
-[<Literal>]
-let IPPROTO_IDP : int = 22
-[<Literal>]
-let IPPROTO_IGMP : int = 2
-[<Literal>]
-let IPPROTO_IP : int = 0
-[<Literal>]
-let IPPROTO_IPIP : int = 4
-[<Literal>]
-let IPPROTO_IPV6 : int = 41
-[<Literal>]
-let IPPROTO_L2TP : int = 115
-[<Literal>]
-let IPPROTO_MH : int = 135
-[<Literal>]
-let IPPROTO_MPLS : int = 137
-[<Literal>]
-let IPPROTO_MPTCP : int = 262
-[<Literal>]
-let IPPROTO_MTP : int = 92
-[<Literal>]
-let IPPROTO_NONE : int = 59
-[<Literal>]
-let IPPROTO_PIM : int = 103
-[<Literal>]
-let IPPROTO_PUP : int = 12
-[<Literal>]
-let IPPROTO_RAW : int = 255
-[<Literal>]
-let IPPROTO_ROUTING : int = 43
-[<Literal>]
-let IPPROTO_RSVP : int = 46
-[<Literal>]
-let IPPROTO_SCTP : int = 132
-[<Literal>]
-let IPPROTO_SMC : int = 256
-[<Literal>]
-let IPPROTO_TCP : int = 6
-[<Literal>]
-let IPPROTO_TP : int = 29
-[<Literal>]
-let IPPROTO_UDP : int = 17
-[<Literal>]
-let IPPROTO_UDPLITE : int = 136
-[<Literal>]
-let SOL_ICMPV6 : int = 58
-[<Literal>]
-let SOL_IP : int = 0
-[<Literal>]
-let SOL_IPV6 : int = 41
-[<Literal>]
-let AI_ADDRCONFIG : int = 32
-[<Literal>]
-let AI_ALL : int = 16
-[<Literal>]
-let AI_CANONNAME : int = 2
-[<Literal>]
-let AI_NUMERICHOST : int = 4
-[<Literal>]
-let AI_NUMERICSERV : int = 1024
-[<Literal>]
-let AI_PASSIVE : int = 1
-[<Literal>]
-let AI_V4MAPPED : int = 8
-[<Literal>]
-let EAI_AGAIN : int = -3
-[<Literal>]
-let EAI_BADFLAGS : int = -1
-[<Literal>]
-let EAI_FAIL : int = -4
-[<Literal>]
-let EAI_FAMILY : int = -6
-[<Literal>]
-let EAI_MEMORY : int = -10
-[<Literal>]
-let EAI_NONAME : int = -2
-[<Literal>]
-let EAI_OVERFLOW : int = -12
-[<Literal>]
-let EAI_SERVICE : int = -8
-[<Literal>]
-let EAI_SOCKTYPE : int = -7
-[<Literal>]
-let EAI_SYSTEM : int = -11
-[<Literal>]
-let NI_DGRAM : int = 16
-[<Literal>]
-let NI_MAXHOST : int = 1025
-[<Literal>]
-let NI_MAXSERV : int = 32
-[<Literal>]
-let NI_NAMEREQD : int = 8
-[<Literal>]
-let NI_NOFQDN : int = 4
-[<Literal>]
-let NI_NUMERICHOST : int = 1
-[<Literal>]
-let NI_NUMERICSERV : int = 2
-[<Literal>]
-let S_IEXEC : int = 64
-[<Literal>]
-let S_IREAD : int = 256
-[<Literal>]
-let S_IWRITE : int = 128
-[<Literal>]
-let SOCK_IOC_TYPE : int = 137
-[<Literal>]
-let POLLERR : int = 8
-[<Literal>]
-let POLLHUP : int = 16
-[<Literal>]
-let POLLIN : int = 1
-[<Literal>]
-let POLLNVAL : int = 32
-[<Literal>]
-let POLLOUT : int = 4
-[<Literal>]
-let POLLPRI : int = 2
-[<Literal>]
-let POLLRDBAND : int = 128
-[<Literal>]
-let POLLRDNORM : int = 64
-[<Literal>]
-let POLLWRBAND : int = 512
-[<Literal>]
-let POLLWRNORM : int = 256
-[<Literal>]
-let RTLD_BINDING_MASK : int = 3
-[<Literal>]
-let RTLD_DEEPBIND : int = 8
-[<Literal>]
-let RTLD_GLOBAL : int = 256
-[<Literal>]
-let RTLD_LAZY : int = 1
-[<Literal>]
-let RTLD_LOCAL : int = 0
-[<Literal>]
-let RTLD_NODELETE : int = 4096
-[<Literal>]
-let RTLD_NOLOAD : int = 4
-[<Literal>]
-let RTLD_NOW : int = 2
+let literal F_LOCK : int = 1
+let literal F_OK : int = 0
+let literal F_TEST : int = 3
+let literal F_TLOCK : int = 2
+let literal F_ULOCK : int = 0
+let literal R_OK : int = 4
+let literal SEEK_CUR : int = 1
+let literal SEEK_END : int = 2
+let literal SEEK_SET : int = 0
+let literal W_OK : int = 2
+let literal X_OK : int = 1
+let literal FD_CLOEXEC : int = 1
+let literal F_DUPFD : int = 0
+let literal F_DUPFD_CLOEXEC : int = 1030
+let literal F_EXLCK : int = 4
+let literal F_GETFD : int = 1
+let literal F_GETFL : int = 3
+let literal F_GETLK : int = 5
+let literal F_GETLK64 : int = 5
+let literal F_GETOWN : int = 9
+let literal F_RDLCK : int = 0
+let literal F_SETFD : int = 2
+let literal F_SETFL : int = 4
+let literal F_SETLK : int = 6
+let literal F_SETLK64 : int = 6
+let literal F_SETLKW : int = 7
+let literal F_SETLKW64 : int = 7
+let literal F_SETOWN : int = 8
+let literal F_SHLCK : int = 8
+let literal F_UNLCK : int = 2
+let literal F_WRLCK : int = 1
+let literal O_ACCMODE : int = 3
+let literal O_APPEND : int = 1024
+let literal O_ASYNC : int = 8192
+let literal O_CLOEXEC : int = 524288
+let literal O_CREAT : int = 64
+let literal O_DIRECTORY : int = 65536
+let literal O_DSYNC : int = 4096
+let literal O_EXCL : int = 128
+let literal O_FSYNC : int = 1052672
+let literal O_NDELAY : int = 2048
+let literal O_NOCTTY : int = 256
+let literal O_NOFOLLOW : int = 131072
+let literal O_NONBLOCK : int = 2048
+let literal O_RDONLY : int = 0
+let literal O_RDWR : int = 2
+let literal O_RSYNC : int = 1052672
+let literal O_SYNC : int = 1052672
+let literal O_TRUNC : int = 512
+let literal O_WRONLY : int = 1
+let literal S_IFBLK : int = 24576
+let literal S_IFCHR : int = 8192
+let literal S_IFDIR : int = 16384
+let literal S_IFIFO : int = 4096
+let literal S_IFLNK : int = 40960
+let literal S_IFMT : int = 61440
+let literal S_IFREG : int = 32768
+let literal S_IFSOCK : int = 49152
+let literal S_IRGRP : int = 32
+let literal S_IROTH : int = 4
+let literal S_IRUSR : int = 256
+let literal S_IRWXG : int = 56
+let literal S_IRWXO : int = 7
+let literal S_IRWXU : int = 448
+let literal S_ISGID : int = 1024
+let literal S_ISUID : int = 2048
+let literal S_ISVTX : int = 512
+let literal S_IWGRP : int = 16
+let literal S_IWOTH : int = 2
+let literal S_IWUSR : int = 128
+let literal S_IXGRP : int = 8
+let literal S_IXOTH : int = 1
+let literal S_IXUSR : int = 64
+let literal MADV_COLD : int = 20
+let literal MADV_COLLAPSE : int = 25
+let literal MADV_DODUMP : int = 17
+let literal MADV_DOFORK : int = 11
+let literal MADV_DONTDUMP : int = 16
+let literal MADV_DONTFORK : int = 10
+let literal MADV_DONTNEED : int = 4
+let literal MADV_DONTNEED_LOCKED : int = 24
+let literal MADV_FREE : int = 8
+let literal MADV_GUARD_INSTALL : int = 102
+let literal MADV_GUARD_REMOVE : int = 103
+let literal MADV_HUGEPAGE : int = 14
+let literal MADV_HWPOISON : int = 100
+let literal MADV_KEEPONFORK : int = 19
+let literal MADV_MERGEABLE : int = 12
+let literal MADV_NOHUGEPAGE : int = 15
+let literal MADV_NORMAL : int = 0
+let literal MADV_PAGEOUT : int = 21
+let literal MADV_POPULATE_READ : int = 22
+let literal MADV_POPULATE_WRITE : int = 23
+let literal MADV_RANDOM : int = 1
+let literal MADV_REMOVE : int = 9
+let literal MADV_SEQUENTIAL : int = 2
+let literal MADV_UNMERGEABLE : int = 13
+let literal MADV_WILLNEED : int = 3
+let literal MADV_WIPEONFORK : int = 18
+let literal MAP_32BIT : int = 64
+let literal MAP_ABOVE4G : int = 128
+let literal MAP_ANON : int = 32
+let literal MAP_ANONYMOUS : int = 32
+let literal MAP_DENYWRITE : int = 2048
+let literal MAP_DROPPABLE : int = 8
+let literal MAP_EXECUTABLE : int = 4096
+let literal MAP_FILE : int = 0
+let literal MAP_FIXED : int = 16
+let literal MAP_FIXED_NOREPLACE : int = 1048576
+let literal MAP_GROWSDOWN : int = 256
+let literal MAP_HUGETLB : int = 262144
+let literal MAP_HUGE_16GB : int = 2281701376
+let literal MAP_HUGE_16KB : int = 939524096
+let literal MAP_HUGE_16MB : int = 1610612736
+let literal MAP_HUGE_1GB : int = 2013265920
+let literal MAP_HUGE_1MB : int = 1342177280
+let literal MAP_HUGE_256MB : int = 1879048192
+let literal MAP_HUGE_2GB : int = 2080374784
+let literal MAP_HUGE_2MB : int = 1409286144
+let literal MAP_HUGE_32MB : int = 1677721600
+let literal MAP_HUGE_512KB : int = 1275068416
+let literal MAP_HUGE_512MB : int = 1946157056
+let literal MAP_HUGE_64KB : int = 1073741824
+let literal MAP_HUGE_8MB : int = 1543503872
+let literal MAP_HUGE_MASK : int = 63
+let literal MAP_HUGE_SHIFT : int = 26
+let literal MAP_LOCKED : int = 8192
+let literal MAP_NONBLOCK : int = 65536
+let literal MAP_NORESERVE : int = 16384
+let literal MAP_POPULATE : int = 32768
+let literal MAP_PRIVATE : int = 2
+let literal MAP_SHARED : int = 1
+let literal MAP_SHARED_VALIDATE : int = 3
+let literal MAP_STACK : int = 131072
+let literal MAP_SYNC : int = 524288
+let literal MAP_TYPE : int = 15
+let literal MS_ASYNC : int = 1
+let literal MS_INVALIDATE : int = 2
+let literal MS_SYNC : int = 4
+let literal PROT_EXEC : int = 4
+let literal PROT_GROWSDOWN : int = 16777216
+let literal PROT_GROWSUP : int = 33554432
+let literal PROT_NONE : int = 0
+let literal PROT_READ : int = 1
+let literal PROT_WRITE : int = 2
+let literal AF_ALG : int = 38
+let literal AF_APPLETALK : int = 5
+let literal AF_ASH : int = 18
+let literal AF_ATMPVC : int = 8
+let literal AF_ATMSVC : int = 20
+let literal AF_AX25 : int = 3
+let literal AF_BLUETOOTH : int = 31
+let literal AF_BRIDGE : int = 7
+let literal AF_CAIF : int = 37
+let literal AF_CAN : int = 29
+let literal AF_DECnet : int = 12
+let literal AF_ECONET : int = 19
+let literal AF_FILE : int = 1
+let literal AF_IB : int = 27
+let literal AF_IEEE802154 : int = 36
+let literal AF_INET : int = 2
+let literal AF_INET6 : int = 10
+let literal AF_IPX : int = 4
+let literal AF_IRDA : int = 23
+let literal AF_ISDN : int = 34
+let literal AF_IUCV : int = 32
+let literal AF_KCM : int = 41
+let literal AF_KEY : int = 15
+let literal AF_LLC : int = 26
+let literal AF_LOCAL : int = 1
+let literal AF_MAX : int = 46
+let literal AF_MCTP : int = 45
+let literal AF_MPLS : int = 28
+let literal AF_NETBEUI : int = 13
+let literal AF_NETLINK : int = 16
+let literal AF_NETROM : int = 6
+let literal AF_NFC : int = 39
+let literal AF_PACKET : int = 17
+let literal AF_PHONET : int = 35
+let literal AF_PPPOX : int = 24
+let literal AF_QIPCRTR : int = 42
+let literal AF_RDS : int = 21
+let literal AF_ROSE : int = 11
+let literal AF_ROUTE : int = 16
+let literal AF_RXRPC : int = 33
+let literal AF_SECURITY : int = 14
+let literal AF_SMC : int = 43
+let literal AF_SNA : int = 22
+let literal AF_TIPC : int = 30
+let literal AF_UNIX : int = 1
+let literal AF_UNSPEC : int = 0
+let literal AF_VSOCK : int = 40
+let literal AF_WANPIPE : int = 25
+let literal AF_X25 : int = 9
+let literal AF_XDP : int = 44
+let literal FD_SETSIZE : int = 1024
+let literal MSG_BATCH : int = 262144
+let literal MSG_CMSG_CLOEXEC : int = 1073741824
+let literal MSG_CONFIRM : int = 2048
+let literal MSG_CTRUNC : int = 8
+let literal MSG_DONTROUTE : int = 4
+let literal MSG_DONTWAIT : int = 64
+let literal MSG_EOR : int = 128
+let literal MSG_ERRQUEUE : int = 8192
+let literal MSG_FASTOPEN : int = 536870912
+let literal MSG_FIN : int = 512
+let literal MSG_MORE : int = 32768
+let literal MSG_NOSIGNAL : int = 16384
+let literal MSG_OOB : int = 1
+let literal MSG_PEEK : int = 2
+let literal MSG_PROXY : int = 16
+let literal MSG_RST : int = 4096
+let literal MSG_SOCK_DEVMEM : int = 33554432
+let literal MSG_SYN : int = 1024
+let literal MSG_TRUNC : int = 32
+let literal MSG_WAITALL : int = 256
+let literal MSG_WAITFORONE : int = 65536
+let literal MSG_ZEROCOPY : int = 67108864
+let literal PF_ALG : int = 38
+let literal PF_APPLETALK : int = 5
+let literal PF_ASH : int = 18
+let literal PF_ATMPVC : int = 8
+let literal PF_ATMSVC : int = 20
+let literal PF_AX25 : int = 3
+let literal PF_BLUETOOTH : int = 31
+let literal PF_BRIDGE : int = 7
+let literal PF_CAIF : int = 37
+let literal PF_CAN : int = 29
+let literal PF_DECnet : int = 12
+let literal PF_ECONET : int = 19
+let literal PF_FILE : int = 1
+let literal PF_IB : int = 27
+let literal PF_IEEE802154 : int = 36
+let literal PF_INET : int = 2
+let literal PF_INET6 : int = 10
+let literal PF_IPX : int = 4
+let literal PF_IRDA : int = 23
+let literal PF_ISDN : int = 34
+let literal PF_IUCV : int = 32
+let literal PF_KCM : int = 41
+let literal PF_KEY : int = 15
+let literal PF_LLC : int = 26
+let literal PF_LOCAL : int = 1
+let literal PF_MAX : int = 46
+let literal PF_MCTP : int = 45
+let literal PF_MPLS : int = 28
+let literal PF_NETBEUI : int = 13
+let literal PF_NETLINK : int = 16
+let literal PF_NETROM : int = 6
+let literal PF_NFC : int = 39
+let literal PF_PACKET : int = 17
+let literal PF_PHONET : int = 35
+let literal PF_PPPOX : int = 24
+let literal PF_QIPCRTR : int = 42
+let literal PF_RDS : int = 21
+let literal PF_ROSE : int = 11
+let literal PF_ROUTE : int = 16
+let literal PF_RXRPC : int = 33
+let literal PF_SECURITY : int = 14
+let literal PF_SMC : int = 43
+let literal PF_SNA : int = 22
+let literal PF_TIPC : int = 30
+let literal PF_UNIX : int = 1
+let literal PF_UNSPEC : int = 0
+let literal PF_VSOCK : int = 40
+let literal PF_WANPIPE : int = 25
+let literal PF_X25 : int = 9
+let literal PF_XDP : int = 44
+let literal SHUT_RD : int = 0
+let literal SHUT_RDWR : int = 2
+let literal SHUT_WR : int = 1
+let literal SOCK_CLOEXEC : int = 524288
+let literal SOCK_DCCP : int = 6
+let literal SOCK_DGRAM : int = 2
+let literal SOCK_NONBLOCK : int = 2048
+let literal SOCK_PACKET : int = 10
+let literal SOCK_RAW : int = 3
+let literal SOCK_RDM : int = 4
+let literal SOCK_SEQPACKET : int = 5
+let literal SOCK_STREAM : int = 1
+let literal SOL_AAL : int = 265
+let literal SOL_ALG : int = 279
+let literal SOL_ATM : int = 264
+let literal SOL_BLUETOOTH : int = 274
+let literal SOL_CAIF : int = 278
+let literal SOL_DCCP : int = 269
+let literal SOL_DECNET : int = 261
+let literal SOL_IRDA : int = 266
+let literal SOL_IUCV : int = 277
+let literal SOL_KCM : int = 281
+let literal SOL_LLC : int = 268
+let literal SOL_MCTP : int = 285
+let literal SOL_MPTCP : int = 284
+let literal SOL_NETBEUI : int = 267
+let literal SOL_NETLINK : int = 270
+let literal SOL_NFC : int = 280
+let literal SOL_PACKET : int = 263
+let literal SOL_PNPIPE : int = 275
+let literal SOL_PPPOL2TP : int = 273
+let literal SOL_RAW : int = 255
+let literal SOL_RDS : int = 276
+let literal SOL_RXRPC : int = 272
+let literal SOL_SMC : int = 286
+let literal SOL_SOCKET : int = 1
+let literal SOL_TIPC : int = 271
+let literal SOL_TLS : int = 282
+let literal SOL_VSOCK : int = 287
+let literal SOL_X25 : int = 262
+let literal SOL_XDP : int = 283
+let literal SOMAXCONN : int = 4096
+let literal SO_ACCEPTCONN : int = 30
+let literal SO_ATTACH_BPF : int = 50
+let literal SO_ATTACH_FILTER : int = 26
+let literal SO_ATTACH_REUSEPORT_CBPF : int = 51
+let literal SO_ATTACH_REUSEPORT_EBPF : int = 52
+let literal SO_BINDTODEVICE : int = 25
+let literal SO_BINDTOIFINDEX : int = 62
+let literal SO_BPF_EXTENSIONS : int = 48
+let literal SO_BROADCAST : int = 6
+let literal SO_BSDCOMPAT : int = 14
+let literal SO_BUF_LOCK : int = 72
+let literal SO_BUSY_POLL : int = 46
+let literal SO_BUSY_POLL_BUDGET : int = 70
+let literal SO_CNX_ADVICE : int = 53
+let literal SO_COOKIE : int = 57
+let literal SO_DEBUG : int = 1
+let literal SO_DETACH_BPF : int = 27
+let literal SO_DETACH_FILTER : int = 27
+let literal SO_DETACH_REUSEPORT_BPF : int = 68
+let literal SO_DEVMEM_DMABUF : int = 79
+let literal SO_DEVMEM_DONTNEED : int = 80
+let literal SO_DEVMEM_LINEAR : int = 78
+let literal SO_DOMAIN : int = 39
+let literal SO_DONTROUTE : int = 5
+let literal SO_ERROR : int = 4
+let literal SO_GET_FILTER : int = 26
+let literal SO_INCOMING_CPU : int = 49
+let literal SO_INCOMING_NAPI_ID : int = 56
+let literal SO_INQ : int = 84
+let literal SO_KEEPALIVE : int = 9
+let literal SO_LINGER : int = 13
+let literal SO_LOCK_FILTER : int = 44
+let literal SO_MARK : int = 36
+let literal SO_MAX_PACING_RATE : int = 47
+let literal SO_MEMINFO : int = 55
+let literal SO_NETNS_COOKIE : int = 71
+let literal SO_NOFCS : int = 43
+let literal SO_NO_CHECK : int = 11
+let literal SO_OOBINLINE : int = 10
+let literal SO_PASSCRED : int = 16
+let literal SO_PASSPIDFD : int = 76
+let literal SO_PASSRIGHTS : int = 83
+let literal SO_PASSSEC : int = 34
+let literal SO_PEEK_OFF : int = 42
+let literal SO_PEERCRED : int = 17
+let literal SO_PEERGROUPS : int = 59
+let literal SO_PEERNAME : int = 28
+let literal SO_PEERPIDFD : int = 77
+let literal SO_PEERSEC : int = 31
+let literal SO_PREFER_BUSY_POLL : int = 69
+let literal SO_PRIORITY : int = 12
+let literal SO_PROTOCOL : int = 38
+let literal SO_RCVBUF : int = 8
+let literal SO_RCVBUFFORCE : int = 33
+let literal SO_RCVLOWAT : int = 18
+let literal SO_RCVMARK : int = 75
+let literal SO_RCVPRIORITY : int = 82
+let literal SO_RCVTIMEO : int = 20
+let literal SO_RCVTIMEO_NEW : int = 66
+let literal SO_RCVTIMEO_OLD : int = 20
+let literal SO_RESERVE_MEM : int = 73
+let literal SO_REUSEADDR : int = 2
+let literal SO_REUSEPORT : int = 15
+let literal SO_RIGHTS_NOTRUNC : int = 85
+let literal SO_RXQ_OVFL : int = 40
+let literal SO_SECURITY_AUTHENTICATION : int = 22
+let literal SO_SECURITY_ENCRYPTION_NETWORK : int = 24
+let literal SO_SECURITY_ENCRYPTION_TRANSPORT : int = 23
+let literal SO_SELECT_ERR_QUEUE : int = 45
+let literal SO_SNDBUF : int = 7
+let literal SO_SNDBUFFORCE : int = 32
+let literal SO_SNDLOWAT : int = 19
+let literal SO_SNDTIMEO : int = 21
+let literal SO_SNDTIMEO_NEW : int = 67
+let literal SO_SNDTIMEO_OLD : int = 21
+let literal SO_TIMESTAMP : int = 29
+let literal SO_TIMESTAMPING : int = 37
+let literal SO_TIMESTAMPING_NEW : int = 65
+let literal SO_TIMESTAMPING_OLD : int = 37
+let literal SO_TIMESTAMPNS : int = 35
+let literal SO_TIMESTAMPNS_NEW : int = 64
+let literal SO_TIMESTAMPNS_OLD : int = 35
+let literal SO_TIMESTAMP_NEW : int = 63
+let literal SO_TIMESTAMP_OLD : int = 29
+let literal SO_TXREHASH : int = 74
+let literal SO_TXTIME : int = 61
+let literal SO_TYPE : int = 3
+let literal SO_WIFI_STATUS : int = 41
+let literal SO_ZEROCOPY : int = 60
+let literal INADDR_ALLHOSTS_GROUP : int = 3758096385
+let literal INADDR_ALLRTRS_GROUP : int = 3758096386
+let literal INADDR_ALLSNOOPERS_GROUP : int = 3758096490
+let literal INADDR_ANY : int = 0
+let literal INADDR_BROADCAST : int = 4294967295
+let literal INADDR_DUMMY : int = 3221225480
+let literal INADDR_LOOPBACK : int = 2130706433
+let literal INADDR_MAX_LOCAL_GROUP : int = 3758096639
+let literal INADDR_NONE : int = 4294967295
+let literal INADDR_UNSPEC_GROUP : int = 3758096384
+let literal INET_ADDRSTRLEN : int = 16
+let literal IPPROTO_AGGFRAG : int = 144
+let literal IPPROTO_AH : int = 51
+let literal IPPROTO_BEETPH : int = 94
+let literal IPPROTO_COMP : int = 108
+let literal IPPROTO_DCCP : int = 33
+let literal IPPROTO_DSTOPTS : int = 60
+let literal IPPROTO_EGP : int = 8
+let literal IPPROTO_ENCAP : int = 98
+let literal IPPROTO_ESP : int = 50
+let literal IPPROTO_ETHERNET : int = 143
+let literal IPPROTO_FRAGMENT : int = 44
+let literal IPPROTO_GRE : int = 47
+let literal IPPROTO_HOPOPTS : int = 0
+let literal IPPROTO_ICMP : int = 1
+let literal IPPROTO_ICMPV6 : int = 58
+let literal IPPROTO_IDP : int = 22
+let literal IPPROTO_IGMP : int = 2
+let literal IPPROTO_IP : int = 0
+let literal IPPROTO_IPIP : int = 4
+let literal IPPROTO_IPV6 : int = 41
+let literal IPPROTO_L2TP : int = 115
+let literal IPPROTO_MH : int = 135
+let literal IPPROTO_MPLS : int = 137
+let literal IPPROTO_MPTCP : int = 262
+let literal IPPROTO_MTP : int = 92
+let literal IPPROTO_NONE : int = 59
+let literal IPPROTO_PIM : int = 103
+let literal IPPROTO_PUP : int = 12
+let literal IPPROTO_RAW : int = 255
+let literal IPPROTO_ROUTING : int = 43
+let literal IPPROTO_RSVP : int = 46
+let literal IPPROTO_SCTP : int = 132
+let literal IPPROTO_SMC : int = 256
+let literal IPPROTO_TCP : int = 6
+let literal IPPROTO_TP : int = 29
+let literal IPPROTO_UDP : int = 17
+let literal IPPROTO_UDPLITE : int = 136
+let literal SOL_ICMPV6 : int = 58
+let literal SOL_IP : int = 0
+let literal SOL_IPV6 : int = 41
+let literal AI_ADDRCONFIG : int = 32
+let literal AI_ALL : int = 16
+let literal AI_CANONNAME : int = 2
+let literal AI_NUMERICHOST : int = 4
+let literal AI_NUMERICSERV : int = 1024
+let literal AI_PASSIVE : int = 1
+let literal AI_V4MAPPED : int = 8
+let literal EAI_AGAIN : int = -3
+let literal EAI_BADFLAGS : int = -1
+let literal EAI_FAIL : int = -4
+let literal EAI_FAMILY : int = -6
+let literal EAI_MEMORY : int = -10
+let literal EAI_NONAME : int = -2
+let literal EAI_OVERFLOW : int = -12
+let literal EAI_SERVICE : int = -8
+let literal EAI_SOCKTYPE : int = -7
+let literal EAI_SYSTEM : int = -11
+let literal NI_DGRAM : int = 16
+let literal NI_MAXHOST : int = 1025
+let literal NI_MAXSERV : int = 32
+let literal NI_NAMEREQD : int = 8
+let literal NI_NOFQDN : int = 4
+let literal NI_NUMERICHOST : int = 1
+let literal NI_NUMERICSERV : int = 2
+let literal S_IEXEC : int = 64
+let literal S_IREAD : int = 256
+let literal S_IWRITE : int = 128
+let literal SOCK_IOC_TYPE : int = 137
+let literal POLLERR : int = 8
+let literal POLLHUP : int = 16
+let literal POLLIN : int = 1
+let literal POLLNVAL : int = 32
+let literal POLLOUT : int = 4
+let literal POLLPRI : int = 2
+let literal POLLRDBAND : int = 128
+let literal POLLRDNORM : int = 64
+let literal POLLWRBAND : int = 512
+let literal POLLWRNORM : int = 256
+let literal RTLD_BINDING_MASK : int = 3
+let literal RTLD_DEEPBIND : int = 8
+let literal RTLD_GLOBAL : int = 256
+let literal RTLD_LAZY : int = 1
+let literal RTLD_LOCAL : int = 0
+let literal RTLD_NODELETE : int = 4096
+let literal RTLD_NOLOAD : int = 4
+let literal RTLD_NOW : int = 2
 
 // Macros emitted as no constant (name: kind)
 //   MAP_FAILED: cast to data pointer type void*

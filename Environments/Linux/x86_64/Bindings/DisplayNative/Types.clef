@@ -6,282 +6,146 @@ open BAREWire.Hardware
 
 /// Storage for C typedef `__kernel_old_uid_t`; width declared: unsigned short under LP64.
 module __kernel_old_uid_t =
-    [<Literal>]
-    let Size = 2
-    [<Literal>]
-    let Alignment = 2
+    let literal Size = 2
+    let literal Alignment = 2
 
 
 /// Storage for C typedef `__kernel_old_dev_t`; width declared: unsigned long under LP64.
 module __kernel_old_dev_t =
-    [<Literal>]
-    let Size = 8
-    [<Literal>]
-    let Alignment = 8
+    let literal Size = 8
+    let literal Alignment = 8
 
 
 // Macro constants
-[<Literal>]
-let AT_EACCESS = 512
-[<Literal>]
-let AT_EMPTY_PATH = 4096
-[<Literal>]
-let AT_EXECVE_CHECK = 65536
-[<Literal>]
-let AT_FDCWD = -100
-[<Literal>]
-let AT_HANDLE_CONNECTABLE = 2
-[<Literal>]
-let AT_HANDLE_MNT_ID_UNIQUE = 1
-[<Literal>]
-let AT_NO_AUTOMOUNT = 2048
-[<Literal>]
-let AT_RECURSIVE = 32768
-[<Literal>]
-let AT_REMOVEDIR = 512
-[<Literal>]
-let AT_STATX_DONT_SYNC = 16384
-[<Literal>]
-let AT_STATX_FORCE_SYNC = 8192
-[<Literal>]
-let AT_STATX_SYNC_AS_STAT = 0
-[<Literal>]
-let AT_STATX_SYNC_TYPE = 24576
-[<Literal>]
-let AT_SYMLINK_FOLLOW = 1024
-[<Literal>]
-let AT_SYMLINK_NOFOLLOW = 256
-[<Literal>]
-let DN_ACCESS = 1
-[<Literal>]
-let DN_ATTRIB = 32
-[<Literal>]
-let DN_CREATE = 4
-[<Literal>]
-let DN_DELETE = 8
-[<Literal>]
-let DN_MODIFY = 2
-[<Literal>]
-let DN_MULTISHOT = 2147483648
-[<Literal>]
-let DN_RENAME = 16
-[<Literal>]
-let FALLOC_FL_ALLOCATE_RANGE = 0
-[<Literal>]
-let FALLOC_FL_COLLAPSE_RANGE = 8
-[<Literal>]
-let FALLOC_FL_INSERT_RANGE = 32
-[<Literal>]
-let FALLOC_FL_KEEP_SIZE = 1
-[<Literal>]
-let FALLOC_FL_NO_HIDE_STALE = 4
-[<Literal>]
-let FALLOC_FL_PUNCH_HOLE = 2
-[<Literal>]
-let FALLOC_FL_UNSHARE_RANGE = 64
-[<Literal>]
-let FALLOC_FL_WRITE_ZEROES = 128
-[<Literal>]
-let FALLOC_FL_ZERO_RANGE = 16
-[<Literal>]
-let FD_CLOEXEC = 1
-[<Literal>]
-let FD_NSFS_ROOT = -10003
-[<Literal>]
-let FD_PIDFS_ROOT = -10002
-[<Literal>]
-let F_ADD_SEALS = 1033
-[<Literal>]
-let F_CREATED_QUERY = 1028
-[<Literal>]
-let F_DUPFD = 0
-[<Literal>]
-let F_DUPFD_CLOEXEC = 1030
-[<Literal>]
-let F_DUPFD_QUERY = 1027
-[<Literal>]
-let F_EXLCK = 4
-[<Literal>]
-let F_GETDELEG = 1039
-[<Literal>]
-let F_GETFD = 1
-[<Literal>]
-let F_GETFL = 3
-[<Literal>]
-let F_GETLEASE = 1025
-[<Literal>]
-let F_GETLK64 = 5
-[<Literal>]
-let F_GETPIPE_SZ = 1032
-[<Literal>]
-let F_GET_FILE_RW_HINT = 1037
-[<Literal>]
-let F_GET_RW_HINT = 1035
-[<Literal>]
-let F_GET_SEALS = 1034
-[<Literal>]
-let F_LOCK = 1
-[<Literal>]
-let F_NOTIFY = 1026
-[<Literal>]
-let F_OFD_GETLK = 36
-[<Literal>]
-let F_OFD_SETLK = 37
-[<Literal>]
-let F_OFD_SETLKW = 38
-[<Literal>]
-let F_OK = 0
-[<Literal>]
-let F_RDLCK = 0
-[<Literal>]
-let F_SEAL_EXEC = 32
-[<Literal>]
-let F_SEAL_FUTURE_WRITE = 16
-[<Literal>]
-let F_SEAL_GROW = 4
-[<Literal>]
-let F_SEAL_SEAL = 1
-[<Literal>]
-let F_SEAL_SHRINK = 2
-[<Literal>]
-let F_SEAL_WRITE = 8
-[<Literal>]
-let F_SETDELEG = 1040
-[<Literal>]
-let F_SETFD = 2
-[<Literal>]
-let F_SETFL = 4
-[<Literal>]
-let F_SETLEASE = 1024
-[<Literal>]
-let F_SETLK64 = 6
-[<Literal>]
-let F_SETLKW64 = 7
-[<Literal>]
-let F_SETPIPE_SZ = 1031
-[<Literal>]
-let F_SET_FILE_RW_HINT = 1038
-[<Literal>]
-let F_SET_RW_HINT = 1036
-[<Literal>]
-let F_SHLCK = 8
-[<Literal>]
-let F_TEST = 3
-[<Literal>]
-let F_TLOCK = 2
-[<Literal>]
-let F_ULOCK = 0
-[<Literal>]
-let F_UNLCK = 2
-[<Literal>]
-let F_WRLCK = 1
-[<Literal>]
-let LOCK_EX = 2
-[<Literal>]
-let LOCK_MAND = 32
-[<Literal>]
-let LOCK_NB = 4
-[<Literal>]
-let LOCK_READ = 64
-[<Literal>]
-let LOCK_RW = 192
-[<Literal>]
-let LOCK_SH = 1
-[<Literal>]
-let LOCK_UN = 8
-[<Literal>]
-let LOCK_WRITE = 128
-[<Literal>]
-let MAX_HANDLE_SZ = 128
-[<Literal>]
-let O_ACCMODE = 3
-[<Literal>]
-let O_APPEND = 1024
-[<Literal>]
-let O_ASYNC = 8192
-[<Literal>]
-let O_CREAT = 64
-[<Literal>]
-let O_EXCL = 128
-[<Literal>]
-let O_NOCTTY = 256
-[<Literal>]
-let O_NONBLOCK = 2048
-[<Literal>]
-let O_RDONLY = 0
-[<Literal>]
-let O_RDWR = 2
-[<Literal>]
-let O_SYNC = 1052672
-[<Literal>]
-let O_TRUNC = 512
-[<Literal>]
-let O_WRONLY = 1
-[<Literal>]
-let POSIX_FADV_NORMAL = 0
-[<Literal>]
-let POSIX_FADV_RANDOM = 1
-[<Literal>]
-let POSIX_FADV_SEQUENTIAL = 2
-[<Literal>]
-let POSIX_FADV_WILLNEED = 3
-[<Literal>]
-let RESOLVE_BENEATH = 8
-[<Literal>]
-let RESOLVE_CACHED = 32
-[<Literal>]
-let RESOLVE_IN_ROOT = 16
-[<Literal>]
-let RESOLVE_NO_MAGICLINKS = 2
-[<Literal>]
-let RESOLVE_NO_SYMLINKS = 4
-[<Literal>]
-let RESOLVE_NO_XDEV = 1
-[<Literal>]
-let RWH_WRITE_LIFE_EXTREME = 5
-[<Literal>]
-let RWH_WRITE_LIFE_LONG = 4
-[<Literal>]
-let RWH_WRITE_LIFE_MEDIUM = 3
-[<Literal>]
-let RWH_WRITE_LIFE_NONE = 1
-[<Literal>]
-let RWH_WRITE_LIFE_NOT_SET = 0
-[<Literal>]
-let RWH_WRITE_LIFE_SHORT = 2
-[<Literal>]
-let R_OK = 4
-[<Literal>]
-let SEEK_CUR = 1
-[<Literal>]
-let SEEK_END = 2
-[<Literal>]
-let SEEK_SET = 0
-[<Literal>]
-let SPLICE_F_GIFT = 8
-[<Literal>]
-let SPLICE_F_MORE = 4
-[<Literal>]
-let SPLICE_F_MOVE = 1
-[<Literal>]
-let SPLICE_F_NONBLOCK = 2
-[<Literal>]
-let SYNC_FILE_RANGE_WAIT_AFTER = 4
-[<Literal>]
-let SYNC_FILE_RANGE_WAIT_BEFORE = 1
-[<Literal>]
-let SYNC_FILE_RANGE_WRITE = 2
-[<Literal>]
-let W_OK = 2
-[<Literal>]
-let X_OK = 1
-[<Literal>]
-let SEEK_DATA = 3
-[<Literal>]
-let SEEK_HOLE = 4
-[<Literal>]
-let STDERR_FILENO = 2
-[<Literal>]
-let STDIN_FILENO = 0
-[<Literal>]
-let STDOUT_FILENO = 1
+let literal AT_EACCESS = 512
+let literal AT_EMPTY_PATH = 4096
+let literal AT_EXECVE_CHECK = 65536
+let literal AT_FDCWD = -100
+let literal AT_HANDLE_CONNECTABLE = 2
+let literal AT_HANDLE_MNT_ID_UNIQUE = 1
+let literal AT_NO_AUTOMOUNT = 2048
+let literal AT_RECURSIVE = 32768
+let literal AT_REMOVEDIR = 512
+let literal AT_STATX_DONT_SYNC = 16384
+let literal AT_STATX_FORCE_SYNC = 8192
+let literal AT_STATX_SYNC_AS_STAT = 0
+let literal AT_STATX_SYNC_TYPE = 24576
+let literal AT_SYMLINK_FOLLOW = 1024
+let literal AT_SYMLINK_NOFOLLOW = 256
+let literal DN_ACCESS = 1
+let literal DN_ATTRIB = 32
+let literal DN_CREATE = 4
+let literal DN_DELETE = 8
+let literal DN_MODIFY = 2
+let literal DN_MULTISHOT = 2147483648
+let literal DN_RENAME = 16
+let literal FALLOC_FL_ALLOCATE_RANGE = 0
+let literal FALLOC_FL_COLLAPSE_RANGE = 8
+let literal FALLOC_FL_INSERT_RANGE = 32
+let literal FALLOC_FL_KEEP_SIZE = 1
+let literal FALLOC_FL_NO_HIDE_STALE = 4
+let literal FALLOC_FL_PUNCH_HOLE = 2
+let literal FALLOC_FL_UNSHARE_RANGE = 64
+let literal FALLOC_FL_WRITE_ZEROES = 128
+let literal FALLOC_FL_ZERO_RANGE = 16
+let literal FD_CLOEXEC = 1
+let literal FD_NSFS_ROOT = -10003
+let literal FD_PIDFS_ROOT = -10002
+let literal F_ADD_SEALS = 1033
+let literal F_CREATED_QUERY = 1028
+let literal F_DUPFD = 0
+let literal F_DUPFD_CLOEXEC = 1030
+let literal F_DUPFD_QUERY = 1027
+let literal F_EXLCK = 4
+let literal F_GETDELEG = 1039
+let literal F_GETFD = 1
+let literal F_GETFL = 3
+let literal F_GETLEASE = 1025
+let literal F_GETLK64 = 5
+let literal F_GETPIPE_SZ = 1032
+let literal F_GET_FILE_RW_HINT = 1037
+let literal F_GET_RW_HINT = 1035
+let literal F_GET_SEALS = 1034
+let literal F_LOCK = 1
+let literal F_NOTIFY = 1026
+let literal F_OFD_GETLK = 36
+let literal F_OFD_SETLK = 37
+let literal F_OFD_SETLKW = 38
+let literal F_OK = 0
+let literal F_RDLCK = 0
+let literal F_SEAL_EXEC = 32
+let literal F_SEAL_FUTURE_WRITE = 16
+let literal F_SEAL_GROW = 4
+let literal F_SEAL_SEAL = 1
+let literal F_SEAL_SHRINK = 2
+let literal F_SEAL_WRITE = 8
+let literal F_SETDELEG = 1040
+let literal F_SETFD = 2
+let literal F_SETFL = 4
+let literal F_SETLEASE = 1024
+let literal F_SETLK64 = 6
+let literal F_SETLKW64 = 7
+let literal F_SETPIPE_SZ = 1031
+let literal F_SET_FILE_RW_HINT = 1038
+let literal F_SET_RW_HINT = 1036
+let literal F_SHLCK = 8
+let literal F_TEST = 3
+let literal F_TLOCK = 2
+let literal F_ULOCK = 0
+let literal F_UNLCK = 2
+let literal F_WRLCK = 1
+let literal LOCK_EX = 2
+let literal LOCK_MAND = 32
+let literal LOCK_NB = 4
+let literal LOCK_READ = 64
+let literal LOCK_RW = 192
+let literal LOCK_SH = 1
+let literal LOCK_UN = 8
+let literal LOCK_WRITE = 128
+let literal MAX_HANDLE_SZ = 128
+let literal O_ACCMODE = 3
+let literal O_APPEND = 1024
+let literal O_ASYNC = 8192
+let literal O_CREAT = 64
+let literal O_EXCL = 128
+let literal O_NOCTTY = 256
+let literal O_NONBLOCK = 2048
+let literal O_RDONLY = 0
+let literal O_RDWR = 2
+let literal O_SYNC = 1052672
+let literal O_TRUNC = 512
+let literal O_WRONLY = 1
+let literal POSIX_FADV_NORMAL = 0
+let literal POSIX_FADV_RANDOM = 1
+let literal POSIX_FADV_SEQUENTIAL = 2
+let literal POSIX_FADV_WILLNEED = 3
+let literal RESOLVE_BENEATH = 8
+let literal RESOLVE_CACHED = 32
+let literal RESOLVE_IN_ROOT = 16
+let literal RESOLVE_NO_MAGICLINKS = 2
+let literal RESOLVE_NO_SYMLINKS = 4
+let literal RESOLVE_NO_XDEV = 1
+let literal RWH_WRITE_LIFE_EXTREME = 5
+let literal RWH_WRITE_LIFE_LONG = 4
+let literal RWH_WRITE_LIFE_MEDIUM = 3
+let literal RWH_WRITE_LIFE_NONE = 1
+let literal RWH_WRITE_LIFE_NOT_SET = 0
+let literal RWH_WRITE_LIFE_SHORT = 2
+let literal R_OK = 4
+let literal SEEK_CUR = 1
+let literal SEEK_END = 2
+let literal SEEK_SET = 0
+let literal SPLICE_F_GIFT = 8
+let literal SPLICE_F_MORE = 4
+let literal SPLICE_F_MOVE = 1
+let literal SPLICE_F_NONBLOCK = 2
+let literal SYNC_FILE_RANGE_WAIT_AFTER = 4
+let literal SYNC_FILE_RANGE_WAIT_BEFORE = 1
+let literal SYNC_FILE_RANGE_WRITE = 2
+let literal W_OK = 2
+let literal X_OK = 1
+let literal SEEK_DATA = 3
+let literal SEEK_HOLE = 4
+let literal STDERR_FILENO = 2
+let literal STDIN_FILENO = 0
+let literal STDOUT_FILENO = 1

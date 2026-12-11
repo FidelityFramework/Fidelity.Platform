@@ -12,8 +12,7 @@ type drm_map_type =
     | _DRM_CONSISTENT = 5L
 
 /// Memory mapping flags.
-[<System.Flags>]
-type drm_map_flags =
+type drm_map_flags : flags =
     | _DRM_RESTRICTED = 1L
     | _DRM_READ_ONLY = 2L
     | _DRM_LOCKED = 4L
@@ -41,8 +40,7 @@ type drm_stat_type =
     | _DRM_STAT_MISSED = 14L
 
 /// Hardware locking flags.
-[<System.Flags>]
-type drm_lock_flags =
+type drm_lock_flags : flags =
     | _DRM_LOCK_READY = 1L
     | _DRM_LOCK_QUIESCENT = 2L
     | _DRM_LOCK_FLUSH = 4L
@@ -51,8 +49,7 @@ type drm_lock_flags =
     | _DRM_HALT_CUR_QUEUES = 32L
 
 /// DMA flags These values match xf86drm.h. drm_dma.
-[<System.Flags>]
-type drm_dma_flags =
+type drm_dma_flags : flags =
     | _DRM_DMA_BLOCK = 1L
     | _DRM_DMA_WHILE_LOCKED = 2L
     | _DRM_DMA_PRIORITY = 4L
@@ -64,8 +61,7 @@ type drm_ctx_flags =
     | _DRM_CONTEXT_PRESERVED = 1L
     | _DRM_CONTEXT_2DONLY = 2L
 
-[<System.Flags>]
-type drm_vblank_seq_type =
+type drm_vblank_seq_type : flags =
     | _DRM_VBLANK_ABSOLUTE = 0L
     | _DRM_VBLANK_RELATIVE = 1L
     | _DRM_VBLANK_HIGH_CRTC_MASK = 62L
@@ -1296,305 +1292,154 @@ type drmModeObjectList = {
 }
 
 // Macro constants
-[<Literal>]
-let DRM_AGP_NO_HANDLE = 0
-[<Literal>]
-let DRM_BUS_FAUX = 4
-[<Literal>]
-let DRM_BUS_HOST1X = 3
-[<Literal>]
-let DRM_BUS_PCI = 0
-[<Literal>]
-let DRM_BUS_PLATFORM = 2
-[<Literal>]
-let DRM_BUS_USB = 1
-[<Literal>]
-let DRM_CAP_ADDFB2_MODIFIERS = 16
-[<Literal>]
-let DRM_CAP_ASYNC_PAGE_FLIP = 7
-[<Literal>]
-let DRM_CAP_ATOMIC_ASYNC_PAGE_FLIP = 21
-[<Literal>]
-let DRM_CAP_CRTC_IN_VBLANK_EVENT = 18
-[<Literal>]
-let DRM_CAP_CURSOR_HEIGHT = 9
-[<Literal>]
-let DRM_CAP_CURSOR_WIDTH = 8
-[<Literal>]
-let DRM_CAP_DUMB_BUFFER = 1
-[<Literal>]
-let DRM_CAP_DUMB_PREFERRED_DEPTH = 3
-[<Literal>]
-let DRM_CAP_DUMB_PREFER_SHADOW = 4
-[<Literal>]
-let DRM_CAP_PAGE_FLIP_TARGET = 17
-[<Literal>]
-let DRM_CAP_PRIME = 5
-[<Literal>]
-let DRM_CAP_SYNCOBJ = 19
-[<Literal>]
-let DRM_CAP_SYNCOBJ_TIMELINE = 20
-[<Literal>]
-let DRM_CAP_TIMESTAMP_MONOTONIC = 6
-[<Literal>]
-let DRM_CAP_VBLANK_HIGH_CRTC = 2
-[<Literal>]
-let DRM_CLIENT_CAP_ASPECT_RATIO = 4
-[<Literal>]
-let DRM_CLIENT_CAP_ATOMIC = 3
-[<Literal>]
-let DRM_CLIENT_CAP_CURSOR_PLANE_HOTSPOT = 6
-[<Literal>]
-let DRM_CLIENT_CAP_PLANE_COLOR_PIPELINE = 7
-[<Literal>]
-let DRM_CLIENT_CAP_STEREO_3D = 1
-[<Literal>]
-let DRM_CLIENT_CAP_UNIVERSAL_PLANES = 2
-[<Literal>]
-let DRM_CLIENT_CAP_WRITEBACK_CONNECTORS = 5
-[<Literal>]
-let DRM_CLIENT_NAME_MAX_LEN = 64
-[<Literal>]
-let DRM_COMMAND_BASE = 64
-[<Literal>]
-let DRM_COMMAND_END = 160
-[<Literal>]
-let DRM_CONNECTOR_NAME_LEN = 32
-[<Literal>]
-let DRM_CRTC_SEQUENCE_NEXT_ON_MISS = 2
-[<Literal>]
-let DRM_CRTC_SEQUENCE_RELATIVE = 1
-[<Literal>]
-let DRM_DEV_GID = 0
-[<Literal>]
-let DRM_DEV_UID = 0
-[<Literal>]
-let DRM_DISPLAY_MODE_LEN = 32
-[<Literal>]
-let DRM_ERR_INVALID = -1004
-[<Literal>]
-let DRM_ERR_NOT_ROOT = -1003
-[<Literal>]
-let DRM_ERR_NO_ACCESS = -1002
-[<Literal>]
-let DRM_ERR_NO_DEVICE = -1001
-[<Literal>]
-let DRM_ERR_NO_FD = -1005
-[<Literal>]
-let DRM_EVENT_CONTEXT_VERSION = 4
-[<Literal>]
-let DRM_EVENT_CRTC_SEQUENCE = 3
-[<Literal>]
-let DRM_EVENT_FLIP_COMPLETE = 2
-[<Literal>]
-let DRM_EVENT_VBLANK = 1
-[<Literal>]
-let DRM_FAUX_DEVICE_NAME_LEN = 512
-[<Literal>]
-let DRM_HOST1X_DEVICE_NAME_LEN = 512
-[<Literal>]
-let DRM_MAX_MINOR = 64
-[<Literal>]
-let DRM_MAX_ORDER = 22
-[<Literal>]
-let DRM_MIN_ORDER = 5
-[<Literal>]
-let DRM_MODE_ATOMIC_ALLOW_MODESET = 1024
-[<Literal>]
-let DRM_MODE_ATOMIC_NONBLOCK = 512
-[<Literal>]
-let DRM_MODE_ATOMIC_TEST_ONLY = 256
-[<Literal>]
-let DRM_MODE_CONNECTOR_9PinDIN = 9
-[<Literal>]
-let DRM_MODE_CONNECTOR_Component = 8
-[<Literal>]
-let DRM_MODE_CONNECTOR_Composite = 5
-[<Literal>]
-let DRM_MODE_CONNECTOR_DPI = 17
-[<Literal>]
-let DRM_MODE_CONNECTOR_DSI = 16
-[<Literal>]
-let DRM_MODE_CONNECTOR_DVIA = 4
-[<Literal>]
-let DRM_MODE_CONNECTOR_DVID = 3
-[<Literal>]
-let DRM_MODE_CONNECTOR_DVII = 2
-[<Literal>]
-let DRM_MODE_CONNECTOR_DisplayPort = 10
-[<Literal>]
-let DRM_MODE_CONNECTOR_HDMIA = 11
-[<Literal>]
-let DRM_MODE_CONNECTOR_HDMIB = 12
-[<Literal>]
-let DRM_MODE_CONNECTOR_LVDS = 7
-[<Literal>]
-let DRM_MODE_CONNECTOR_SPI = 19
-[<Literal>]
-let DRM_MODE_CONNECTOR_SVIDEO = 6
-[<Literal>]
-let DRM_MODE_CONNECTOR_TV = 13
-[<Literal>]
-let DRM_MODE_CONNECTOR_USB = 20
-[<Literal>]
-let DRM_MODE_CONNECTOR_Unknown = 0
-[<Literal>]
-let DRM_MODE_CONNECTOR_VGA = 1
-[<Literal>]
-let DRM_MODE_CONNECTOR_VIRTUAL = 15
-[<Literal>]
-let DRM_MODE_CONNECTOR_WRITEBACK = 18
-[<Literal>]
-let DRM_MODE_CONNECTOR_eDP = 14
-[<Literal>]
-let DRM_MODE_CONTENT_PROTECTION_DESIRED = 1
-[<Literal>]
-let DRM_MODE_CONTENT_PROTECTION_ENABLED = 2
-[<Literal>]
-let DRM_MODE_CONTENT_PROTECTION_UNDESIRED = 0
-[<Literal>]
-let DRM_MODE_CONTENT_TYPE_CINEMA = 3
-[<Literal>]
-let DRM_MODE_CONTENT_TYPE_GAME = 4
-[<Literal>]
-let DRM_MODE_CONTENT_TYPE_GRAPHICS = 1
-[<Literal>]
-let DRM_MODE_CONTENT_TYPE_NO_DATA = 0
-[<Literal>]
-let DRM_MODE_CONTENT_TYPE_PHOTO = 2
-[<Literal>]
-let DRM_MODE_CURSOR_BO = 1
-[<Literal>]
-let DRM_MODE_CURSOR_FLAGS = 3
-[<Literal>]
-let DRM_MODE_CURSOR_MOVE = 2
-[<Literal>]
-let DRM_MODE_DIRTY_ANNOTATE = 2
-[<Literal>]
-let DRM_MODE_DIRTY_OFF = 0
-[<Literal>]
-let DRM_MODE_DIRTY_ON = 1
-[<Literal>]
-let DRM_MODE_DITHERING_AUTO = 2
-[<Literal>]
-let DRM_MODE_DITHERING_OFF = 0
-[<Literal>]
-let DRM_MODE_DITHERING_ON = 1
-[<Literal>]
-let DRM_MODE_DPMS_OFF = 3
-[<Literal>]
-let DRM_MODE_DPMS_ON = 0
-[<Literal>]
-let DRM_MODE_DPMS_STANDBY = 1
-[<Literal>]
-let DRM_MODE_DPMS_SUSPEND = 2
-[<Literal>]
-let DRM_MODE_ENCODER_DAC = 1
-[<Literal>]
-let DRM_MODE_ENCODER_DPI = 8
-[<Literal>]
-let DRM_MODE_ENCODER_DPMST = 7
-[<Literal>]
-let DRM_MODE_ENCODER_DSI = 6
-[<Literal>]
-let DRM_MODE_ENCODER_LVDS = 3
-[<Literal>]
-let DRM_MODE_ENCODER_NONE = 0
-[<Literal>]
-let DRM_MODE_ENCODER_TMDS = 2
-[<Literal>]
-let DRM_MODE_ENCODER_TVDAC = 4
-[<Literal>]
-let DRM_MODE_ENCODER_VIRTUAL = 5
-[<Literal>]
-let DRM_MODE_FB_DIRTY_ANNOTATE_COPY = 1
-[<Literal>]
-let DRM_MODE_FB_DIRTY_ANNOTATE_FILL = 2
-[<Literal>]
-let DRM_MODE_FB_DIRTY_FLAGS = 3
-[<Literal>]
-let DRM_MODE_FB_DIRTY_MAX_CLIPS = 256
-[<Literal>]
-let DRM_MODE_LINK_STATUS_BAD = 1
-[<Literal>]
-let DRM_MODE_LINK_STATUS_GOOD = 0
-[<Literal>]
-let DRM_MODE_OBJECT_ANY = 0
-[<Literal>]
-let DRM_MODE_OBJECT_BLOB = 3149642683
-[<Literal>]
-let DRM_MODE_OBJECT_COLOROP = 4210752250
-[<Literal>]
-let DRM_MODE_OBJECT_CONNECTOR = 3233857728
-[<Literal>]
-let DRM_MODE_OBJECT_CRTC = 3435973836
-[<Literal>]
-let DRM_MODE_OBJECT_ENCODER = 3772834016
-[<Literal>]
-let DRM_MODE_OBJECT_FB = 4227595259
-[<Literal>]
-let DRM_MODE_OBJECT_MODE = 3739147998
-[<Literal>]
-let DRM_MODE_OBJECT_PLANE = 4008636142
-[<Literal>]
-let DRM_MODE_OBJECT_PROPERTY = 2964369584
-[<Literal>]
-let DRM_MODE_PAGE_FLIP_ASYNC = 2
-[<Literal>]
-let DRM_MODE_PAGE_FLIP_EVENT = 1
-[<Literal>]
-let DRM_MODE_PAGE_FLIP_TARGET_ABSOLUTE = 4
-[<Literal>]
-let DRM_MODE_PAGE_FLIP_TARGET_RELATIVE = 8
-[<Literal>]
-let DRM_MODE_PICTURE_ASPECT_16_9 = 2
-[<Literal>]
-let DRM_MODE_PICTURE_ASPECT_256_135 = 4
-[<Literal>]
-let DRM_MODE_PICTURE_ASPECT_4_3 = 1
-[<Literal>]
-let DRM_MODE_PICTURE_ASPECT_64_27 = 3
-[<Literal>]
-let DRM_MODE_PICTURE_ASPECT_NONE = 0
-[<Literal>]
-let DRM_MODE_PROP_ATOMIC = 2147483648
-[<Literal>]
-let DRM_MODE_PROP_EXTENDED_TYPE = 65472
-[<Literal>]
-let DRM_MODE_SCALE_ASPECT = 3
-[<Literal>]
-let DRM_MODE_SCALE_CENTER = 2
-[<Literal>]
-let DRM_MODE_SCALE_FULLSCREEN = 1
-[<Literal>]
-let DRM_MODE_SCALE_NONE = 0
-[<Literal>]
-let DRM_NODE_CONTROL = 1
-[<Literal>]
-let DRM_NODE_MAX = 3
-[<Literal>]
-let DRM_NODE_PRIMARY = 0
-[<Literal>]
-let DRM_NODE_RENDER = 2
-[<Literal>]
-let DRM_PLATFORM_DEVICE_NAME_LEN = 512
-[<Literal>]
-let DRM_PRIME_CAP_EXPORT = 2
-[<Literal>]
-let DRM_PRIME_CAP_IMPORT = 1
-[<Literal>]
-let DRM_PROP_NAME_LEN = 32
-[<Literal>]
-let DRM_RAM_PERCENT = 10
-[<Literal>]
-let DRM_VBLANK_HIGH_CRTC_SHIFT = 1
-[<Literal>]
-let DRM_MODE_FEATURE_DIRTYFB = 1
-[<Literal>]
-let DRM_MODE_FEATURE_KMS = 1
-[<Literal>]
-let DRM_PLANE_TYPE_CURSOR = 2
-[<Literal>]
-let DRM_PLANE_TYPE_OVERLAY = 0
-[<Literal>]
-let DRM_PLANE_TYPE_PRIMARY = 1
+let literal DRM_AGP_NO_HANDLE = 0
+let literal DRM_BUS_FAUX = 4
+let literal DRM_BUS_HOST1X = 3
+let literal DRM_BUS_PCI = 0
+let literal DRM_BUS_PLATFORM = 2
+let literal DRM_BUS_USB = 1
+let literal DRM_CAP_ADDFB2_MODIFIERS = 16
+let literal DRM_CAP_ASYNC_PAGE_FLIP = 7
+let literal DRM_CAP_ATOMIC_ASYNC_PAGE_FLIP = 21
+let literal DRM_CAP_CRTC_IN_VBLANK_EVENT = 18
+let literal DRM_CAP_CURSOR_HEIGHT = 9
+let literal DRM_CAP_CURSOR_WIDTH = 8
+let literal DRM_CAP_DUMB_BUFFER = 1
+let literal DRM_CAP_DUMB_PREFERRED_DEPTH = 3
+let literal DRM_CAP_DUMB_PREFER_SHADOW = 4
+let literal DRM_CAP_PAGE_FLIP_TARGET = 17
+let literal DRM_CAP_PRIME = 5
+let literal DRM_CAP_SYNCOBJ = 19
+let literal DRM_CAP_SYNCOBJ_TIMELINE = 20
+let literal DRM_CAP_TIMESTAMP_MONOTONIC = 6
+let literal DRM_CAP_VBLANK_HIGH_CRTC = 2
+let literal DRM_CLIENT_CAP_ASPECT_RATIO = 4
+let literal DRM_CLIENT_CAP_ATOMIC = 3
+let literal DRM_CLIENT_CAP_CURSOR_PLANE_HOTSPOT = 6
+let literal DRM_CLIENT_CAP_PLANE_COLOR_PIPELINE = 7
+let literal DRM_CLIENT_CAP_STEREO_3D = 1
+let literal DRM_CLIENT_CAP_UNIVERSAL_PLANES = 2
+let literal DRM_CLIENT_CAP_WRITEBACK_CONNECTORS = 5
+let literal DRM_CLIENT_NAME_MAX_LEN = 64
+let literal DRM_COMMAND_BASE = 64
+let literal DRM_COMMAND_END = 160
+let literal DRM_CONNECTOR_NAME_LEN = 32
+let literal DRM_CRTC_SEQUENCE_NEXT_ON_MISS = 2
+let literal DRM_CRTC_SEQUENCE_RELATIVE = 1
+let literal DRM_DEV_GID = 0
+let literal DRM_DEV_UID = 0
+let literal DRM_DISPLAY_MODE_LEN = 32
+let literal DRM_ERR_INVALID = -1004
+let literal DRM_ERR_NOT_ROOT = -1003
+let literal DRM_ERR_NO_ACCESS = -1002
+let literal DRM_ERR_NO_DEVICE = -1001
+let literal DRM_ERR_NO_FD = -1005
+let literal DRM_EVENT_CONTEXT_VERSION = 4
+let literal DRM_EVENT_CRTC_SEQUENCE = 3
+let literal DRM_EVENT_FLIP_COMPLETE = 2
+let literal DRM_EVENT_VBLANK = 1
+let literal DRM_FAUX_DEVICE_NAME_LEN = 512
+let literal DRM_HOST1X_DEVICE_NAME_LEN = 512
+let literal DRM_MAX_MINOR = 64
+let literal DRM_MAX_ORDER = 22
+let literal DRM_MIN_ORDER = 5
+let literal DRM_MODE_ATOMIC_ALLOW_MODESET = 1024
+let literal DRM_MODE_ATOMIC_NONBLOCK = 512
+let literal DRM_MODE_ATOMIC_TEST_ONLY = 256
+let literal DRM_MODE_CONNECTOR_9PinDIN = 9
+let literal DRM_MODE_CONNECTOR_Component = 8
+let literal DRM_MODE_CONNECTOR_Composite = 5
+let literal DRM_MODE_CONNECTOR_DPI = 17
+let literal DRM_MODE_CONNECTOR_DSI = 16
+let literal DRM_MODE_CONNECTOR_DVIA = 4
+let literal DRM_MODE_CONNECTOR_DVID = 3
+let literal DRM_MODE_CONNECTOR_DVII = 2
+let literal DRM_MODE_CONNECTOR_DisplayPort = 10
+let literal DRM_MODE_CONNECTOR_HDMIA = 11
+let literal DRM_MODE_CONNECTOR_HDMIB = 12
+let literal DRM_MODE_CONNECTOR_LVDS = 7
+let literal DRM_MODE_CONNECTOR_SPI = 19
+let literal DRM_MODE_CONNECTOR_SVIDEO = 6
+let literal DRM_MODE_CONNECTOR_TV = 13
+let literal DRM_MODE_CONNECTOR_USB = 20
+let literal DRM_MODE_CONNECTOR_Unknown = 0
+let literal DRM_MODE_CONNECTOR_VGA = 1
+let literal DRM_MODE_CONNECTOR_VIRTUAL = 15
+let literal DRM_MODE_CONNECTOR_WRITEBACK = 18
+let literal DRM_MODE_CONNECTOR_eDP = 14
+let literal DRM_MODE_CONTENT_PROTECTION_DESIRED = 1
+let literal DRM_MODE_CONTENT_PROTECTION_ENABLED = 2
+let literal DRM_MODE_CONTENT_PROTECTION_UNDESIRED = 0
+let literal DRM_MODE_CONTENT_TYPE_CINEMA = 3
+let literal DRM_MODE_CONTENT_TYPE_GAME = 4
+let literal DRM_MODE_CONTENT_TYPE_GRAPHICS = 1
+let literal DRM_MODE_CONTENT_TYPE_NO_DATA = 0
+let literal DRM_MODE_CONTENT_TYPE_PHOTO = 2
+let literal DRM_MODE_CURSOR_BO = 1
+let literal DRM_MODE_CURSOR_FLAGS = 3
+let literal DRM_MODE_CURSOR_MOVE = 2
+let literal DRM_MODE_DIRTY_ANNOTATE = 2
+let literal DRM_MODE_DIRTY_OFF = 0
+let literal DRM_MODE_DIRTY_ON = 1
+let literal DRM_MODE_DITHERING_AUTO = 2
+let literal DRM_MODE_DITHERING_OFF = 0
+let literal DRM_MODE_DITHERING_ON = 1
+let literal DRM_MODE_DPMS_OFF = 3
+let literal DRM_MODE_DPMS_ON = 0
+let literal DRM_MODE_DPMS_STANDBY = 1
+let literal DRM_MODE_DPMS_SUSPEND = 2
+let literal DRM_MODE_ENCODER_DAC = 1
+let literal DRM_MODE_ENCODER_DPI = 8
+let literal DRM_MODE_ENCODER_DPMST = 7
+let literal DRM_MODE_ENCODER_DSI = 6
+let literal DRM_MODE_ENCODER_LVDS = 3
+let literal DRM_MODE_ENCODER_NONE = 0
+let literal DRM_MODE_ENCODER_TMDS = 2
+let literal DRM_MODE_ENCODER_TVDAC = 4
+let literal DRM_MODE_ENCODER_VIRTUAL = 5
+let literal DRM_MODE_FB_DIRTY_ANNOTATE_COPY = 1
+let literal DRM_MODE_FB_DIRTY_ANNOTATE_FILL = 2
+let literal DRM_MODE_FB_DIRTY_FLAGS = 3
+let literal DRM_MODE_FB_DIRTY_MAX_CLIPS = 256
+let literal DRM_MODE_LINK_STATUS_BAD = 1
+let literal DRM_MODE_LINK_STATUS_GOOD = 0
+let literal DRM_MODE_OBJECT_ANY = 0
+let literal DRM_MODE_OBJECT_BLOB = 3149642683
+let literal DRM_MODE_OBJECT_COLOROP = 4210752250
+let literal DRM_MODE_OBJECT_CONNECTOR = 3233857728
+let literal DRM_MODE_OBJECT_CRTC = 3435973836
+let literal DRM_MODE_OBJECT_ENCODER = 3772834016
+let literal DRM_MODE_OBJECT_FB = 4227595259
+let literal DRM_MODE_OBJECT_MODE = 3739147998
+let literal DRM_MODE_OBJECT_PLANE = 4008636142
+let literal DRM_MODE_OBJECT_PROPERTY = 2964369584
+let literal DRM_MODE_PAGE_FLIP_ASYNC = 2
+let literal DRM_MODE_PAGE_FLIP_EVENT = 1
+let literal DRM_MODE_PAGE_FLIP_TARGET_ABSOLUTE = 4
+let literal DRM_MODE_PAGE_FLIP_TARGET_RELATIVE = 8
+let literal DRM_MODE_PICTURE_ASPECT_16_9 = 2
+let literal DRM_MODE_PICTURE_ASPECT_256_135 = 4
+let literal DRM_MODE_PICTURE_ASPECT_4_3 = 1
+let literal DRM_MODE_PICTURE_ASPECT_64_27 = 3
+let literal DRM_MODE_PICTURE_ASPECT_NONE = 0
+let literal DRM_MODE_PROP_ATOMIC = 2147483648
+let literal DRM_MODE_PROP_EXTENDED_TYPE = 65472
+let literal DRM_MODE_SCALE_ASPECT = 3
+let literal DRM_MODE_SCALE_CENTER = 2
+let literal DRM_MODE_SCALE_FULLSCREEN = 1
+let literal DRM_MODE_SCALE_NONE = 0
+let literal DRM_NODE_CONTROL = 1
+let literal DRM_NODE_MAX = 3
+let literal DRM_NODE_PRIMARY = 0
+let literal DRM_NODE_RENDER = 2
+let literal DRM_PLATFORM_DEVICE_NAME_LEN = 512
+let literal DRM_PRIME_CAP_EXPORT = 2
+let literal DRM_PRIME_CAP_IMPORT = 1
+let literal DRM_PROP_NAME_LEN = 32
+let literal DRM_RAM_PERCENT = 10
+let literal DRM_VBLANK_HIGH_CRTC_SHIFT = 1
+let literal DRM_MODE_FEATURE_DIRTYFB = 1
+let literal DRM_MODE_FEATURE_KMS = 1
+let literal DRM_PLANE_TYPE_CURSOR = 2
+let literal DRM_PLANE_TYPE_OVERLAY = 0
+let literal DRM_PLANE_TYPE_PRIMARY = 1
