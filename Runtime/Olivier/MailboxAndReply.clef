@@ -1,5 +1,6 @@
 module Fidelity.Platform.Runtime.Olivier.MailboxAndReply
 
+open Fidelity.Platform.Contracts.PlatformAsync
 open Fidelity.Platform.Runtime.Prospero.ControlPlane
 
 // Olivier data plane: reserve/commit bounded envelope pool, the global epoch-keyed
@@ -370,3 +371,279 @@ let finalizeActorLedger (handles: int array) (released: int array) (l: TeardownL
 
 let ledgerIsEmpty (l: TeardownLedger) : bool =
     l.Count = 0
+
+// ---------------------------------------------------------------------------
+// §8.1 Standalone async `TimerExpiry` edges over the 3-op PlatformAsync boundary (Phase B)
+// ---------------------------------------------------------------------------
+
+/// The standalone timers armed by one incarnation, bound to its `IncarnationToken`
+/// (BootEpoch, Slot, Gen). Each timer's `AsyncOpState` lives in a caller-provided array of
+/// length `Capacity`. `Pending` counts timers in `OpArmed` or `OpCancelPending`; each is one
+/// counted edge of the slot's `teardownCount`, mirrored in `Teardown` (which also counts
+/// the slot's I/O and DMA edges). `Pending <= Teardown` is the type invariant, so a pending
+/// timer keeps `Teardown > 0` until it is cancelled to `QuiescedNow` or its single
+/// completion is delivered.
+type TimerEdgeTable : struct = {
+    BootEpoch : int
+    Slot      : int
+    Gen       : int
+    Capacity  : int
+    Pending   : int
+    Teardown  : int
+    Fired     : int     // expiries delivered to the arming incarnation
+    Dropped   : int     // stale-token, duplicate or post-quiescence expiries (CCS8373), counted
+} invariant (BootEpoch >= 1 && Slot >= 0 && Gen >= 0 && Capacity >= 1 && 0 <= Pending && Pending <= Capacity
+             && Pending <= Teardown && Fired >= 0 && Dropped >= 0)
+
+/// Arms timer `timer` with expiry `deadline` through `PlatformAsync.submit`, counting one
+/// more edge. Refused, with table, state and deadline unchanged, when the port is not bound
+/// to the table's incarnation, the timer is not `OpIdle`, the port or table is at capacity.
+/// Arming never draws on reserved control-plane capacity (Scheduler Contract §7.1).
+let armTimer (port: PlatformAsyncPort) (timer: int) (deadline: int<ms>) (states: AsyncOpState array) (deadlines: int<ms> array) (tt: TimerEdgeTable) : TimerEdgeTable =
+    require (tt.BootEpoch >= 1 && tt.Slot >= 0 && tt.Gen >= 0 && tt.Capacity >= 1 && 0 <= tt.Pending && tt.Pending <= tt.Capacity
+             && tt.Pending <= tt.Teardown && tt.Fired >= 0 && tt.Dropped >= 0)
+    require (port.Capacity >= 1 && tt.Teardown <= port.Capacity)
+    require (states.Length = tt.Capacity && deadlines.Length = tt.Capacity && 0 <= timer && timer < tt.Capacity)
+    ensure fun q -> q.Capacity = tt.Capacity && q.Pending <= q.Teardown && q.Teardown <= port.Capacity
+    ensure fun q -> (q.Pending = tt.Pending + 1 && q.Teardown = tt.Teardown + 1 && q.Teardown >= 1)
+                    || (q.Pending = tt.Pending && q.Teardown = tt.Teardown)
+    if tt.Pending < tt.Capacity then
+        let tr = submit port tt.BootEpoch tt.Slot tt.Gen states.[timer] tt.Teardown
+        if tr.Accepted && tr.Teardown = tt.Teardown + 1 then
+            states.[timer] <- tr.State
+            deadlines.[timer] <- deadline
+            { tt with Pending = tt.Pending + 1; Teardown = tr.Teardown }
+        else tt
+    else tt
+
+/// One timer-table step, flattened (as `DispatchStep`): the table afterwards, the
+/// caller-visible `CancelOutcome` of a cancel, and whether a fired expiry was delivered.
+type TimerStep : struct = {
+    BootEpoch : int
+    Slot      : int
+    Gen       : int
+    Capacity  : int
+    Pending   : int
+    Teardown  : int
+    Fired     : int
+    Dropped   : int
+    Outcome   : CancelOutcome
+    Delivered : bool
+} invariant (BootEpoch >= 1 && Slot >= 0 && Gen >= 0 && Capacity >= 1 && 0 <= Pending && Pending <= Capacity
+             && Pending <= Teardown && Fired >= 0 && Dropped >= 0)
+
+/// The table a step leaves behind.
+let timerStepTable (st: TimerStep) : TimerEdgeTable =
+    require (st.BootEpoch >= 1 && st.Slot >= 0 && st.Gen >= 0 && st.Capacity >= 1 && 0 <= st.Pending && st.Pending <= st.Capacity
+             && st.Pending <= st.Teardown && st.Fired >= 0 && st.Dropped >= 0)
+    ensure fun q -> q.Capacity = st.Capacity && q.Pending = st.Pending && q.Teardown = st.Teardown && q.Dropped = st.Dropped
+    { BootEpoch = st.BootEpoch; Slot = st.Slot; Gen = st.Gen; Capacity = st.Capacity; Pending = st.Pending
+      Teardown = st.Teardown; Fired = st.Fired; Dropped = st.Dropped }
+
+/// Cancels timer `timer` through `PlatformAsync.cancel` (stage 2 of §7 cancels every armed
+/// timer this way). `CancelQuiesced` retires the timer and counts its edge down at once;
+/// `CancelOwed` leaves it pending, still counted, until its single owed completion;
+/// `CancelRejected` (the timer is not armed) changes nothing and is never read as quiescence.
+let cancelTimer (adapterResult: CancelResult) (timer: int) (states: AsyncOpState array) (tt: TimerEdgeTable) : TimerStep =
+    require (tt.BootEpoch >= 1 && tt.Slot >= 0 && tt.Gen >= 0 && tt.Capacity >= 1 && 0 <= tt.Pending && tt.Pending <= tt.Capacity
+             && tt.Pending <= tt.Teardown && tt.Fired >= 0 && tt.Dropped >= 0)
+    require (states.Length = tt.Capacity && 0 <= timer && timer < tt.Capacity)
+    ensure fun c -> c.Capacity = tt.Capacity && c.Delivered = false
+    ensure fun c -> c.Pending <= c.Teardown
+    ensure fun c -> (c.Pending = tt.Pending - 1 && c.Teardown = tt.Teardown - 1)
+                    || (c.Pending = tt.Pending && c.Teardown = tt.Teardown)
+    ensure fun c -> c.Pending = 0 || c.Teardown >= 1
+    let tr = cancel adapterResult states.[timer] tt.Teardown
+    let outcome = cancelOutcomeOf tr
+    let rejected = { BootEpoch = tt.BootEpoch; Slot = tt.Slot; Gen = tt.Gen; Capacity = tt.Capacity; Pending = tt.Pending
+                     Teardown = tt.Teardown; Fired = tt.Fired; Dropped = tt.Dropped; Outcome = CancelRejected; Delivered = false }
+    match outcome with
+    | CancelQuiesced ->
+        if tt.Pending >= 1 then
+            states.[timer] <- tr.State
+            { BootEpoch = tt.BootEpoch; Slot = tt.Slot; Gen = tt.Gen; Capacity = tt.Capacity; Pending = tt.Pending - 1
+              Teardown = tt.Teardown - 1; Fired = tt.Fired; Dropped = tt.Dropped; Outcome = CancelQuiesced; Delivered = false }
+        else rejected
+    | CancelOwed ->
+        states.[timer] <- tr.State
+        { BootEpoch = tt.BootEpoch; Slot = tt.Slot; Gen = tt.Gen; Capacity = tt.Capacity; Pending = tt.Pending
+          Teardown = tt.Teardown; Fired = tt.Fired; Dropped = tt.Dropped; Outcome = CancelOwed; Delivered = false }
+    | CancelRejected -> rejected
+
+/// Delivers a `TimerExpiry` for timer `timer` carrying the arming token `token`, through
+/// `PlatformAsync.onComplete`. A current expiry of an armed timer is delivered once and counts
+/// its edge down; the single owed completion of a cancelled timer counts its edge down but
+/// is not delivered; a stale-token expiry, or one arriving after reported quiescence or a
+/// second time, is dropped and counted (`CCS8373`, §3) with the count untouched.
+let fireTimerExpiry (token: IncarnationToken) (timer: int) (states: AsyncOpState array) (tt: TimerEdgeTable) : TimerStep =
+    require (tt.BootEpoch >= 1 && tt.Slot >= 0 && tt.Gen >= 0 && tt.Capacity >= 1 && 0 <= tt.Pending && tt.Pending <= tt.Capacity
+             && tt.Pending <= tt.Teardown && tt.Fired >= 0 && tt.Dropped >= 0)
+    require (states.Length = tt.Capacity && 0 <= timer && timer < tt.Capacity)
+    ensure fun f -> f.Capacity = tt.Capacity && f.Pending <= f.Teardown
+    ensure fun f -> (f.Pending = tt.Pending - 1 && f.Teardown = tt.Teardown - 1 && f.Dropped = tt.Dropped)
+                    || (f.Delivered = false && f.Pending = tt.Pending && f.Teardown = tt.Teardown
+                        && f.Dropped = tt.Dropped + 1)
+    let dropped = { BootEpoch = tt.BootEpoch; Slot = tt.Slot; Gen = tt.Gen; Capacity = tt.Capacity; Pending = tt.Pending
+                    Teardown = tt.Teardown; Fired = tt.Fired; Dropped = tt.Dropped + 1; Outcome = CancelRejected; Delivered = false }
+    if token.BootEpoch = tt.BootEpoch && token.Slot = tt.Slot && token.Gen = tt.Gen then
+        let st = states.[timer]
+        let tr = onComplete st tt.Teardown
+        if tr.Accepted then
+            if tt.Pending >= 1 then
+                states.[timer] <- tr.State
+                if opStateRank st = opStateRank OpArmed then
+                    { dropped with Pending = tt.Pending - 1; Teardown = tt.Teardown - 1; Fired = tt.Fired + 1
+                                   Dropped = tt.Dropped; Delivered = true }
+                else
+                    { dropped with Pending = tt.Pending - 1; Teardown = tt.Teardown - 1; Dropped = tt.Dropped }
+            else dropped
+        else dropped
+    else dropped
+
+// ---------------------------------------------------------------------------
+// §8.2 rule 5: O(1) per-tag selective receive
+// ---------------------------------------------------------------------------
+
+/// Per-tag dispatch table indexed by the settled tag discriminant of `'Msg`: cell `tag` of
+/// each column belongs to that tag alone, so each tag appears exactly once and lies in the
+/// closed tag range `0 .. Head.Length - 1` (`CCS8378` is structurally excluded). Envelope
+/// ids of tag `tag` occupy the FIFO ring `envelopes.[tag * perTagCapacity ..]`.
+type SelectiveTagTable : structOfArrays(alignment = CacheLine), noCopy = {
+    Head  : View<int>
+    Count : View<int>
+} invariant (View.sameLength2 Head Count)
+
+/// One tag's FIFO cursor (head offset and live count within `PerTagCapacity`).
+type TagCursor : struct = {
+    Tag       : int
+    Head      : int
+    Count     : int
+    PrevCount : int
+    Accepted  : bool
+} invariant (Tag >= 0 && Head >= 0 && Count >= 0 && PrevCount >= 0)
+
+/// Ring offset of the next free cell of a tag ring.
+let tagRingTail (perTagCapacity: int) (head: int) (count: int) : int =
+    require (perTagCapacity >= 1 && 0 <= head && head < perTagCapacity && 0 <= count && count < perTagCapacity)
+    ensure fun off -> 0 <= off && off < perTagCapacity
+    telemetryWrap perTagCapacity (head + count)
+
+/// Ring offset after `head` in a tag ring.
+let tagRingAdvance (perTagCapacity: int) (head: int) : int =
+    require (perTagCapacity >= 1 && 0 <= head && head < perTagCapacity)
+    ensure fun h -> 0 <= h && h < perTagCapacity
+    if head + 1 = perTagCapacity then 0 else head + 1
+
+/// Enqueues `envelope` under `tag` in O(1): one cursor read, one envelope write, one count
+/// write. A full tag ring refuses (`Accepted = false`) with nothing written; refusal is
+/// visible to the caller, which already holds the envelope's reservation (§8).
+let enqueueByTag (perTagCapacity: int) (tag: int) (envelope: int) (envelopes: int array) (t: SelectiveTagTable) : TagCursor =
+    require (perTagCapacity >= 1 && 0 <= tag && tag < t.Head.Length && t.Count.Length = t.Head.Length)
+    require (envelopes.Length = t.Head.Length * perTagCapacity)
+    ensure fun c -> c.Tag = tag && 0 <= c.Head && c.Head < perTagCapacity && 0 <= c.Count && c.Count <= perTagCapacity
+    ensure fun c -> (c.Accepted = true && c.Count = c.PrevCount + 1)
+                    || (c.Accepted = false && c.Count = c.PrevCount && c.PrevCount = perTagCapacity)
+    let h = t.Head.[tag]
+    let n = t.Count.[tag]
+    if h < 0 || h >= perTagCapacity || n < 0 || n > perTagCapacity then
+        { Tag = tag; Head = 0; Count = perTagCapacity; PrevCount = perTagCapacity; Accepted = false }   // corrupt cursor: refused, never indexed
+    elif n < perTagCapacity then
+        envelopes.[tag * perTagCapacity + tagRingTail perTagCapacity h n] <- envelope
+        t.Count.[tag] <- n + 1
+        { Tag = tag; Head = h; Count = n + 1; PrevCount = n; Accepted = true }
+    else { Tag = tag; Head = h; Count = n; PrevCount = n; Accepted = false }
+
+/// Outcome of one selective receive on `Tag`: the oldest envelope of that tag, or `None`
+/// when the tag has none. Never scans other tags or the mailbox.
+type TagDequeue : struct = {
+    Tag       : int
+    Head      : int
+    Count     : int
+    PrevCount : int
+    Accepted  : bool
+    Envelope  : Option<int>
+} invariant (Tag >= 0 && Head >= 0 && Count >= 0 && PrevCount >= 0)
+
+/// Dequeues the oldest envelope of `tag` in O(1).
+let tryDequeueByTag (perTagCapacity: int) (tag: int) (envelopes: int array) (t: SelectiveTagTable) : TagDequeue =
+    require (perTagCapacity >= 1 && 0 <= tag && tag < t.Head.Length && t.Count.Length = t.Head.Length)
+    require (envelopes.Length = t.Head.Length * perTagCapacity)
+    ensure fun d -> d.Tag = tag && 0 <= d.Head && d.Head < perTagCapacity
+                    && 0 <= d.Count && d.Count <= perTagCapacity
+    ensure fun d -> (d.Accepted = true && d.Count = d.PrevCount - 1)
+                    || (d.Accepted = false && d.Count = 0 && d.PrevCount = 0)
+    let h = t.Head.[tag]
+    let n = t.Count.[tag]
+    if h < 0 || h >= perTagCapacity || n < 0 || n > perTagCapacity then
+        { Tag = tag; Head = 0; Count = 0; PrevCount = 0; Accepted = false; Envelope = None }   // corrupt cursor: refused, never indexed
+    elif n >= 1 then
+        let env = envelopes.[tag * perTagCapacity + h]
+        let next = tagRingAdvance perTagCapacity h
+        t.Head.[tag] <- next
+        t.Count.[tag] <- n - 1
+        { Tag = tag; Head = next; Count = n - 1; PrevCount = n; Accepted = true; Envelope = Some env }
+    else { Tag = tag; Head = h; Count = 0; PrevCount = 0; Accepted = false; Envelope = None }
+
+// ---------------------------------------------------------------------------
+// §8.2 rules 1, 3, 4: count-bounded, admission-sensitive Pat step
+// ---------------------------------------------------------------------------
+
+/// Direction of one Pat protocol event on a tag: `!Tag` (send) or `?Tag` (receive).
+type PatDirection : struct =
+    | PatSend
+    | PatReceive
+
+/// What one Pat step did.
+type PatOutcome : struct =
+    | PatAdvanced         // an admitted event within its bound
+    | PatNotAdmitted      // the send was refused at reserve: state unchanged (rule 4)
+    | PatOverflow         // the event would exceed its compile-time bound (CCS8377)
+    | PatNoCapability     // a receive with no delivered, unreceived message of the tag (CCS8377)
+
+let patOutcomeRank (o: PatOutcome) : int =
+    ensure fun r -> 0 <= r && r <= 3
+    match o with
+    | PatAdvanced -> 0
+    | PatNotAdmitted -> 1
+    | PatOverflow -> 2
+    | PatNoCapability -> 3
+
+/// Admission of a delivery as a rank: 1 on the `Ok` branch of its reservation, 0 on the
+/// `Error RpcAdmissionRefused` branch. Body and contract of `patStepRuntime` branch on this
+/// one term.
+let admissionRank (admitted: bool) : int =
+    if admitted then 1 else 0
+
+/// The `!`/`?` multiset count of one tag after a step, with its star-free bounds.
+type PatStep : struct = {
+    Sends    : int
+    Recvs    : int
+    MaxSends : int
+    MaxRecvs : int
+    Outcome  : PatOutcome
+} invariant (0 <= Recvs && Recvs <= Sends && Sends <= MaxSends && Recvs <= MaxRecvs)
+
+/// One count-bounded Pat transition. The counts advance only on an admitted delivery
+/// (`admitted = true`, the `Ok` branch of its reservation); a refused send leaves them
+/// unchanged. A step that would make `sends > maxSends` or `recvs > maxRecvs`, or a receive
+/// with nothing delivered to receive, is refused with the counts unchanged. This is the
+/// transition relation the erased `prove let` protocol state follows (§8.2 rule 2); it is a
+/// pure function of its arguments and holds no storage.
+let patStepRuntime (dir: PatDirection) (admitted: bool) (sends: int) (recvs: int) (maxSends: int) (maxRecvs: int) : PatStep =
+    require (0 <= recvs && recvs <= sends && sends <= maxSends && recvs <= maxRecvs)
+    ensure fun p -> p.MaxSends = maxSends && p.MaxRecvs = maxRecvs && p.Sends <= maxSends && p.Recvs <= maxRecvs
+    ensure fun p -> (patOutcomeRank p.Outcome = 0
+                     && ((p.Sends = sends + 1 && p.Recvs = recvs) || (p.Sends = sends && p.Recvs = recvs + 1)))
+                    || (patOutcomeRank p.Outcome <> 0 && p.Sends = sends && p.Recvs = recvs)
+    ensure fun p -> admissionRank admitted = 1
+                    || (patOutcomeRank p.Outcome = patOutcomeRank PatNotAdmitted && p.Sends = sends && p.Recvs = recvs)
+    if admissionRank admitted = 1 then
+        match dir with
+        | PatSend ->
+            if sends + 1 > maxSends then { Sends = sends; Recvs = recvs; MaxSends = maxSends; MaxRecvs = maxRecvs; Outcome = PatOverflow }
+            else { Sends = sends + 1; Recvs = recvs; MaxSends = maxSends; MaxRecvs = maxRecvs; Outcome = PatAdvanced }
+        | PatReceive ->
+            if recvs + 1 > maxRecvs then { Sends = sends; Recvs = recvs; MaxSends = maxSends; MaxRecvs = maxRecvs; Outcome = PatOverflow }
+            elif recvs + 1 > sends then { Sends = sends; Recvs = recvs; MaxSends = maxSends; MaxRecvs = maxRecvs; Outcome = PatNoCapability }
+            else { Sends = sends; Recvs = recvs + 1; MaxSends = maxSends; MaxRecvs = maxRecvs; Outcome = PatAdvanced }
+    else { Sends = sends; Recvs = recvs; MaxSends = maxSends; MaxRecvs = maxRecvs; Outcome = PatNotAdmitted }

@@ -1,5 +1,6 @@
 # Pure-NTU Clef actor runtime: Prospero control plane, Olivier mailbox/replyTable/ledger,
-# and Ariel actor dispatch over the 3-op PlatformAsync boundary.
+# Ariel actor dispatch over the 3-op PlatformAsync boundary, and the Ariel deterministic
+# single-latency-domain reactor runner (spec/incremental-computation.md §15).
 # Authoritative specs: clef-lang-spec/spec/prospero-supervision.md,
 #                      spec/scheduler-contract.md, spec/synchronous-rpc-liveness.md,
 #                      spec/platform-bindings.md (PlatformAsync Quiescence Boundary)
@@ -23,5 +24,6 @@ sources = [
     "../Contracts/PlatformAsync.clef",
     "Prospero/ControlPlane.clef",
     "Olivier/MailboxAndReply.clef",
-    "Ariel/Dispatch.clef"
+    "Ariel/Dispatch.clef",
+    "Ariel/ReactorRuntime.clef"
 ]

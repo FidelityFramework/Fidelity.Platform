@@ -1,0 +1,380 @@
+module Fidelity.Platform.Runtime.Ariel.ReactorRuntime
+
+// Deterministic single-latency-domain reactor runner
+// (clef-lang-spec/spec/incremental-computation.md §15; spec/scheduler-contract.md §7.1).
+// A reactor is a closed applicative APG levelized at compile time: stabilization of one
+// logical tag walks flat structure-of-arrays level tables in ascending level order, executes
+// only demanded stale nodes (§6.3), and admits same-tag re-evaluation in a bounded number of
+// microsteps. No priority queue, reference-counted token or run-time ordering structure
+// exists (§15.1 rule 3). Pure NTU Clef: zero width-named types, zero exceptions.
+
+// ---------------------------------------------------------------------------
+// Scheduler Contract §7.1: canonical deterministic tie-break
+// ---------------------------------------------------------------------------
+
+/// The §7.1 ordering key. Components that do not apply to a decision are `0`.
+type CanonicalEventKey : struct = {
+    LogicalTag : int
+    Microstep  : int
+    ApgLevel   : int
+    SlotIndex  : int     // control-plane slot of an actor, or SoA index of a reactor node
+} invariant (LogicalTag >= 0 && Microstep >= 0 && ApgLevel >= 0 && SlotIndex >= 0)
+
+/// Lexicographic total order on `(logicalTag, microstep, apgLevel, slotIndex)`: `-1` when
+/// `a` precedes `b`, `1` when `b` precedes `a`, `0` exactly when all four components agree.
+/// The contract pins each sign to the lexicographic formula: `-1` only when `a` strictly
+/// precedes `b`, `1` only when `b` strictly precedes `a` (the same formula with the operands
+/// swapped), and `0` exactly when the keys are equal. Antisymmetry
+/// (`compareCanonicalKey b a = -(compareCanonicalKey a b)`) is the operand swap of these three
+/// clauses; reflexivity and transitivity are discharged by `canonicalKeyReflexive` and
+/// `canonicalKeyTransitive`.
+let compareCanonicalKey (a: CanonicalEventKey) (b: CanonicalEventKey) : int =
+    ensure fun r -> -1 <= r && r <= 1
+    ensure fun r -> r <> 0
+                    || (a.LogicalTag = b.LogicalTag && a.Microstep = b.Microstep && a.ApgLevel = b.ApgLevel && a.SlotIndex = b.SlotIndex)
+    ensure fun r -> r = 0
+                    || not (a.LogicalTag = b.LogicalTag && a.Microstep = b.Microstep && a.ApgLevel = b.ApgLevel && a.SlotIndex = b.SlotIndex)
+    ensure fun r -> r <> -1
+                    || a.LogicalTag < b.LogicalTag
+                    || (a.LogicalTag = b.LogicalTag && a.Microstep < b.Microstep)
+                    || (a.LogicalTag = b.LogicalTag && a.Microstep = b.Microstep && a.ApgLevel < b.ApgLevel)
+                    || (a.LogicalTag = b.LogicalTag && a.Microstep = b.Microstep && a.ApgLevel = b.ApgLevel && a.SlotIndex < b.SlotIndex)
+    ensure fun r -> r <> 1
+                    || b.LogicalTag < a.LogicalTag
+                    || (a.LogicalTag = b.LogicalTag && b.Microstep < a.Microstep)
+                    || (a.LogicalTag = b.LogicalTag && a.Microstep = b.Microstep && b.ApgLevel < a.ApgLevel)
+                    || (a.LogicalTag = b.LogicalTag && a.Microstep = b.Microstep && a.ApgLevel = b.ApgLevel && b.SlotIndex < a.SlotIndex)
+    if a.LogicalTag < b.LogicalTag then -1
+    elif b.LogicalTag < a.LogicalTag then 1
+    elif a.Microstep < b.Microstep then -1
+    elif b.Microstep < a.Microstep then 1
+    elif a.ApgLevel < b.ApgLevel then -1
+    elif b.ApgLevel < a.ApgLevel then 1
+    elif a.SlotIndex < b.SlotIndex then -1
+    elif b.SlotIndex < a.SlotIndex then 1
+    else 0
+
+/// Reflexivity: every key compares equal to itself.
+let canonicalKeyReflexive (a: CanonicalEventKey) : int =
+    ensure fun r -> r = 0
+    compareCanonicalKey a a
+
+/// Transitivity of the canonical order: decides `a <= b && b <= c` by the §7.1 decision tree
+/// and returns 1 exactly on that path, where the contract proves `a <= c`. Returns 0
+/// otherwise. `stabilizeTag` relies on this law when it checks only adjacent keys.
+let canonicalKeyTransitive (a: CanonicalEventKey) (b: CanonicalEventKey) (c: CanonicalEventKey) : int =
+    ensure fun r -> r = 0 || r = 1
+    ensure fun r -> r = 0 || a.LogicalTag < b.LogicalTag
+                    || (a.LogicalTag = b.LogicalTag && a.Microstep < b.Microstep)
+                    || (a.LogicalTag = b.LogicalTag && a.Microstep = b.Microstep && a.ApgLevel < b.ApgLevel)
+                    || (a.LogicalTag = b.LogicalTag && a.Microstep = b.Microstep && a.ApgLevel = b.ApgLevel && a.SlotIndex <= b.SlotIndex)
+    ensure fun r -> r = 0 || b.LogicalTag < c.LogicalTag
+                    || (b.LogicalTag = c.LogicalTag && b.Microstep < c.Microstep)
+                    || (b.LogicalTag = c.LogicalTag && b.Microstep = c.Microstep && b.ApgLevel < c.ApgLevel)
+                    || (b.LogicalTag = c.LogicalTag && b.Microstep = c.Microstep && b.ApgLevel = c.ApgLevel && b.SlotIndex <= c.SlotIndex)
+    ensure fun r -> r = 0 || a.LogicalTag < c.LogicalTag
+                    || (a.LogicalTag = c.LogicalTag && a.Microstep < c.Microstep)
+                    || (a.LogicalTag = c.LogicalTag && a.Microstep = c.Microstep && a.ApgLevel < c.ApgLevel)
+                    || (a.LogicalTag = c.LogicalTag && a.Microstep = c.Microstep && a.ApgLevel = c.ApgLevel && a.SlotIndex <= c.SlotIndex)
+    if a.LogicalTag < b.LogicalTag then
+        if b.LogicalTag < c.LogicalTag then
+            1
+        elif b.LogicalTag = c.LogicalTag then
+            if b.Microstep < c.Microstep then
+                1
+            elif b.Microstep = c.Microstep then
+                if b.ApgLevel < c.ApgLevel then
+                    1
+                elif b.ApgLevel = c.ApgLevel then
+                    if b.SlotIndex <= c.SlotIndex then
+                        1
+                    else 0
+                else 0
+            else 0
+        else 0
+    elif a.LogicalTag = b.LogicalTag then
+        if a.Microstep < b.Microstep then
+            if b.LogicalTag < c.LogicalTag then
+                1
+            elif b.LogicalTag = c.LogicalTag then
+                if b.Microstep < c.Microstep then
+                    1
+                elif b.Microstep = c.Microstep then
+                    if b.ApgLevel < c.ApgLevel then
+                        1
+                    elif b.ApgLevel = c.ApgLevel then
+                        if b.SlotIndex <= c.SlotIndex then
+                            1
+                        else 0
+                    else 0
+                else 0
+            else 0
+        elif a.Microstep = b.Microstep then
+            if a.ApgLevel < b.ApgLevel then
+                if b.LogicalTag < c.LogicalTag then
+                    1
+                elif b.LogicalTag = c.LogicalTag then
+                    if b.Microstep < c.Microstep then
+                        1
+                    elif b.Microstep = c.Microstep then
+                        if b.ApgLevel < c.ApgLevel then
+                            1
+                        elif b.ApgLevel = c.ApgLevel then
+                            if b.SlotIndex <= c.SlotIndex then
+                                1
+                            else 0
+                        else 0
+                    else 0
+                else 0
+            elif a.ApgLevel = b.ApgLevel then
+                if a.SlotIndex <= b.SlotIndex then
+                    if b.LogicalTag < c.LogicalTag then
+                        1
+                    elif b.LogicalTag = c.LogicalTag then
+                        if b.Microstep < c.Microstep then
+                            1
+                        elif b.Microstep = c.Microstep then
+                            if b.ApgLevel < c.ApgLevel then
+                                1
+                            elif b.ApgLevel = c.ApgLevel then
+                                if b.SlotIndex <= c.SlotIndex then
+                                    1
+                                else 0
+                            else 0
+                        else 0
+                    else 0
+                else 0
+            else 0
+        else 0
+    else 0
+
+// ---------------------------------------------------------------------------
+// §15.2 rule 4: bounded per-tag microsteps
+// ---------------------------------------------------------------------------
+
+/// Largest logical tag the runner advances to; the tag never wraps.
+let literal MAX_LOGICAL_TAG = 2147483646
+
+/// The reactor's logical clock: the current tag and its same-tag microstep, bounded by the
+/// compile-time `MaxMicrosteps` (discharged in `QF_LIA`).
+type MicrostepClock : struct = {
+    LogicalTag    : int
+    Microstep     : int
+    MaxMicrosteps : int
+    Advanced      : bool     // the last step advanced the clock
+} invariant (0 <= LogicalTag && LogicalTag <= MAX_LOGICAL_TAG && 0 <= Microstep && Microstep <= MaxMicrosteps)
+
+/// Admits one more same-tag microstep, or refuses at the bound with the clock unchanged.
+let advanceMicrostep (c: MicrostepClock) : MicrostepClock =
+    require (0 <= c.LogicalTag && c.LogicalTag <= MAX_LOGICAL_TAG && 0 <= c.Microstep && c.Microstep <= c.MaxMicrosteps)
+    ensure fun q -> q.LogicalTag = c.LogicalTag && q.MaxMicrosteps = c.MaxMicrosteps && q.Microstep <= q.MaxMicrosteps
+    ensure fun q -> (q.Advanced = true && q.Microstep = c.Microstep + 1)
+                    || (q.Advanced = false && q.Microstep = c.Microstep && c.Microstep = c.MaxMicrosteps)
+    if c.Microstep < c.MaxMicrosteps then
+        { LogicalTag = c.LogicalTag; Microstep = c.Microstep + 1; MaxMicrosteps = c.MaxMicrosteps; Advanced = true }
+    else { LogicalTag = c.LogicalTag; Microstep = c.Microstep; MaxMicrosteps = c.MaxMicrosteps; Advanced = false }
+
+/// Ends the current tag: the next tag starts at microstep 0. Refused at `MAX_LOGICAL_TAG`.
+let advanceTag (c: MicrostepClock) : MicrostepClock =
+    require (0 <= c.LogicalTag && c.LogicalTag <= MAX_LOGICAL_TAG && 0 <= c.Microstep && c.Microstep <= c.MaxMicrosteps)
+    ensure fun q -> q.MaxMicrosteps = c.MaxMicrosteps
+    ensure fun q -> (q.Advanced = true && q.LogicalTag = c.LogicalTag + 1 && q.Microstep = 0)
+                    || (q.Advanced = false && q.LogicalTag = c.LogicalTag && q.Microstep = c.Microstep)
+    if c.LogicalTag < MAX_LOGICAL_TAG then
+        { LogicalTag = c.LogicalTag + 1; Microstep = 0; MaxMicrosteps = c.MaxMicrosteps; Advanced = true }
+    else { LogicalTag = c.LogicalTag; Microstep = c.Microstep; MaxMicrosteps = c.MaxMicrosteps; Advanced = false }
+
+// ---------------------------------------------------------------------------
+// §15.2 rules 1-2: fractional port shares and absent ports
+// ---------------------------------------------------------------------------
+
+/// An exact rational port share `pi = Units / Denominator` (Fractional Permissions §2).
+/// `pi = 1` (`Units = Denominator`) holds the port `ReadWrite`; any `0 < pi < 1` holds it
+/// `ReadOnly`. Exact numerators over one ledger denominator keep `QF_LRA` conservation exact.
+type PortShare : struct = {
+    Denominator : int
+    Units       : int
+} invariant (Denominator >= 1 && 1 <= Units && Units <= Denominator)
+
+/// Access a share confers. Narrowing only: no operation widens a `PortReadOnly` share.
+type PortAccess : struct =
+    | PortReadWrite
+    | PortReadOnly
+
+let portAccessRank (a: PortAccess) : int =
+    ensure fun r -> 0 <= r && r <= 1
+    match a with
+    | PortReadWrite -> 0
+    | PortReadOnly -> 1
+
+/// `ReadWrite` exactly at `pi = 1`; every fractional share is `ReadOnly`.
+let portAccessOf (p: PortShare) : PortAccess =
+    require (p.Denominator >= 1 && 1 <= p.Units && p.Units <= p.Denominator)
+    ensure fun a -> portAccessRank a = 0 || p.Units < p.Denominator
+    ensure fun a -> portAccessRank a = 1 || p.Units = p.Denominator
+    if p.Units = p.Denominator then PortReadWrite else PortReadOnly
+
+/// A share split in two non-empty `ReadOnly` parts that sum exactly to the original, over the
+/// ledger denominator `Scale`.
+type PortSplit : struct = {
+    Scale       : int
+    Total       : int
+    ShareA      : int
+    ShareB      : int
+} invariant (Scale >= 1 && 1 <= ShareA && 1 <= ShareB && Total <= Scale)
+
+/// The share left after taking `shareA` units of `units`: non-empty, and exactly the remainder.
+let shareRemainder (units: int) (shareA: int) : int =
+    require (1 <= shareA && shareA < units)
+    ensure fun r -> 1 <= r && r < units && r + shareA = units
+    units - shareA
+
+/// Splits share `p` into `shareA` and the remainder on publication (§15.2 rule 1). Both parts
+/// are strictly fractional with respect to `p`, so each is `ReadOnly`.
+let portSplit (p: PortShare) (shareA: int) : PortSplit =
+    require (p.Denominator >= 1 && 1 <= p.Units && p.Units <= p.Denominator && 1 <= shareA && shareA < p.Units)
+    ensure fun s -> s.ShareA + s.ShareB = s.Total && s.Total = p.Units && s.Scale = p.Denominator
+    ensure fun s -> s.ShareA = shareA && 1 <= s.ShareB && s.ShareA < s.Scale && s.ShareB < s.Scale
+    let split : PortSplit = { Scale = p.Denominator; Total = p.Units; ShareA = shareA; ShareB = shareRemainder p.Units shareA }
+    split
+
+/// Rejoins a split at its join: the result is exactly the share that was split
+/// (`shareA + shareB = total`), so a balanced join of a `pi = 1` port restores `pi = 1`.
+let portJoin (s: PortSplit) : PortShare =
+    require (s.Scale >= 1 && 1 <= s.ShareA && 1 <= s.ShareB && s.ShareA + s.ShareB = s.Total && 1 <= s.Total && s.Total <= s.Scale)
+    ensure fun p -> p.Units = s.ShareA + s.ShareB && p.Units = s.Total && p.Denominator = s.Scale
+    let joined : PortShare = { Denominator = s.Scale; Units = s.Total }
+    joined
+
+/// The value of a port at `tag` (§15.2 rule 2): present only if the port was produced at that
+/// tag. Absence is the value `None`, not a missing edge.
+let samplePort (producedAtTag: int) (tag: int) (value: 'T) : Option<'T> =
+    ensure fun o -> (match o with
+                     | Some _ -> producedAtTag = tag
+                     | None -> producedAtTag <> tag)
+    if producedAtTag = tag then Some value else None
+
+// ---------------------------------------------------------------------------
+// §15.1 Flat SoA APG level table and §6.3 demand-gated stabilization
+// ---------------------------------------------------------------------------
+
+/// The levelized APG of one reactor. Node columns are indexed by node (SoA index); level
+/// columns by level: level `l` owns nodes `LevelOffset.[l] .. LevelOffset.[l] + LevelCount.[l] - 1`.
+type ApgLevelTable : structOfArrays(alignment = CacheLine), noCopy = {
+    NodeLevel    : View<int>
+    NodeDemanded : View<bool>
+    NodeStale    : View<bool>
+    LevelOffset  : View<int>
+    LevelCount   : View<int>
+} invariant (View.sameLength3 NodeLevel NodeDemanded NodeStale && View.sameLength2 LevelOffset LevelCount)
+
+/// Outcome of one stabilization pass of one (tag, microstep).
+type StabilizeReport : struct = {
+    LogicalTag        : int
+    Microstep         : int
+    Executed          : int     // nodes executed; their SoA indices are `order.[0 .. Executed - 1]`
+    SkippedUndemanded : int     // stale nodes skipped because nothing observes them (§6.3)
+    Malformed         : bool    // the level table broke levelization or canonical order: pass stopped
+} invariant (LogicalTag >= 0 && Microstep >= 0 && Executed >= 0 && SkippedUndemanded >= 0)
+
+/// Running state of one stabilization pass, flattened: counters bounded by the `order`
+/// capacity, the fault flag (0 = clean) and the key of the last executed node.
+type StabilizeCursor : struct = {
+    Capacity  : int
+    Executed  : int
+    Skipped   : int
+    Fault     : int
+    PrevLevel : int
+    PrevSlot  : int
+} invariant (0 <= Executed && Executed <= Capacity && Skipped >= 0 && Fault >= 0 && PrevLevel >= 0 && PrevSlot >= 0)
+
+/// Visits node `node` of level `level` (§6.3 demand gating, §7.1 order check).
+let visitNode (tag: int) (microstep: int) (level: int) (node: int) (order: int array) (apg: ApgLevelTable) (c: StabilizeCursor) : StabilizeCursor =
+    require (0 <= tag && 0 <= microstep && 0 <= level && 0 <= node && node < apg.NodeLevel.Length)
+    require (apg.NodeDemanded.Length = apg.NodeLevel.Length && apg.NodeStale.Length = apg.NodeLevel.Length
+             && order.Length = apg.NodeLevel.Length && c.Capacity = order.Length)
+    require (0 <= c.Executed && c.Executed <= c.Capacity && c.Skipped >= 0 && c.Fault >= 0 && c.PrevLevel >= 0 && c.PrevSlot >= 0)
+    ensure fun q -> q.Capacity = c.Capacity && 0 <= q.Executed && q.Executed <= q.Capacity && q.Skipped >= 0 && q.Fault >= 0
+    ensure fun q -> q.PrevLevel >= 0 && q.PrevSlot >= 0
+    if apg.NodeLevel.[node] <> level then { c with Fault = c.Fault + 1 }
+    elif apg.NodeStale.[node] then
+        if apg.NodeDemanded.[node] then
+            let prev = { LogicalTag = tag; Microstep = microstep; ApgLevel = c.PrevLevel; SlotIndex = c.PrevSlot }
+            let key = { LogicalTag = tag; Microstep = microstep; ApgLevel = level; SlotIndex = node }
+            if c.Executed > 0 && compareCanonicalKey prev key >= 0 then { c with Fault = c.Fault + 1 }
+            elif c.Executed < c.Capacity then
+                apg.NodeStale.[node] <- false
+                order.[c.Executed] <- node
+                { c with Executed = c.Executed + 1; PrevLevel = level; PrevSlot = node }
+            else { c with Fault = c.Fault + 1 }
+        else { c with Skipped = c.Skipped + 1 }
+    else c
+
+/// Visits nodes `off .. stop - 1` of level `level` in ascending SoA index; a fault stops it.
+let stabilizeRange (tag: int) (microstep: int) (level: int) (off: int) (stop: int) (order: int array) (apg: ApgLevelTable) (c: StabilizeCursor) : StabilizeCursor =
+    require (0 <= tag && 0 <= microstep && 0 <= level && 0 <= off && off <= stop && stop <= order.Length)
+    require (apg.NodeDemanded.Length = apg.NodeLevel.Length && apg.NodeStale.Length = apg.NodeLevel.Length
+             && order.Length = apg.NodeLevel.Length && c.Capacity = order.Length)
+    require (0 <= c.Executed && c.Executed <= c.Capacity && c.Skipped >= 0 && c.Fault >= 0 && c.PrevLevel >= 0 && c.PrevSlot >= 0)
+    ensure fun q -> q.Capacity = c.Capacity && 0 <= q.Executed && q.Executed <= q.Capacity && q.Skipped >= 0 && q.Fault >= 0
+    ensure fun q -> q.PrevLevel >= 0 && q.PrevSlot >= 0
+    let mutable acc = c
+    let mutable i = off
+    while i < stop do
+        invariant (off <= i && i <= stop && acc.Capacity = c.Capacity && 0 <= acc.Executed && acc.Executed <= acc.Capacity
+                   && acc.Skipped >= 0 && acc.Fault >= 0 && acc.PrevLevel >= 0 && acc.PrevSlot >= 0)
+        decreases (stop - i)
+        if acc.Fault <> 0 then i <- stop
+        else
+            acc <- visitNode tag microstep level i order apg acc
+            i <- i + 1
+    acc
+
+/// Visits level `level`'s node range. A range outside the node columns faults without
+/// visiting anything.
+let stabilizeLevel (tag: int) (microstep: int) (level: int) (order: int array) (apg: ApgLevelTable) (c: StabilizeCursor) : StabilizeCursor =
+    require (0 <= tag && 0 <= microstep && 0 <= level && level < apg.LevelOffset.Length && apg.LevelCount.Length = apg.LevelOffset.Length)
+    require (apg.NodeDemanded.Length = apg.NodeLevel.Length && apg.NodeStale.Length = apg.NodeLevel.Length
+             && order.Length = apg.NodeLevel.Length && c.Capacity = order.Length)
+    require (0 <= c.Executed && c.Executed <= c.Capacity && c.Skipped >= 0 && c.Fault >= 0 && c.PrevLevel >= 0 && c.PrevSlot >= 0)
+    ensure fun q -> q.Capacity = c.Capacity && 0 <= q.Executed && q.Executed <= q.Capacity && q.Skipped >= 0 && q.Fault >= 0
+    ensure fun q -> q.PrevLevel >= 0 && q.PrevSlot >= 0
+    let off = apg.LevelOffset.[level]
+    let cnt = apg.LevelCount.[level]
+    if off < 0 then { c with Fault = c.Fault + 1 }
+    elif cnt < 0 then { c with Fault = c.Fault + 1 }
+    elif cnt > order.Length then { c with Fault = c.Fault + 1 }
+    elif off > order.Length - cnt then { c with Fault = c.Fault + 1 }
+    else stabilizeRange tag microstep level off (off + cnt) order apg c
+
+/// Stabilizes one (tag, microstep): visits levels in ascending order and, within a level,
+/// nodes in ascending SoA index, which is the §7.1 canonical order
+/// `(logicalTag, microstep, apgLevel, slotIndex)`. A node executes only if it is demanded
+/// and stale; executing clears its staleness and appends it to `order`. An undemanded node
+/// is skipped even when stale and stays stale (§6.3). Every executed node's key is checked
+/// strictly after the previous one with `compareCanonicalKey` (adjacent checks suffice by
+/// `canonicalKeyTransitive`). A level range outside the node columns, a node whose
+/// `NodeLevel` disagrees with its level, or an out-of-order key stops the pass with
+/// `Malformed = true` (fail closed: nothing further runs).
+let stabilizeTag (tag: int) (microstep: int) (order: int array) (apg: ApgLevelTable) : StabilizeReport =
+    require (0 <= tag && 0 <= microstep)
+    require (apg.NodeDemanded.Length = apg.NodeLevel.Length && apg.NodeStale.Length = apg.NodeLevel.Length
+             && apg.LevelCount.Length = apg.LevelOffset.Length)
+    require (order.Length = apg.NodeLevel.Length)
+    ensure fun s -> s.LogicalTag = tag && s.Microstep = microstep && 0 <= s.Executed && s.Executed <= order.Length
+    ensure fun s -> s.SkippedUndemanded >= 0
+    let levels = apg.LevelOffset.Length
+    let start : StabilizeCursor = { Capacity = order.Length; Executed = 0; Skipped = 0; Fault = 0; PrevLevel = 0; PrevSlot = 0 }
+    let mutable acc = start
+    let mutable l = 0
+    while l < levels do
+        invariant (0 <= l && l <= levels && acc.Capacity = order.Length
+                   && 0 <= acc.Executed && acc.Executed <= acc.Capacity && acc.Skipped >= 0 && acc.Fault >= 0 && acc.PrevLevel >= 0 && acc.PrevSlot >= 0)
+        decreases (levels - l)
+        if acc.Fault <> 0 then l <- levels
+        else
+            acc <- stabilizeLevel tag microstep l order apg acc
+            l <- l + 1
+    let report : StabilizeReport = { LogicalTag = tag; Microstep = microstep; Executed = acc.Executed
+                                     SkippedUndemanded = acc.Skipped; Malformed = acc.Fault <> 0 }
+    report

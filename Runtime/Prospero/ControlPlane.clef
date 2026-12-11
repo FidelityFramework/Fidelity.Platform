@@ -793,3 +793,101 @@ let telemetryLo (kind: ControlEventKind) (slot: int) : int =
         | EvtBootReset -> 7
     slot * 8 + k
 
+
+// ---------------------------------------------------------------------------
+// §8.1 Dynamic actor-initiated spawn (Phase B)
+// ---------------------------------------------------------------------------
+
+/// `RpcFault` rank in declaration order.
+let rpcFaultRank (f: RpcFault) : int =
+    ensure fun r -> 0 <= r && r <= 4
+    match f with
+    | RpcTimeout -> 0
+    | RpcCalleeCrashed -> 1
+    | RpcCalleeStopped -> 2
+    | RpcBudgetFault -> 3
+    | RpcAdmissionRefused -> 4
+
+/// Scan result meaning no `SlotVacant` candidate exists in `0 .. maxActors - 1`.
+let literal NO_VACANT_SLOT = -1
+
+/// Lowest-index `SlotVacant` candidate among the first `maxActors` header cells, or
+/// `NO_VACANT_SLOT`. The scan is bounded by the manifest `maxActors` and reads the `Header`
+/// column only: it never inspects or draws on the control plane's reserved capacity
+/// (Scheduler Contract §5). The candidate is advisory; `claimVacantSlot` re-validates it.
+let findVacantSlot (maxActors: int) (cp: ControlPlane) : int =
+    require (1 <= maxActors && maxActors <= cp.Header.Length)
+    ensure fun r -> NO_VACANT_SLOT <= r && r < maxActors
+    let mutable i = 0
+    let mutable found = NO_VACANT_SLOT
+    while i < maxActors do
+        invariant (0 <= i && i <= maxActors && NO_VACANT_SLOT <= found && found < maxActors)
+        decreases (maxActors - i)
+        if slotStateRank cp.Header.[i].State = SLOT_RANK_VACANT then
+            found <- i
+            i <- maxActors
+        else i <- i + 1
+    found
+
+/// The admitted `SlotVacant -> SlotInitializing` transition of §2 and nothing else: a fresh
+/// incarnation at the slot's current generation, with no armed edges and no executing turn.
+let spawnSlot (s: SlotCtl) : SlotCtl =
+    require (s.Epoch >= 1 && 0 <= s.Gen && s.Gen <= MAX_GEN && s.Teardown >= 0)
+    require (slotStateRank s.State = SLOT_RANK_VACANT)
+    ensure fun t -> slotStateRank t.State = SLOT_RANK_INITIALIZING && t.Epoch = s.Epoch && t.Gen = s.Gen
+    ensure fun t -> t.Teardown = 0 && fateRank t.Fate = fateRank FatePending && severityRank t.Severity = 0
+    freshIncarnation s s.Gen
+
+/// The single first-claim on slot `slot` (§8.1 rule 3). The claim takes effect only if the
+/// header still reads `SlotVacant` at claim time; it writes that slot's `Header` and
+/// `TeardownCount` cells and nothing else (no `Mailbox` credit, no restart window, no
+/// reserved control-plane capacity). On a multicore carrier this is one compare-and-swap of
+/// the packed header word; this is its semantics. Returns whether this claimant won.
+let claimVacantSlot (epoch: int) (slot: int) (cp: ControlPlane) : bool =
+    require (epoch >= 1 && 0 <= slot && slot < cp.Header.Length && cp.TeardownCount.Length = cp.Header.Length)
+    let h = cp.Header.[slot]
+    if slotStateRank h.State = SLOT_RANK_VACANT then
+        let s = { Epoch = epoch; State = h.State; Severity = h.Severity; Fate = h.Fate; Gen = h.Gen
+                  Teardown = 0; ExecActive = false }
+        let t = spawnSlot s
+        cp.Header.[slot] <- headerOf t
+        cp.TeardownCount.[slot] <- t.Teardown
+        true
+    else false
+
+/// `Actor.spawn` (§8.1): claims one `SlotVacant` slot among `0 .. maxActors - 1` by the
+/// admitted `SlotVacant -> SlotInitializing` transition and returns its slot-stable
+/// `ActorRef`; the incarnation's `IncarnationToken` stays control-plane state (rule 5). When
+/// no slot is vacant, or the candidate was claimed first by another spawner, the spawn
+/// returns `Error RpcAdmissionRefused` at once: it never blocks, retries, grows the control
+/// plane, evicts an occupied slot or reclaims a `SlotRetired` slot (rule 2). The caller
+/// records the refusal with `recordSpawnOutcome`.
+let spawnDynamicActor (epoch: int) (maxActors: int) (cp: ControlPlane) : Result<ActorRef<'Msg>, RpcFault> =
+    require (epoch >= 1 && 1 <= maxActors && maxActors <= cp.Header.Length && cp.TeardownCount.Length = cp.Header.Length)
+    ensure fun r -> (match r with
+                     | Ok a -> a.BootEpoch = epoch && 0 <= a.Slot && a.Slot < maxActors
+                     | Error f -> rpcFaultRank f = rpcFaultRank RpcAdmissionRefused)
+    let slot = findVacantSlot maxActors cp
+    if slot = NO_VACANT_SLOT then Error RpcAdmissionRefused
+    elif claimVacantSlot epoch slot cp then
+        let a : ActorRef<'Msg> = { BootEpoch = epoch; Slot = slot }
+        Ok a
+    else Error RpcAdmissionRefused
+
+/// True when a spawn claimed a slot.
+let spawnSucceeded (outcome: Result<ActorRef<'Msg>, RpcFault>) : bool =
+    match outcome with
+    | Ok _ -> true
+    | Error _ -> false
+
+/// Records a spawn refusal as `EvtAdmissionRefused` (§8.1 rule 2) in the spawner's lossy
+/// telemetry ring; a successful spawn records nothing. The push is wait-free and never
+/// refused, so recording cannot contend for control-plane capacity.
+let recordSpawnOutcome (outcome: Result<ActorRef<'Msg>, RpcFault>) (ring: TelemetryRing) : TelemetryRing =
+    require (ring.Capacity >= 1 && 0 <= ring.Head && ring.Head < ring.Capacity && 0 <= ring.Count && ring.Count <= ring.Capacity && ring.DroppedCount >= 0)
+    ensure fun q -> q.Capacity = ring.Capacity && 0 <= q.Count && q.Count <= q.Capacity
+    ensure fun q -> spawnSucceeded outcome = false
+                    || (q.Count = ring.Count && q.Head = ring.Head && q.DroppedCount = ring.DroppedCount)
+    ensure fun q -> spawnSucceeded outcome = true
+                    || 1 <= q.Count
+    if spawnSucceeded outcome then ring else ringPush ring
