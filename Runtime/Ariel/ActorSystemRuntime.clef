@@ -80,6 +80,11 @@ type ActorSystemCarrier : struct = {
     TimerSeqs      : int array array
     TimerDeadlines : int<ms> array array
     TimerTags      : int array array
+    // Per-slot control-plane timer delivery ring (outside EnvelopePool; immune to mailbox saturation)
+    CtrlTimerHead  : int array
+    CtrlTimerCount : int array
+    CtrlTimerTags  : int array array
+    CtrlTimerIdxs  : int array array
     // Per-incarnation TeardownLedgers (§7 stage 2)
     Ledgers        : TeardownLedger array
     LedgerHandles  : int array array
@@ -136,6 +141,8 @@ let rtCreateSystem (maxActors: int) (mailboxCap: int) (maxTimers: int) (bootEpoc
     let timerSeqs : int array array = Array.create maxActors empty
     let timerDeadlines : int<ms> array array = Array.create maxActors emptyMs
     let timerTags : int array array = Array.create maxActors empty
+    let ctrlTimerTags : int array array = Array.create maxActors empty
+    let ctrlTimerIdxs : int array array = Array.create maxActors empty
     let ledgerHandles : int array array = Array.create maxActors empty
     let ledgerReleased : int array array = Array.create maxActors empty
     let timerTables : TimerEdgeTable array = Array.create maxActors tt0
@@ -164,6 +171,8 @@ let rtCreateSystem (maxActors: int) (mailboxCap: int) (maxTimers: int) (bootEpoc
         timerSeqs.[i] <- Array.zeroCreate maxTimers
         timerDeadlines.[i] <- Array.zeroCreate maxTimers
         timerTags.[i] <- Array.zeroCreate maxTimers
+        ctrlTimerTags.[i] <- Array.zeroCreate maxTimers
+        ctrlTimerIdxs.[i] <- Array.zeroCreate maxTimers
         ledgerHandles.[i] <- Array.zeroCreate maxTimers
         ledgerReleased.[i] <- Array.zeroCreate maxTimers
         timerTables.[i] <- { tt0 with Slot = i }
@@ -181,6 +190,8 @@ let rtCreateSystem (maxActors: int) (mailboxCap: int) (maxTimers: int) (bootEpoc
       ReplyDeadline = Array.zeroCreate maxActors; ReplyValue = Array.zeroCreate maxActors
       TimerTables = timerTables; TimerStates = timerStates; TimerSeqs = timerSeqs
       TimerDeadlines = timerDeadlines; TimerTags = timerTags
+      CtrlTimerHead = Array.zeroCreate maxActors; CtrlTimerCount = Array.zeroCreate maxActors
+      CtrlTimerTags = ctrlTimerTags; CtrlTimerIdxs = ctrlTimerIdxs
       Ledgers = ledgers; LedgerHandles = ledgerHandles; LedgerReleased = ledgerReleased
       ReadySlots = Array.zeroCreate maxActors; Disp = Array.zeroCreate maxActors; Ready = Array.create 1 ring0
       TelCells = Array.create maxActors cell0; Telemetry = Array.create 1 tel0
@@ -236,7 +247,7 @@ let controlStep (sys: ActorSystemCarrier) (slot: int) (ev: ControlEvent) : unit 
              && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
              && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
              && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-             && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
              && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
              && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
              && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -268,7 +279,7 @@ let enqueueSlot (sys: ActorSystemCarrier) (slot: int) : EnqueueOutcome =
              && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
              && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
              && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-             && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
              && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
              && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
              && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -305,7 +316,7 @@ let pushEnvelope (sys: ActorSystemCarrier) (slot: int) (tag: int) (payload: int)
              && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
              && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
              && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-             && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
              && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
              && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
              && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -365,7 +376,7 @@ let popEnvelope (sys: ActorSystemCarrier) (slot: int) : bool =
              && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
              && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
              && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-             && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
              && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
              && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
              && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -393,6 +404,88 @@ let popEnvelope (sys: ActorSystemCarrier) (slot: int) : bool =
             sys.Pools.[slot] <- freeSlabBeforeReturnCredit p
             true
         else false
+    else false
+
+/// Enqueues an expired timer delivery `(tag, timerIdx)` onto `slot`'s control-plane timer ring,
+/// outside `EnvelopePool`, so timer expiry is immune to data-plane mailbox saturation.
+let pushCtrlTimer (sys: ActorSystemCarrier) (slot: int) (tag: int) (timerIdx: int) : bool =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (0 <= slot && slot < sys.MaxActors)
+    if sys.CtrlTimerTags.[slot].Length = sys.MaxTimers && sys.CtrlTimerIdxs.[slot].Length = sys.MaxTimers
+       && 0 <= sys.CtrlTimerCount.[slot] && sys.CtrlTimerCount.[slot] < sys.MaxTimers
+       && 0 <= sys.CtrlTimerHead.[slot] && sys.CtrlTimerHead.[slot] < sys.MaxTimers then
+        let raw = sys.CtrlTimerHead.[slot] + sys.CtrlTimerCount.[slot]
+        let idx = if raw >= sys.MaxTimers then raw - sys.MaxTimers else raw
+        if 0 <= idx && idx < sys.MaxTimers then
+            sys.CtrlTimerTags.[slot].[idx] <- tag
+            sys.CtrlTimerIdxs.[slot].[idx] <- timerIdx
+            sys.CtrlTimerCount.[slot] <- sys.CtrlTimerCount.[slot] + 1
+            true
+        else false
+    else false
+
+/// Consumes `slot`'s head control-plane timer delivery into `CurMsg` without touching `EnvelopePool`.
+let popCtrlTimer (sys: ActorSystemCarrier) (slot: int) : bool =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (0 <= slot && slot < sys.MaxActors)
+    if sys.CtrlTimerTags.[slot].Length = sys.MaxTimers && sys.CtrlTimerIdxs.[slot].Length = sys.MaxTimers
+       && 1 <= sys.CtrlTimerCount.[slot] && sys.CtrlTimerCount.[slot] <= sys.MaxTimers
+       && 0 <= sys.CtrlTimerHead.[slot] && sys.CtrlTimerHead.[slot] < sys.MaxTimers then
+        let h = sys.CtrlTimerHead.[slot]
+        sys.CurMsg.[CUR_TAG] <- sys.CtrlTimerTags.[slot].[h]
+        sys.CurMsg.[CUR_PAYLOAD] <- sys.CtrlTimerIdxs.[slot].[h]
+        sys.CurMsg.[CUR_CALLER_SLOT] <- NO_CALLER
+        sys.CurMsg.[CUR_CALLER_GEN] <- 0
+        sys.CurMsg.[CUR_CALLER_SEQ] <- 0
+        sys.CtrlTimerHead.[slot] <- (if h + 1 = sys.MaxTimers then 0 else h + 1)
+        sys.CtrlTimerCount.[slot] <- sys.CtrlTimerCount.[slot] - 1
+        true
     else false
 
 /// Writes a synthetic (non-envelope) current message.
@@ -424,7 +517,7 @@ let resumeCaller (sys: ActorSystemCarrier) (caller: int) : bool =
              && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
              && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
              && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-             && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
              && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
              && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
              && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -459,7 +552,7 @@ let rebindIncarnation (sys: ActorSystemCarrier) (slot: int) : unit =
              && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
              && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
              && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-             && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
              && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
              && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
              && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -493,6 +586,8 @@ let rebindIncarnation (sys: ActorSystemCarrier) (slot: int) : unit =
         sys.Pools.[slot] <- p
         sys.MsgHead.[slot] <- 0
         sys.MsgCount.[slot] <- 0
+        sys.CtrlTimerHead.[slot] <- 0
+        sys.CtrlTimerCount.[slot] <- 0
         resetCutClaimAt slot sys.CutClaim
         sys.SuspendedState.[slot] <- NotSuspended
         sys.SuspendedCut.[slot] <- NO_CALLER
@@ -520,7 +615,7 @@ let stageOneCut (sys: ActorSystemCarrier) (slot: int) : unit =
              && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
              && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
              && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-             && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
              && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
              && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
              && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -558,7 +653,7 @@ let stageTwoQuiesce (sys: ActorSystemCarrier) (slot: int) (fault: RpcFault) : un
              && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
              && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
              && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-             && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
              && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
              && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
              && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -590,6 +685,8 @@ let stageTwoQuiesce (sys: ActorSystemCarrier) (slot: int) (fault: RpcFault) : un
             sys.Pools.[slot] <- drainQuarantinedPool p
         sys.MsgHead.[slot] <- 0
         sys.MsgCount.[slot] <- 0
+        sys.CtrlTimerHead.[slot] <- 0
+        sys.CtrlTimerCount.[slot] <- 0
         if sys.TimerStates.[slot].Length = sys.MaxTimers && sys.TimerSeqs.[slot].Length = sys.MaxTimers then
             let port : PlatformAsyncPort = { Adapter = AdapterIoUring; BootEpoch = sys.BootEpoch; Slot = slot; Gen = gen
                                              Capacity = sys.MaxTimers }
@@ -637,7 +734,7 @@ let crashSlot (sys: ActorSystemCarrier) (slot: int) (fault: RpcFault) : bool =
              && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
              && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
              && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-             && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
              && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
              && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
              && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -674,7 +771,7 @@ let activateRestarted (sys: ActorSystemCarrier) : int =
              && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
              && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
              && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-             && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
              && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
              && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
              && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -750,7 +847,7 @@ let rtSpawnSlot (sys: ActorSystemCarrier) (initialState: int) : Result<ActorRef<
        && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
        && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
        && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-       && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
        && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
        && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
        && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -807,7 +904,7 @@ let rtTellSlot (sys: ActorSystemCarrier) (target: ActorRef<int>) (msgTag: int) (
        && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
        && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
        && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-       && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
        && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
        && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
        && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -849,7 +946,7 @@ let rtSendWithToken (sys: ActorSystemCarrier) (tok: IncarnationToken) (msgTag: i
        && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
        && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
        && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-       && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
        && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
        && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
        && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -895,7 +992,7 @@ let rtBeginPostAndReply (sys: ActorSystemCarrier) (target: ActorRef<int>) (reqPa
        && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
        && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
        && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-       && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
        && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
        && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
        && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -958,7 +1055,7 @@ let rtCompleteReply (sys: ActorSystemCarrier) (callerSlot: int) (callerEpoch: in
        && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
        && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
        && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-       && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
        && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
        && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
        && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -1005,7 +1102,7 @@ let rtPollReply (sys: ActorSystemCarrier) (callerSlot: int) (seq: int) : Result<
        && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
        && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
        && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-       && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
        && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
        && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
        && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -1054,7 +1151,7 @@ let rtArmTimer (sys: ActorSystemCarrier) (delayMs: int<ms>) (tag: int) : Result<
        && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
        && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
        && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-       && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
        && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
        && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
        && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -1123,7 +1220,7 @@ let rtCancelTimer (sys: ActorSystemCarrier) (timerIdx: int) : CancelResult =
        && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
        && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
        && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-       && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
        && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
        && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
        && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -1180,7 +1277,7 @@ let fireSlotTimers (sys: ActorSystemCarrier) (slot: int) (now: int<ms>) : int =
              && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
              && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
              && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-             && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
              && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
              && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
              && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -1214,7 +1311,7 @@ let fireSlotTimers (sys: ActorSystemCarrier) (slot: int) (now: int<ms>) : int =
                     sys.TimerTables.[slot] <- timerStepTable f
                     controlStep sys slot EvOnComplete
                     if f.Delivered then
-                        if pushEnvelope sys slot sys.TimerTags.[slot].[i] i NO_CALLER 0 0 then
+                        if pushCtrlTimer sys slot sys.TimerTags.[slot].[i] i then
                             let _ = enqueueSlot sys slot
                     if 0 <= sys.TimerSeqs.[slot].[i] && sys.TimerSeqs.[slot].[i] <= MAX_OP_SEQ then
                         let _ = recycleTimerSlot i sys.TimerStates.[slot] sys.TimerSeqs.[slot] sys.TimerDeadlines.[slot]
@@ -1242,7 +1339,7 @@ let timeoutSlotReply (sys: ActorSystemCarrier) (caller: int) (now: int<ms>) : in
              && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
              && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
              && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-             && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
              && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
              && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
              && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -1285,7 +1382,7 @@ let advanceClockCore (sys: ActorSystemCarrier) (deltaMs: int<ms>) : int =
              && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
              && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
              && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-             && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
              && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
              && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
              && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -1334,7 +1431,7 @@ let rtAdvanceClock (sys: ActorSystemCarrier) (deltaMs: int<ms>) : int =
        && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
        && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
        && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-       && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
        && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
        && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
        && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -1362,7 +1459,7 @@ let superviseAfterCrash (sys: ActorSystemCarrier) (slot: int) (strategy: Restart
              && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
              && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
              && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-             && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
              && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
              && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
              && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -1445,7 +1542,7 @@ let rtCrashAndSupervise (sys: ActorSystemCarrier) (slot: int) (strategy: Restart
        && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
        && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
        && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-       && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
        && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
        && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
        && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -1484,7 +1581,7 @@ let dispatchCore (sys: ActorSystemCarrier) : int =
              && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
              && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
              && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-             && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
              && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
              && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
              && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -1511,6 +1608,7 @@ let dispatchCore (sys: ActorSystemCarrier) : int =
                 if 0 <= tc && tc < MAX_COUNTER then sys.TurnCount.[0] <- tc + 1
                 if suspendStateRank sys.SuspendedState.[d.Actor] = 2 then setCurMsg sys RESUME_TAG
                 elif suspendStateRank sys.SuspendedState.[d.Actor] = 1 then setCurMsg sys NO_MESSAGE_TAG
+                elif popCtrlTimer sys d.Actor then ()
                 elif popEnvelope sys d.Actor then ()
                 else setCurMsg sys NO_MESSAGE_TAG
                 budget <- 0
@@ -1539,7 +1637,7 @@ let rtDispatchNext (sys: ActorSystemCarrier) : int =
        && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
        && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
        && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-       && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
        && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
        && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
        && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -1570,7 +1668,7 @@ let rtEndTurn (sys: ActorSystemCarrier) (slot: int) (hasMoreWork: bool) : bool =
        && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
        && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
        && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
-       && sys.TimerTags.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
        && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
        && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
        && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
@@ -1583,7 +1681,7 @@ let rtEndTurn (sys: ActorSystemCarrier) (slot: int) (hasMoreWork: bool) : bool =
             if r.Capacity = sys.MaxActors && r.Capacity <= MAX_RING_CAPACITY && 0 <= r.Head && r.Head < r.Capacity
                && 0 <= r.Count && r.Count <= r.Capacity then
                 let sus = suspendStateRank sys.SuspendedState.[slot]
-                let stillReady = sus <> 1 && (hasMoreWork || sys.MsgCount.[slot] >= 1 || sus = 2)
+                let stillReady = sus <> 1 && (hasMoreWork || sys.CtrlTimerCount.[slot] >= 1 || sys.MsgCount.[slot] >= 1 || sus = 2)
                 let t = completeTurn slot stillReady sys.SlotStates sys.ReadySlots sys.Disp r
                 sys.Ready.[0] <- { Capacity = t.Capacity; Head = t.Head; Count = t.Count }
                 if t.Ended then
@@ -1630,10 +1728,11 @@ let rtSuspendRank (sys: ActorSystemCarrier) (slot: int) : int =
     ensure fun r -> -1 <= r && r <= 2
     if 0 <= slot && slot < sys.SuspendedState.Length then suspendStateRank sys.SuspendedState.[slot] else -1
 
-/// Number of envelopes queued for `slot`, or `-1` outside the domain.
+/// Number of envelopes and control-plane timer deliveries queued for `slot`, or `-1` outside the domain.
 let rtQueuedOf (sys: ActorSystemCarrier) (slot: int) : int =
     ensure fun n -> -1 <= n
-    if 0 <= slot && slot < sys.MsgCount.Length then
-        let n = sys.MsgCount.[slot]
-        if n >= 0 then n else -1
+    if 0 <= slot && slot < sys.MsgCount.Length && slot < sys.CtrlTimerCount.Length then
+        let m = sys.MsgCount.[slot]
+        let c = sys.CtrlTimerCount.[slot]
+        if m >= 0 && m <= RT_MAX_DIM && c >= 0 && c <= RT_MAX_DIM then m + c else -1
     else -1
