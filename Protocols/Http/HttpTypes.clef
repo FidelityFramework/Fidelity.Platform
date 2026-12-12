@@ -1,0 +1,87 @@
+///{ Pure, environment-neutral HTTP/1.1 protocol types and backend-neutral TLS policy types.
+     Zero OS, socket, or OpenSSL dependencies (Fidelity.Platform #27, Protocols/ tier).
+}///
+module Fidelity.Platform.Http.Types
+
+type HttpMethod =
+    | Get
+    | Post
+    | Put
+    | Patch
+    | Delete
+    | Head
+
+type HttpHeader = {
+    Name: string
+    Value: string
+}
+
+type MultipartPart = {
+    FieldName: string
+    FileName: option<string>
+    ContentType: option<string>
+    Data: int array
+}
+
+/// Request payload representation: either a byte buffer or an unbuffered multipart part list
+/// streamed incrementally by the transport with precomputed Content-Length.
+type HttpBody =
+    | BytesBody of int array
+    | MultipartBody of string * MultipartPart array
+
+/// Backend-neutral TLS certificate verification policy (shared across OpenSSL and future native TLS 1.3 backends).
+type TlsVerifyMode =
+    | VerifySystemCa
+    | VerifyPinnedCaFile of string
+
+type HttpRequest = {
+    Method: HttpMethod
+    UseTls: bool
+    Host: string
+    Port: int
+    Path: string
+    Headers: HttpHeader array
+    Body: HttpBody
+    TimeoutMs: int
+    MaxResponseBytes: int
+}
+
+type HttpResponse = {
+    StatusCode: int
+    Headers: HttpHeader array
+    Body: int array
+    RetryAfterSeconds: int
+}
+
+type PollInterest =
+    | PollNone = 0
+    | PollRead = 1
+    | PollWrite = 2
+    | PollReadWrite = 3
+
+type HttpError =
+    | InvalidRequest of string
+    | DnsFailed of int
+    | ConnectFailed of int
+    | TlsInitFailed of string
+    | TlsVerifyFailed of int
+    | TlsHostnameMismatch of int
+    | TlsHandshakeFailed of int
+    | TlsIoFailed of int
+    | DeadlineExceeded
+    | PeerReset
+    | ProtocolError of string
+    | TruncatedChunkedBody
+    | DecompressionFailed of string
+    | ResponseTooLarge
+    | Cancelled
+
+type HttpFramingState =
+    | FramingIncomplete
+    | FramingComplete
+    | FramingInvalid of HttpError
+
+type HttpPollEvent =
+    | InProgress
+    | Completed of HttpResponse
+    | Failed of HttpError

@@ -1,0 +1,836 @@
+///{ Layer 0 non-blocking HTTP/1.1 + TLS transport over Linux x86_64 POSIX sockets and the
+     swappable TlsTransport seam (Fidelity.Platform #27, Option A2).
+     - Sockets created with SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC (zero fcntl usage).
+     - SIGPIPE masked via sigprocmask(SIG_BLOCK) before any write.
+     - Note: hostname resolution via POSIX getaddrinfo(3) is synchronous (POSIX provides no
+       per-call timeout parameter; resolution is bounded by OS resolver policy in /etc/resolv.conf)
+       and runs separately from the post-DNS socket I/O deadline (numeric IPv4 bypasses DNS via inet_pton).
+     - Incremental request streaming: writes request head, then streams BytesBody or MultipartBody
+       parts one segment at a time with zero monolithic body buffering.
+     - Framing-driven response completion: completes immediately when Content-Length, chunked
+       terminating 0-chunk, or no-body (HEAD/204/304) framing completes, without awaiting EOF.
+     - Integrates SSL_ERROR_WANT_READ / SSL_ERROR_WANT_WRITE directly into caller multi-fd poll(2)
+       loops with zero threads and zero C-to-Clef callbacks.
+}///
+module Fidelity.Platform.Http.Linux.HttpTransport
+
+open Fidelity.Platform.Http.Types
+open Fidelity.Platform.Http.Codec
+open Fidelity.Platform.Http.PosixNet
+open Fidelity.Platform.Http.Linux.TlsTransport
+
+let literal HTTP_PHASE_CONNECTING = 0
+let literal HTTP_PHASE_TLS_HANDSHAKE = 1
+let literal HTTP_PHASE_SENDING = 2
+let literal HTTP_PHASE_READING = 3
+let literal HTTP_PHASE_DONE = 4
+
+let literal SEND_STAGE_HEAD = 0
+let literal SEND_STAGE_BYTES_BODY = 1
+let literal SEND_STAGE_MP_PART_HDR = 2
+let literal SEND_STAGE_MP_PART_DATA = 3
+let literal SEND_STAGE_MP_PART_CRLF = 4
+let literal SEND_STAGE_MP_CLOSING = 5
+let literal SEND_STAGE_COMPLETE = 6
+
+signature
+    type HttpExchange
+
+    /// Monotonic clock in milliseconds (CLOCK_MONOTONIC).
+    val monotonicNowMs () : int
+
+    /// Pack a Linux x86_64 `struct pollfd` (`int fd; short events; short revents=0;`) into one 64-bit slot.
+    val packPollFd (fd: int) (events: int) : int
+
+    /// Extract the 16-bit `revents` field from a packed 64-bit `struct pollfd` slot.
+    val pollFdRevents (entry: int) : int
+
+    /// Submit a non-blocking HTTP/1.1 (optionally TLS) request and return an opaque HttpExchange
+    /// ready to be driven by any caller's multi-fd poll(2) loop.
+    val submitRequest (req: HttpRequest) (verifyMode: TlsVerifyMode) : Result<HttpExchange, HttpError>
+
+    /// Socket file descriptor owned by `ex` (`-1` once closed/cancelled).
+    val fd (ex: HttpExchange) : int
+
+    /// Current poll(2) readiness interest required by `ex` (PollRead / PollWrite / PollNone).
+    val pollInterest (ex: HttpExchange) : PollInterest
+
+    /// Remaining milliseconds until `ex`'s monotonic deadline (`0` if expired).
+    val remainingTimeoutMs (ex: HttpExchange) : int
+
+    /// Diagnostic count of SSL_ERROR_WANT_READ turns observed on `ex`.
+    val wantReadCount (ex: HttpExchange) : int
+
+    /// Diagnostic count of SSL_ERROR_WANT_WRITE turns observed on `ex`.
+    val wantWriteCount (ex: HttpExchange) : int
+
+    /// Total wire bytes written so far on `ex` (across request head and body/multipart segments).
+    val bytesSent (ex: HttpExchange) : int
+
+    /// True if `ex` terminated with a transport failure specifically during the sending phase.
+    val failedDuringSend (ex: HttpExchange) : bool
+
+    /// Advance `ex` non-blockingly after poll(2) reports `revents` (or timeout).
+    val pollEvents (ex: HttpExchange) (revents: int) : HttpPollEvent
+
+    /// Idempotent deterministic cleanup: closes TlsSession, TlsContext, and socket fd at most once.
+    val cancelRequest (ex: HttpExchange) : unit
+
+    /// Convenience single-request poll(2) runner built strictly on submitRequest/pollEvents/cancelRequest.
+    val executeBlocking (req: HttpRequest) (verifyMode: TlsVerifyMode) : Result<HttpResponse, HttpError>
+end
+module HttpTransport =
+    type HttpExchange = {
+        Req: HttpRequest
+        VerifyMode: TlsVerifyMode
+        HeadBytes: int array
+        CrlfBytes: int array
+        MpBoundary: string
+        MpParts: MultipartPart array
+        MpClosing: int array
+        BodyBytes: int array
+        IsMultipart: bool
+        mutable SendStage: int
+        mutable SendOff: int
+        mutable PartIdx: int
+        mutable CurPartHdr: int array
+        mutable TotalBytesSent: int
+        mutable SendFailureObserved: bool
+        mutable EarlyReadWantsWrite: bool
+        mutable Fd: int
+        mutable Phase: int
+        mutable Interest: PollInterest
+        DeadlineMs: int
+        mutable TlsCtx: option<TlsContext>
+        mutable TlsSess: option<TlsSession>
+        ReadScratch: int array
+        mutable RespBuf: int array
+        mutable RespLen: int
+        MaxWireBytes: int
+        mutable WantReads: int
+        mutable WantWrites: int
+        mutable Closed: bool
+    }
+
+    let readLe32 (buf: int array) (off: int) : int =
+        (buf.[off] &&& 255)
+        ||| ((buf.[off + 1] &&& 255) <<< 8)
+        ||| ((buf.[off + 2] &&& 255) <<< 16)
+        ||| ((buf.[off + 3] &&& 255) <<< 24)
+
+    let readLe64 (buf: int array) (off: int) : int =
+        let lo = readLe32 buf off
+        let hi = readLe32 buf (off + 4)
+        lo ||| (hi <<< 32)
+
+    let writeLe16 (buf: int array) (off: int) (v: int) : unit =
+        buf.[off] <- v &&& 255
+        buf.[off + 1] <- (v >>> 8) &&& 255
+
+    let writeLe32 (buf: int array) (off: int) (v: int) : unit =
+        buf.[off] <- v &&& 255
+        buf.[off + 1] <- (v >>> 8) &&& 255
+        buf.[off + 2] <- (v >>> 16) &&& 255
+        buf.[off + 3] <- (v >>> 24) &&& 255
+
+    let packPollFd (fd: int) (events: int) : int =
+        (fd &&& 4294967295) ||| ((events &&& 65535) <<< 32)
+
+    let pollFdRevents (entry: int) : int =
+        (entry >>> 48) &&& 65535
+
+    let monotonicNowMs () : int =
+        let ts : int array = Array.zeroCreate 16
+        let _ = c_clock_gettime CLOCK_MONOTONIC ts
+        let sec = readLe64 ts 0
+        let nsec = readLe64 ts 8
+        sec * 1000 + (nsec / 1000000)
+
+    let cancelRequest (ex: HttpExchange) : unit =
+        if not ex.Closed then
+            ex.Closed <- true
+            ex.Phase <- HTTP_PHASE_DONE
+            ex.Interest <- PollInterest.PollNone
+            match ex.TlsSess with
+            | Some s ->
+                TlsTransport.closeSession s
+                ex.TlsSess <- None
+            | None -> ()
+            match ex.TlsCtx with
+            | Some c ->
+                TlsTransport.closeContext c
+                ex.TlsCtx <- None
+            | None -> ()
+            if ex.Fd >= 0 then
+                let _ = c_close ex.Fd
+                ex.Fd <- -1
+
+    let connectNumericIpv4 (fd: int) (ip4: int array) (port: int) : int =
+        let sa : int array = Array.zeroCreate 16
+        writeLe16 sa 0 AF_INET
+        let netPort = c_htons port
+        writeLe16 sa 2 netPort
+        sa.[4] <- ip4.[0]
+        sa.[5] <- ip4.[1]
+        sa.[6] <- ip4.[2]
+        sa.[7] <- ip4.[3]
+        c_connect fd sa 16
+
+    // Resolves `host:port` (numeric IPv4 via inet_pton; otherwise synchronous POSIX getaddrinfo)
+    // and initiates a non-blocking TCP connect on a SOCK_STREAM|SOCK_NONBLOCK|SOCK_CLOEXEC socket.
+    let openNonBlockingSocket (host: string) (port: int) : Result<int * bool, HttpError> =
+        let ip4 : int array = Array.zeroCreate 4
+        if c_inet_pton_ipv4 AF_INET host ip4 = 1 then
+            let sfd = c_socket AF_INET (SOCK_STREAM ||| SOCK_NONBLOCK ||| SOCK_CLOEXEC) 0
+            if sfd < 0 then
+                Error (ConnectFailed (TlsTransport.readErrno ()))
+            else
+                let cr = connectNumericIpv4 sfd ip4 port
+                if cr = 0 then
+                    Ok (sfd, true)
+                else
+                    let e = TlsTransport.readErrno ()
+                    if e = EINPROGRESS then
+                        Ok (sfd, false)
+                    else
+                        let _ = c_close sfd
+                        Error (ConnectFailed e)
+        else
+            // Synchronous POSIX getaddrinfo(3) — explicitly bounded separately from socket I/O deadlines.
+            let hints : int array = Array.zeroCreate 48
+            writeLe32 hints 4 AF_INET
+            writeLe32 hints 8 SOCK_STREAM
+            let dummyHandle = c_errno_location ()
+            let resSlot : CHandle<unit> array = Array.create 1 dummyHandle
+            let portStr = $"{port}"
+            let gai = c_getaddrinfo host portStr hints resSlot
+            if gai <> 0 then
+                Error (DnsFailed gai)
+            else
+                let aiHandle = resSlot.[0]
+                let aiBytes : int array = Array.zeroCreate 48
+                let _ = c_memcpy_handle aiBytes aiHandle 48
+                let aiFamily = readLe32 aiBytes 4
+                let aiProto = readLe32 aiBytes 12
+                let aiAddrlen = readLe32 aiBytes 16
+                if aiAddrlen <= 0 || aiAddrlen > 128 then
+                    c_freeaddrinfo aiHandle
+                    Error (DnsFailed (-3))
+                else
+                    let aiPtrs : CHandle<unit> array = Array.create 48 dummyHandle
+                    let _ = c_memcpy_ptrs aiPtrs aiHandle 48
+                    let saHandle = aiPtrs.[3]
+                    let sfd = c_socket aiFamily (SOCK_STREAM ||| SOCK_NONBLOCK ||| SOCK_CLOEXEC) aiProto
+                    if sfd < 0 then
+                        let e = TlsTransport.readErrno ()
+                        c_freeaddrinfo aiHandle
+                        Error (ConnectFailed e)
+                    else
+                        let cr = c_connect_handle sfd saHandle aiAddrlen
+                        let e = if cr <> 0 then TlsTransport.readErrno () else 0
+                        c_freeaddrinfo aiHandle
+                        if cr = 0 then
+                            Ok (sfd, true)
+                        elif e = EINPROGRESS then
+                            Ok (sfd, false)
+                        else
+                            let _ = c_close sfd
+                            Error (ConnectFailed e)
+
+    let initTlsOnConnectedSocket (ex: HttpExchange) : Result<unit, HttpError> =
+        match TlsTransport.createClientContext ex.VerifyMode with
+        | Error e -> Error e
+        | Ok ctx ->
+            ex.TlsCtx <- Some ctx
+            match TlsTransport.createClientSession ctx ex.Fd ex.Req.Host with
+            | Error e -> Error e
+            | Ok sess ->
+                ex.TlsSess <- Some sess
+                ex.Phase <- HTTP_PHASE_TLS_HANDSHAKE
+                ex.Interest <- PollInterest.PollWrite
+                Ok ()
+
+    let submitRequest (req: HttpRequest) (verifyMode: TlsVerifyMode) : Result<HttpExchange, HttpError> =
+        if req.TimeoutMs <= 0 || req.TimeoutMs > 86400000 then
+            Error (InvalidRequest "TimeoutMs must be in 1..86400000")
+        elif req.MaxResponseBytes <= 0 || req.MaxResponseBytes > 1073741824 then
+            Error (InvalidRequest "MaxResponseBytes must be in 1..1073741824")
+        else
+            match TlsTransport.maskSigpipe () with
+            | Error e -> Error (TlsInitFailed $"sigprocmask(SIGPIPE) failed: errno={e}")
+            | Ok () ->
+                match HttpCodec.serializeRequestHead req with
+                | Error e -> Error e
+                | Ok headBytes ->
+                    let closingRes : Result<bool * string * MultipartPart array * int array * int array, HttpError> =
+                        match req.Body with
+                        | BytesBody b ->
+                            Ok (false, "", Array.zeroCreate 0, Array.zeroCreate 0, b)
+                        | MultipartBody (boundary, parts) ->
+                            match HttpCodec.multipartClosingBoundary boundary with
+                            | Error e -> Error e
+                            | Ok closing ->
+                                // Snapshot part descriptors so caller mutation of `parts` array cannot drift Content-Length
+                                let snapParts : MultipartPart array = Array.create parts.Length { FieldName = ""; FileName = None; ContentType = None; Data = Array.zeroCreate 0 }
+                                let mutable pi = 0
+                                while pi < parts.Length do
+                                    snapParts.[pi] <- parts.[pi]
+                                    pi <- pi + 1
+                                Ok (true, boundary, snapParts, closing, Array.zeroCreate 0)
+                    match closingRes with
+                    | Error e -> Error e
+                    | Ok (isMp, mpBoundary, mpParts, mpClosing, bodyBytes) ->
+                        match openNonBlockingSocket req.Host req.Port with
+                        | Error e -> Error e
+                        | Ok (sfd, connectedNow) ->
+                            let deadline = monotonicNowMs () + req.TimeoutMs
+                            let maxWire = req.MaxResponseBytes + 65536
+                            let initCap = if maxWire < 4096 then maxWire else 4096
+                            let ex : HttpExchange = {
+                                Req = req
+                                VerifyMode = verifyMode
+                                HeadBytes = headBytes
+                                CrlfBytes = String.toBytes "\r\n"
+                                MpBoundary = mpBoundary
+                                MpParts = mpParts
+                                MpClosing = mpClosing
+                                BodyBytes = bodyBytes
+                                IsMultipart = isMp
+                                SendStage = SEND_STAGE_HEAD
+                                SendOff = 0
+                                PartIdx = 0
+                                CurPartHdr = Array.zeroCreate 0
+                                TotalBytesSent = 0
+                                SendFailureObserved = false
+                                EarlyReadWantsWrite = false
+                                Fd = sfd
+                                Phase = if connectedNow then (if req.UseTls then HTTP_PHASE_TLS_HANDSHAKE else HTTP_PHASE_SENDING) else HTTP_PHASE_CONNECTING
+                                Interest = PollInterest.PollWrite
+                                DeadlineMs = deadline
+                                TlsCtx = None
+                                TlsSess = None
+                                ReadScratch = Array.zeroCreate 8192
+                                RespBuf = Array.zeroCreate initCap
+                                RespLen = 0
+                                MaxWireBytes = maxWire
+                                WantReads = 0
+                                WantWrites = 0
+                                Closed = false
+                            }
+                            if connectedNow && req.UseTls then
+                                match initTlsOnConnectedSocket ex with
+                                | Error e ->
+                                    cancelRequest ex
+                                    Error e
+                                | Ok () -> Ok ex
+                            else
+                                Ok ex
+
+    let fd (ex: HttpExchange) : int = ex.Fd
+    let pollInterest (ex: HttpExchange) : PollInterest = ex.Interest
+    let wantReadCount (ex: HttpExchange) : int = ex.WantReads
+    let wantWriteCount (ex: HttpExchange) : int = ex.WantWrites
+    let bytesSent (ex: HttpExchange) : int = ex.TotalBytesSent
+    let failedDuringSend (ex: HttpExchange) : bool = ex.SendFailureObserved
+
+    let remainingTimeoutMs (ex: HttpExchange) : int =
+        let rem = ex.DeadlineMs - monotonicNowMs ()
+        if rem > 0 then rem else 0
+
+    let appendRespBytes (ex: HttpExchange) (src: int array) (n: int) : bool =
+        if ex.RespLen + n > ex.MaxWireBytes then
+            false
+        else
+            if ex.RespLen + n > ex.RespBuf.Length then
+                let mutable nextCap = if ex.RespBuf.Length > 0 then ex.RespBuf.Length else 4096
+                while nextCap < ex.RespLen + n do
+                    let d = nextCap * 2
+                    nextCap <- if d > ex.MaxWireBytes || d < nextCap then ex.MaxWireBytes else d
+                let nextArr : int array = Array.zeroCreate nextCap
+                let mutable ci = 0
+                while ci < ex.RespLen do
+                    nextArr.[ci] <- ex.RespBuf.[ci]
+                    ci <- ci + 1
+                ex.RespBuf <- nextArr
+            let mutable i = 0
+            while i < n do
+                ex.RespBuf.[ex.RespLen + i] <- src.[i] &&& 255
+                i <- i + 1
+            ex.RespLen <- ex.RespLen + n
+            true
+
+    let finishResponse (ex: HttpExchange) : HttpPollEvent =
+        let rawBuf = ex.RespBuf
+        let rawLen = ex.RespLen
+        let maxBody = ex.Req.MaxResponseBytes
+        let reqMethod = ex.Req.Method
+        cancelRequest ex
+        match HttpCodec.parseResponseForMethod reqMethod rawBuf rawLen maxBody with
+        | Error e -> Failed e
+        | Ok resp -> Completed resp
+
+    /// Advance incremental send stage to the next non-empty segment (zero monolithic body buffering).
+    let prepareNextSendSegment (ex: HttpExchange) : Result<option<int array>, HttpError> =
+        let mutable res : option<Result<option<int array>, HttpError>> = None
+        while (match res with | None -> true | Some _ -> false) do
+            if ex.SendStage = SEND_STAGE_HEAD then
+                if ex.SendOff < ex.HeadBytes.Length then
+                    res <- Some (Ok (Some ex.HeadBytes))
+                else
+                    ex.SendOff <- 0
+                    if ex.IsMultipart then
+                        ex.PartIdx <- 0
+                        if ex.MpParts.Length > 0 then
+                            match HttpCodec.multipartPartHeader ex.MpBoundary ex.MpParts.[0] with
+                            | Error e -> res <- Some (Error e)
+                            | Ok hdr ->
+                                ex.CurPartHdr <- hdr
+                                ex.SendStage <- SEND_STAGE_MP_PART_HDR
+                        else
+                            ex.SendStage <- SEND_STAGE_MP_CLOSING
+                    elif ex.BodyBytes.Length > 0 then
+                        ex.SendStage <- SEND_STAGE_BYTES_BODY
+                    else
+                        ex.SendStage <- SEND_STAGE_COMPLETE
+            elif ex.SendStage = SEND_STAGE_BYTES_BODY then
+                if ex.SendOff < ex.BodyBytes.Length then
+                    res <- Some (Ok (Some ex.BodyBytes))
+                else
+                    ex.SendOff <- 0
+                    ex.SendStage <- SEND_STAGE_COMPLETE
+            elif ex.SendStage = SEND_STAGE_MP_PART_HDR then
+                if ex.SendOff < ex.CurPartHdr.Length then
+                    res <- Some (Ok (Some ex.CurPartHdr))
+                else
+                    ex.SendOff <- 0
+                    if ex.MpParts.[ex.PartIdx].Data.Length > 0 then
+                        ex.SendStage <- SEND_STAGE_MP_PART_DATA
+                    else
+                        ex.SendStage <- SEND_STAGE_MP_PART_CRLF
+            elif ex.SendStage = SEND_STAGE_MP_PART_DATA then
+                let pData = ex.MpParts.[ex.PartIdx].Data
+                if ex.SendOff < pData.Length then
+                    res <- Some (Ok (Some pData))
+                else
+                    ex.SendOff <- 0
+                    ex.SendStage <- SEND_STAGE_MP_PART_CRLF
+            elif ex.SendStage = SEND_STAGE_MP_PART_CRLF then
+                if ex.SendOff < ex.CrlfBytes.Length then
+                    res <- Some (Ok (Some ex.CrlfBytes))
+                else
+                    ex.SendOff <- 0
+                    ex.PartIdx <- ex.PartIdx + 1
+                    if ex.PartIdx < ex.MpParts.Length then
+                        match HttpCodec.multipartPartHeader ex.MpBoundary ex.MpParts.[ex.PartIdx] with
+                        | Error e -> res <- Some (Error e)
+                        | Ok hdr ->
+                            ex.CurPartHdr <- hdr
+                            ex.SendStage <- SEND_STAGE_MP_PART_HDR
+                    else
+                        ex.SendStage <- SEND_STAGE_MP_CLOSING
+            elif ex.SendStage = SEND_STAGE_MP_CLOSING then
+                if ex.SendOff < ex.MpClosing.Length then
+                    res <- Some (Ok (Some ex.MpClosing))
+                else
+                    ex.SendOff <- 0
+                    ex.SendStage <- SEND_STAGE_COMPLETE
+            else
+                res <- Some (Ok None)
+        match res with
+        | Some r -> r
+        | None -> Ok None
+
+    let pollEvents (ex: HttpExchange) (revents: int) : HttpPollEvent =
+        if ex.Closed then
+            Failed Cancelled
+        elif monotonicNowMs () >= ex.DeadlineMs then
+            cancelRequest ex
+            Failed DeadlineExceeded
+        else
+            let mutable keepAdvancing = true
+            let mutable outcome : HttpPollEvent = InProgress
+
+            while keepAdvancing && not ex.Closed do
+                if monotonicNowMs () >= ex.DeadlineMs then
+                    cancelRequest ex
+                    outcome <- Failed DeadlineExceeded
+                    keepAdvancing <- false
+                elif ex.Phase = HTTP_PHASE_CONNECTING then
+                    if (revents &&& (POLLOUT ||| POLLERR ||| POLLHUP)) = 0 then
+                        ex.Interest <- PollInterest.PollWrite
+                        keepAdvancing <- false
+                    else
+                        let soErrBuf : int array = Array.zeroCreate 4
+                        let optLen : int array = Array.zeroCreate 4
+                        writeLe32 optLen 0 4
+                        let gr = c_getsockopt_so_error ex.Fd SOL_SOCKET SO_ERROR soErrBuf optLen
+                        if gr <> 0 then
+                            let e = TlsTransport.readErrno ()
+                            cancelRequest ex
+                            outcome <- Failed (ConnectFailed e)
+                            keepAdvancing <- false
+                        else
+                            let soErr = readLe32 soErrBuf 0
+                            if soErr <> 0 then
+                                cancelRequest ex
+                                outcome <- Failed (ConnectFailed soErr)
+                                keepAdvancing <- false
+                            elif ex.Req.UseTls then
+                                match initTlsOnConnectedSocket ex with
+                                | Error e ->
+                                    cancelRequest ex
+                                    outcome <- Failed e
+                                    keepAdvancing <- false
+                                | Ok () -> ()
+                            else
+                                ex.Phase <- HTTP_PHASE_SENDING
+                                ex.Interest <- PollInterest.PollWrite
+                elif ex.Phase = HTTP_PHASE_TLS_HANDSHAKE then
+                    match ex.TlsSess with
+                    | None ->
+                        cancelRequest ex
+                        outcome <- Failed (TlsInitFailed "missing TLS session during handshake")
+                        keepAdvancing <- false
+                    | Some sess ->
+                        match TlsTransport.stepHandshake sess with
+                        | TlsComplete ->
+                            ex.Phase <- HTTP_PHASE_SENDING
+                            ex.Interest <- PollInterest.PollWrite
+                        | TlsWantRead ->
+                            ex.WantReads <- ex.WantReads + 1
+                            ex.Interest <- PollInterest.PollRead
+                            keepAdvancing <- false
+                        | TlsWantWrite ->
+                            ex.WantWrites <- ex.WantWrites + 1
+                            ex.Interest <- PollInterest.PollWrite
+                            keepAdvancing <- false
+                        | TlsHostnameError vr ->
+                            cancelRequest ex
+                            outcome <- Failed (TlsHostnameMismatch vr)
+                            keepAdvancing <- false
+                        | TlsVerifyError vr ->
+                            cancelRequest ex
+                            outcome <- Failed (TlsVerifyFailed vr)
+                            keepAdvancing <- false
+                        | TlsFailed e ->
+                            cancelRequest ex
+                            outcome <- Failed (TlsHandshakeFailed e)
+                            keepAdvancing <- false
+                elif ex.Phase = HTTP_PHASE_SENDING then
+                    // Drain any early final server response (e.g. 429/413) arriving while upload is backpressured,
+                    // preserving pending TLS early-read WANT_WRITE across writable wakeups.
+                    let mutable earlyHandled = false
+                    if (ex.EarlyReadWantsWrite || (revents &&& POLLIN) <> 0) && ex.TotalBytesSent > 0 then
+                        let mutable readingEarly = true
+                        while readingEarly do
+                            if ex.Req.UseTls then
+                                match ex.TlsSess with
+                                | Some sess ->
+                                    match TlsTransport.readNonBlocking sess ex.ReadScratch ex.ReadScratch.Length with
+                                    | TlsBytes rn ->
+                                        ex.EarlyReadWantsWrite <- false
+                                        if not (appendRespBytes ex ex.ReadScratch rn) then
+                                            cancelRequest ex
+                                            outcome <- Failed ResponseTooLarge
+                                            keepAdvancing <- false
+                                            earlyHandled <- true
+                                            readingEarly <- false
+                                        else
+                                            match HttpCodec.checkResponseFraming ex.Req.Method ex.RespBuf ex.RespLen ex.Req.MaxResponseBytes with
+                                            | FramingComplete ->
+                                                outcome <- finishResponse ex
+                                                keepAdvancing <- false
+                                                earlyHandled <- true
+                                                readingEarly <- false
+                                            | FramingInvalid e ->
+                                                cancelRequest ex
+                                                outcome <- Failed e
+                                                keepAdvancing <- false
+                                                earlyHandled <- true
+                                                readingEarly <- false
+                                            | FramingIncomplete -> ()
+                                    | TlsIoWantRead ->
+                                        ex.EarlyReadWantsWrite <- false
+                                        readingEarly <- false
+                                    | TlsIoWantWrite ->
+                                        ex.EarlyReadWantsWrite <- true
+                                        ex.WantWrites <- ex.WantWrites + 1
+                                        ex.Interest <- PollInterest.PollWrite
+                                        keepAdvancing <- false
+                                        earlyHandled <- true
+                                        readingEarly <- false
+                                    | TlsEof ->
+                                        ex.EarlyReadWantsWrite <- false
+                                        // Authenticated TLS close_notify with buffered early response: finalize cleanly
+                                        // (handles close-delimited early 429/413 as well as length-delimited).
+                                        if ex.RespLen > 0 then
+                                            outcome <- finishResponse ex
+                                            keepAdvancing <- false
+                                            earlyHandled <- true
+                                        readingEarly <- false
+                                    | TlsIoPeerReset ->
+                                        ex.EarlyReadWantsWrite <- false
+                                        let earlyOk =
+                                            ex.RespLen > 0
+                                            && (match HttpCodec.checkResponseFraming ex.Req.Method ex.RespBuf ex.RespLen ex.Req.MaxResponseBytes with
+                                                | FramingComplete -> true
+                                                | _ -> false)
+                                        if earlyOk then
+                                            outcome <- finishResponse ex
+                                        else
+                                            ex.SendFailureObserved <- true
+                                            cancelRequest ex
+                                            outcome <- Failed PeerReset
+                                        keepAdvancing <- false
+                                        earlyHandled <- true
+                                        readingEarly <- false
+                                    | TlsIoError e ->
+                                        ex.EarlyReadWantsWrite <- false
+                                        ex.SendFailureObserved <- true
+                                        cancelRequest ex
+                                        outcome <- Failed (TlsIoFailed e)
+                                        keepAdvancing <- false
+                                        earlyHandled <- true
+                                        readingEarly <- false
+                                | None -> readingEarly <- false
+                            else
+                                let rn = c_read ex.Fd ex.ReadScratch ex.ReadScratch.Length
+                                if rn > 0 then
+                                    if not (appendRespBytes ex ex.ReadScratch rn) then
+                                        cancelRequest ex
+                                        outcome <- Failed ResponseTooLarge
+                                        keepAdvancing <- false
+                                        earlyHandled <- true
+                                        readingEarly <- false
+                                    else
+                                        match HttpCodec.checkResponseFraming ex.Req.Method ex.RespBuf ex.RespLen ex.Req.MaxResponseBytes with
+                                        | FramingComplete ->
+                                            outcome <- finishResponse ex
+                                            keepAdvancing <- false
+                                            earlyHandled <- true
+                                            readingEarly <- false
+                                        | FramingInvalid e ->
+                                            cancelRequest ex
+                                            outcome <- Failed e
+                                            keepAdvancing <- false
+                                            earlyHandled <- true
+                                            readingEarly <- false
+                                        | FramingIncomplete -> ()
+                                else
+                                    readingEarly <- false
+                    if not earlyHandled then
+                        match prepareNextSendSegment ex with
+                        | Error e ->
+                            ex.SendFailureObserved <- true
+                            cancelRequest ex
+                            outcome <- Failed e
+                            keepAdvancing <- false
+                        | Ok None ->
+                            ex.Phase <- HTTP_PHASE_READING
+                            ex.Interest <- PollInterest.PollRead
+                        | Ok (Some segBuf) ->
+                            let rem = segBuf.Length - ex.SendOff
+                            if ex.Req.UseTls then
+                                match ex.TlsSess with
+                                | None ->
+                                    ex.SendFailureObserved <- true
+                                    cancelRequest ex
+                                    outcome <- Failed (TlsIoFailed (-1))
+                                    keepAdvancing <- false
+                                | Some sess ->
+                                    match TlsTransport.writeNonBlocking sess segBuf ex.SendOff rem with
+                                    | TlsBytes n ->
+                                        ex.SendOff <- ex.SendOff + n
+                                        ex.TotalBytesSent <- ex.TotalBytesSent + n
+                                    | TlsIoWantRead ->
+                                        ex.WantReads <- ex.WantReads + 1
+                                        ex.Interest <- PollInterest.PollRead
+                                        keepAdvancing <- false
+                                    | TlsIoWantWrite ->
+                                        ex.WantWrites <- ex.WantWrites + 1
+                                        ex.Interest <- PollInterest.PollReadWrite
+                                        keepAdvancing <- false
+                                    | TlsIoPeerReset ->
+                                        // Never perform further SSL_read after SSL_ERROR_SYSCALL, and never accept a
+                                        // close-delimited/truncated prefix: only return Completed if framing is already complete.
+                                        let earlyComplete =
+                                            ex.RespLen > 0
+                                            && (match HttpCodec.checkResponseFraming ex.Req.Method ex.RespBuf ex.RespLen ex.Req.MaxResponseBytes with
+                                                | FramingComplete -> true
+                                                | _ -> false)
+                                        if earlyComplete then
+                                            outcome <- finishResponse ex
+                                        else
+                                            ex.SendFailureObserved <- true
+                                            cancelRequest ex
+                                            outcome <- Failed PeerReset
+                                        keepAdvancing <- false
+                                    | TlsIoError e ->
+                                        ex.SendFailureObserved <- true
+                                        cancelRequest ex
+                                        outcome <- Failed (TlsIoFailed e)
+                                        keepAdvancing <- false
+                                    | TlsEof ->
+                                        ex.SendFailureObserved <- true
+                                        cancelRequest ex
+                                        outcome <- Failed PeerReset
+                                        keepAdvancing <- false
+                            else
+                                let take = if rem <= ex.ReadScratch.Length then rem else ex.ReadScratch.Length
+                                let mutable i = 0
+                                while i < take do
+                                    ex.ReadScratch.[i] <- segBuf.[ex.SendOff + i]
+                                    i <- i + 1
+                                let n =
+                                    if take > 0 && take <= ex.ReadScratch.Length then c_write ex.Fd ex.ReadScratch take
+                                    else 0
+                                if n > 0 then
+                                    ex.SendOff <- ex.SendOff + n
+                                    ex.TotalBytesSent <- ex.TotalBytesSent + n
+                                else
+                                    let e = TlsTransport.readErrno ()
+                                    if e = EAGAIN || e = EWOULDBLOCK || e = EINTR then
+                                        ex.WantWrites <- ex.WantWrites + 1
+                                        ex.Interest <- PollInterest.PollReadWrite
+                                        keepAdvancing <- false
+                                    elif e = EPIPE || e = ECONNRESET then
+                                        ex.SendFailureObserved <- true
+                                        cancelRequest ex
+                                        outcome <- Failed PeerReset
+                                        keepAdvancing <- false
+                                    else
+                                        ex.SendFailureObserved <- true
+                                        cancelRequest ex
+                                        outcome <- Failed (TlsIoFailed e)
+                                        keepAdvancing <- false
+                elif ex.Phase = HTTP_PHASE_READING then
+                    if ex.Req.UseTls then
+                        match ex.TlsSess with
+                        | None ->
+                            cancelRequest ex
+                            outcome <- Failed (TlsIoFailed (-1))
+                            keepAdvancing <- false
+                        | Some sess ->
+                            match TlsTransport.readNonBlocking sess ex.ReadScratch ex.ReadScratch.Length with
+                            | TlsBytes n ->
+                                if not (appendRespBytes ex ex.ReadScratch n) then
+                                    cancelRequest ex
+                                    outcome <- Failed ResponseTooLarge
+                                    keepAdvancing <- false
+                                else
+                                    match HttpCodec.checkResponseFraming ex.Req.Method ex.RespBuf ex.RespLen ex.Req.MaxResponseBytes with
+                                    | FramingComplete ->
+                                        outcome <- finishResponse ex
+                                        keepAdvancing <- false
+                                    | FramingInvalid e ->
+                                        cancelRequest ex
+                                        outcome <- Failed e
+                                        keepAdvancing <- false
+                                    | FramingIncomplete -> ()
+                            | TlsIoWantRead ->
+                                ex.WantReads <- ex.WantReads + 1
+                                ex.Interest <- PollInterest.PollRead
+                                keepAdvancing <- false
+                            | TlsIoWantWrite ->
+                                ex.WantWrites <- ex.WantWrites + 1
+                                ex.Interest <- PollInterest.PollWrite
+                                keepAdvancing <- false
+                            | TlsEof ->
+                                outcome <- finishResponse ex
+                                keepAdvancing <- false
+                            | TlsIoPeerReset ->
+                                if ex.RespLen = 0 then
+                                    cancelRequest ex
+                                    outcome <- Failed PeerReset
+                                else
+                                    // Never silently accept EOF-delimited payload on TCP RST; only preserve specific protocol/chunk error
+                                    match finishResponse ex with
+                                    | Failed e -> outcome <- Failed e
+                                    | _ -> outcome <- Failed PeerReset
+                                keepAdvancing <- false
+                            | TlsIoError e ->
+                                cancelRequest ex
+                                outcome <- Failed (TlsIoFailed e)
+                                keepAdvancing <- false
+                    else
+                        let n = c_read ex.Fd ex.ReadScratch ex.ReadScratch.Length
+                        if n > 0 then
+                            if not (appendRespBytes ex ex.ReadScratch n) then
+                                cancelRequest ex
+                                outcome <- Failed ResponseTooLarge
+                                keepAdvancing <- false
+                            else
+                                match HttpCodec.checkResponseFraming ex.Req.Method ex.RespBuf ex.RespLen ex.Req.MaxResponseBytes with
+                                | FramingComplete ->
+                                    outcome <- finishResponse ex
+                                    keepAdvancing <- false
+                                | FramingInvalid e ->
+                                    cancelRequest ex
+                                    outcome <- Failed e
+                                    keepAdvancing <- false
+                                | FramingIncomplete -> ()
+                        elif n = 0 then
+                            outcome <- finishResponse ex
+                            keepAdvancing <- false
+                        else
+                            let e = TlsTransport.readErrno ()
+                            if e = EAGAIN || e = EWOULDBLOCK || e = EINTR then
+                                ex.WantReads <- ex.WantReads + 1
+                                ex.Interest <- PollInterest.PollRead
+                                keepAdvancing <- false
+                            elif e = ECONNRESET || e = EPIPE then
+                                cancelRequest ex
+                                outcome <- Failed PeerReset
+                                keepAdvancing <- false
+                            else
+                                cancelRequest ex
+                                outcome <- Failed (TlsIoFailed e)
+                                keepAdvancing <- false
+                else
+                    keepAdvancing <- false
+
+            outcome
+
+    let executeBlocking (req: HttpRequest) (verifyMode: TlsVerifyMode) : Result<HttpResponse, HttpError> =
+        match submitRequest req verifyMode with
+        | Error e -> Error e
+        | Ok ex ->
+            let pfd : int array = Array.zeroCreate 1
+            let mutable doneRes : option<Result<HttpResponse, HttpError>> = None
+            while (match doneRes with | None -> true | Some _ -> false) do
+                let ev0 = pollEvents ex 0
+                match ev0 with
+                | Completed r -> doneRes <- Some (Ok r)
+                | Failed e -> doneRes <- Some (Error e)
+                | InProgress ->
+                    let remMs = remainingTimeoutMs ex
+                    if remMs <= 0 then
+                        cancelRequest ex
+                        doneRes <- Some (Error DeadlineExceeded)
+                    else
+                        let evMask =
+                            match pollInterest ex with
+                            | PollInterest.PollRead -> POLLIN
+                            | PollInterest.PollWrite -> POLLOUT
+                            | PollInterest.PollReadWrite -> POLLIN ||| POLLOUT
+                            | _ -> 0
+                        pfd.[0] <- packPollFd (fd ex) evMask
+                        // Clamp poll(2) timeout strictly within signed 32-bit int range; monotonic deadline governs total wait.
+                        let pollWaitMs = if remMs > 60000 then 60000 else remMs
+                        let pr = c_poll pfd 1 pollWaitMs
+                        if pr < 0 then
+                            let e = TlsTransport.readErrno ()
+                            if e <> EINTR then
+                                cancelRequest ex
+                                doneRes <- Some (Error (TlsIoFailed e))
+                        else
+                            let rev = pollFdRevents pfd.[0]
+                            match pollEvents ex rev with
+                            | Completed r -> doneRes <- Some (Ok r)
+                            | Failed e -> doneRes <- Some (Error e)
+                            | InProgress -> ()
+            match doneRes with
+            | Some r -> r
+            | None ->
+                cancelRequest ex
+                Error Cancelled

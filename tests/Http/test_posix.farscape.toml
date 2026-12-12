@@ -1,0 +1,152 @@
+[library]
+module = "Fidelity.Platform.Tests.TestPosix"
+name = "c"
+target = "x86_64-unknown-linux-gnu"
+# Test-only loopback server & fault-injection harness POSIX bindings (never linked into production Fidelity.Platform.Http.Linux).
+defines = ["_POSIX_C_SOURCE=200809L"]
+headers = [
+  "sys/socket.h",
+  "netinet/in.h",
+  "signal.h",
+  "unistd.h",
+  "sys/wait.h",
+  "time.h"
+]
+constants = [
+  "SO_REUSEADDR",
+  "SO_LINGER",
+  "SO_RCVBUF",
+  "SO_SNDBUF",
+  "SHUT_RDWR",
+  "SIG_UNBLOCK"
+]
+functions = [
+  "bind",
+  "listen",
+  "accept",
+  "setsockopt",
+  "getsockname",
+  "shutdown",
+  "pipe",
+  "fork",
+  "waitpid",
+  "_exit",
+  "nanosleep",
+  "ntohs",
+  "sigpending",
+  "sigismember"
+]
+
+[functions.bind]
+clef_name = "c_bind"
+
+[functions.bind.params.__addr]
+by_ref = "ReadOnly"
+abi = "Uint8"
+counted_by = "__len"
+clef_type = "int array"
+
+[functions.listen]
+clef_name = "c_listen"
+
+[functions.accept]
+clef_name = "c_accept"
+
+[functions.accept.params.__addr]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 16
+clef_type = "int array"
+
+[functions.accept.params.__addr_len]
+by_ref = "ReadWrite"
+abi = "Uint8"
+min_length = 4
+clef_type = "int array"
+
+[functions.setsockopt]
+clef_name = "c_setsockopt"
+
+[functions.setsockopt.params.__optval]
+by_ref = "ReadOnly"
+abi = "Uint8"
+counted_by = "__optlen"
+clef_type = "int array"
+
+[functions.getsockname]
+clef_name = "c_getsockname"
+
+[functions.getsockname.params.__addr]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 16
+clef_type = "int array"
+
+[functions.getsockname.params.__len]
+by_ref = "ReadWrite"
+abi = "Uint8"
+min_length = 4
+clef_type = "int array"
+
+[functions.shutdown]
+clef_name = "c_shutdown"
+
+[functions.pipe]
+clef_name = "c_pipe"
+
+[functions.pipe.params.__pipedes]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 8
+clef_type = "int array"
+
+[functions.fork]
+clef_name = "c_fork"
+
+[functions.waitpid]
+clef_name = "c_waitpid"
+
+[functions.waitpid.params.__stat_loc]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 4
+clef_type = "int array"
+
+[functions._exit]
+clef_name = "c_exit"
+
+[functions.nanosleep]
+clef_name = "c_nanosleep"
+
+[functions.nanosleep.params.__requested_time]
+by_ref = "ReadOnly"
+abi = "Uint8"
+min_length = 16
+clef_type = "int array"
+
+[functions.nanosleep.params.__remaining]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 16
+clef_type = "int array"
+
+[functions.ntohs]
+clef_name = "c_ntohs"
+
+[functions.sigpending]
+clef_name = "c_sigpending"
+
+[functions.sigpending.params.__set]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 128
+clef_type = "int array"
+
+[functions.sigismember]
+clef_name = "c_sigismember"
+
+[functions.sigismember.params.__set]
+by_ref = "ReadOnly"
+abi = "Uint8"
+min_length = 128
+clef_type = "int array"

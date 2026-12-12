@@ -1,0 +1,275 @@
+///{ Backend-neutral TLS client transport seam backed by Farscape-generated non-variadic
+     OpenSSL 4.1.1 bindings (Fidelity.Platform #27, Farscape #237).
+     Swappable to a future Clef-native TLS 1.3 backend without touching HttpTransport,
+     Protocols/Http/, Fidelity.CloudEdge, or ClefCloudCLI.
+     Zero project-authored C shims, zero C-to-Clef callbacks, CCS8461-opaque handles.
+}///
+module Fidelity.Platform.Http.Linux.TlsTransport
+
+open Fidelity.Platform.Http.Types
+open Fidelity.Platform.Http.PosixNet
+open Farscape.Generated.Libssl
+
+/// OpenSSL X509_V_ERR_HOSTNAME_MISMATCH (<openssl/x509_vfy.h:532>)
+let literal X509_V_ERR_HOSTNAME_MISMATCH = 62
+
+type TlsStep =
+    | TlsComplete
+    | TlsWantRead
+    | TlsWantWrite
+    | TlsVerifyError of int
+    | TlsHostnameError of int
+    | TlsFailed of int
+
+type TlsIoResult =
+    | TlsBytes of int
+    | TlsEof
+    | TlsIoWantRead
+    | TlsIoWantWrite
+    | TlsIoPeerReset
+    | TlsIoError of int
+
+signature
+    type TlsContext
+    type TlsSession
+
+    /// Mask SIGPIPE for the current thread/process via POSIX sigprocmask(SIG_BLOCK)
+    /// so TCP resets during SSL_write return EPIPE instead of killing the process.
+    val maskSigpipe () : Result<unit, int>
+
+    /// Read current thread-local POSIX errno safely (4-byte copy via Farscape memcpy).
+    val readErrno () : int
+
+    /// Create a TLS client context enforcing SSL_VERIFY_PEER (callback = None),
+    /// minimum TLS 1.2, partial writes, moving write buffers, and system or pinned CA store.
+    val createClientContext (verifyMode: TlsVerifyMode) : Result<TlsContext, HttpError>
+
+    /// Attach a non-blocking connected socket fd to a new TLS client session with
+    /// SNI (SSL_ctrl_str with require_eq) and hostname verification (SSL_set1_dnsname).
+    val createClientSession (ctx: TlsContext) (fd: int) (serverName: string) : Result<TlsSession, HttpError>
+
+    /// Advance the non-blocking TLS handshake one step, asserting SSL_get_verify_result == X509_V_OK
+    /// before ever returning TlsComplete.
+    val stepHandshake (sess: TlsSession) : TlsStep
+
+    /// Non-blocking TLS read into `buf.[0 .. maxLen-1]`.
+    val readNonBlocking (sess: TlsSession) (buf: int array) (maxLen: int) : TlsIoResult
+
+    /// Non-blocking TLS write from `buf.[off .. off+len-1]`.
+    val writeNonBlocking (sess: TlsSession) (buf: int array) (off: int) (len: int) : TlsIoResult
+
+    /// Idempotent deterministic SSL_shutdown + SSL_free (releases SSL* at most once).
+    val closeSession (sess: TlsSession) : unit
+
+    /// Idempotent deterministic SSL_CTX_free (releases SSL_CTX* at most once).
+    val closeContext (ctx: TlsContext) : unit
+
+    /// Diagnostic count of currently live (unreleased) TlsSession handles.
+    val liveSessionCount () : int
+
+    /// Diagnostic count of currently live (unreleased) TlsContext handles.
+    val liveContextCount () : int
+end
+module TlsTransport =
+    let liveCounts : int array = Array.zeroCreate 2
+    let errnoScratch : int array = Array.zeroCreate 4
+
+    let liveSessionCount () : int = liveCounts.[0]
+    let liveContextCount () : int = liveCounts.[1]
+
+    /// Drain any stale thread-local OpenSSL error queue entries before SSL I/O so
+    /// SSL_get_error reflects only the immediately preceding SSL call (multi-exchange safe).
+    let drainErrQueue () : unit =
+        while ERR_get_error () <> 0 do ()
+    type TlsContext = {
+        Ctx: CHandle<SslCtx>
+        mutable Closed: bool
+    }
+
+    type TlsSession = {
+        Ssl: CHandle<Ssl>
+        WriteScratch: int array
+        mutable FatalIo: bool
+        mutable Closed: bool
+    }
+
+    let readErrno () : int =
+        let p = c_errno_location ()
+        if errnoScratch.Length >= 4 then
+            let _ = c_memcpy_handle errnoScratch p 4
+            (errnoScratch.[0] &&& 255)
+            ||| ((errnoScratch.[1] &&& 255) <<< 8)
+            ||| ((errnoScratch.[2] &&& 255) <<< 16)
+            ||| ((errnoScratch.[3] &&& 255) <<< 24)
+        else
+            0
+
+    let maskSigpipe () : Result<unit, int> =
+        let mask : int array = Array.zeroCreate 128
+        let oldMask : int array = Array.zeroCreate 128
+        if c_sigemptyset mask <> 0 then
+            Error (readErrno ())
+        elif c_sigaddset mask SIGPIPE <> 0 then
+            Error (readErrno ())
+        elif c_sigprocmask SIG_BLOCK mask oldMask <> 0 then
+            Error (readErrno ())
+        else
+            Ok ()
+
+    let createClientContext (verifyMode: TlsVerifyMode) : Result<TlsContext, HttpError> =
+        let meth = TLS_client_method ()
+        match SSL_CTX_new meth with
+        | None -> Error (TlsInitFailed "SSL_CTX_new returned NULL")
+        | Some ctx ->
+            // Enforce peer certificate verification with zero C-to-Clef callbacks (callback = None -> NULL)
+            SSL_CTX_set_verify ctx SSL_VERIFY_PEER None
+            let minOk = SSL_CTX_ctrl ctx SSL_CTRL_SET_MIN_PROTO_VERSION TLS1_2_VERSION None
+            let modeFlags = SSL_MODE_ENABLE_PARTIAL_WRITE ||| SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER
+            let modeRes = SSL_CTX_ctrl ctx SSL_CTRL_MODE modeFlags None
+            let trustOk =
+                match verifyMode with
+                | VerifySystemCa -> SSL_CTX_set_default_verify_paths ctx
+                | VerifyPinnedCaFile caPemPath -> SSL_CTX_load_verify_locations ctx caPemPath None
+            if minOk <> 1 then
+                SSL_CTX_free ctx
+                Error (TlsInitFailed "SSL_CTX_ctrl(SET_MIN_PROTO_VERSION=TLS1.2) failed")
+            elif (modeRes &&& modeFlags) <> modeFlags then
+                SSL_CTX_free ctx
+                Error (TlsInitFailed "SSL_CTX_ctrl(SSL_CTRL_MODE) failed to enable partial/moving writes")
+            elif trustOk <> 1 then
+                SSL_CTX_free ctx
+                Error (TlsInitFailed "CA trust store initialization failed")
+            else
+                liveCounts.[1] <- liveCounts.[1] + 1
+                Ok { Ctx = ctx; Closed = false }
+
+    let createClientSession (ctx: TlsContext) (fd: int) (serverName: string) : Result<TlsSession, HttpError> =
+        if ctx.Closed then
+            Error (TlsInitFailed "TlsContext already closed")
+        elif fd < 0 then
+            Error (TlsInitFailed "invalid socket fd")
+        else
+            match SSL_new ctx.Ctx with
+            | None -> Error (TlsInitFailed "SSL_new returned NULL")
+            | Some ssl ->
+                let fdOk = SSL_set_fd ssl fd
+                let sniOk = SSL_ctrl_str ssl SSL_CTRL_SET_TLSEXT_HOSTNAME TLSEXT_NAMETYPE_host_name serverName
+                let dnsOk = SSL_set1_dnsname ssl serverName
+                if fdOk <> 1 || sniOk <> 1 || dnsOk <> 1 then
+                    SSL_free ssl
+                    Error (TlsInitFailed "SSL_set_fd / SNI / SSL_set1_dnsname failed")
+                else
+                    liveCounts.[0] <- liveCounts.[0] + 1
+                    Ok {
+                        Ssl = ssl
+                        WriteScratch = Array.zeroCreate 16384
+                        FatalIo = false
+                        Closed = false
+                    }
+
+    let stepHandshake (sess: TlsSession) : TlsStep =
+        if sess.Closed || sess.FatalIo then
+            TlsFailed (-1)
+        else
+            drainErrQueue ()
+            let rc = SSL_connect sess.Ssl
+            if rc = 1 then
+                let vr = SSL_get_verify_result sess.Ssl
+                if vr = X509_V_OK then TlsComplete
+                elif vr = X509_V_ERR_HOSTNAME_MISMATCH then TlsHostnameError vr
+                else TlsVerifyError vr
+            else
+                let err = SSL_get_error sess.Ssl rc
+                if err = SSL_ERROR_WANT_READ then
+                    TlsWantRead
+                elif err = SSL_ERROR_WANT_WRITE then
+                    TlsWantWrite
+                else
+                    // Check X.509 verify result first so untrusted/mismatched certs surface exact reason
+                    let vr = SSL_get_verify_result sess.Ssl
+                    if vr = X509_V_ERR_HOSTNAME_MISMATCH then
+                        sess.FatalIo <- true
+                        TlsHostnameError vr
+                    elif vr <> X509_V_OK then
+                        sess.FatalIo <- true
+                        TlsVerifyError vr
+                    else
+                        sess.FatalIo <- true
+                        TlsFailed err
+
+    let readNonBlocking (sess: TlsSession) (buf: int array) (maxLen: int) : TlsIoResult =
+        if sess.Closed || sess.FatalIo || maxLen <= 0 || maxLen > buf.Length then
+            TlsIoError (-1)
+        else
+            drainErrQueue ()
+            let n = SSL_read sess.Ssl buf maxLen
+            if n > 0 then
+                TlsBytes n
+            else
+                let err = SSL_get_error sess.Ssl n
+                if err = SSL_ERROR_WANT_READ then TlsIoWantRead
+                elif err = SSL_ERROR_WANT_WRITE then TlsIoWantWrite
+                elif err = SSL_ERROR_ZERO_RETURN then TlsEof
+                elif err = SSL_ERROR_SYSCALL then
+                    let e = readErrno ()
+                    if e = 0 then
+                        sess.FatalIo <- true
+                        TlsEof
+                    elif e = EAGAIN || e = EWOULDBLOCK || e = EINTR then TlsIoWantRead
+                    elif e = ECONNRESET || e = EPIPE then
+                        sess.FatalIo <- true
+                        TlsIoPeerReset
+                    else
+                        sess.FatalIo <- true
+                        TlsIoError e
+                else
+                    sess.FatalIo <- true
+                    TlsIoError err
+
+    let writeNonBlocking (sess: TlsSession) (buf: int array) (off: int) (len: int) : TlsIoResult =
+        if sess.Closed || sess.FatalIo || off < 0 || len <= 0 || off > buf.Length || len > buf.Length - off then
+            TlsIoError (-1)
+        else
+            // Always copy at most 16 KiB into WriteScratch (even when off = 0) so the FFI marshaller
+            // never allocates/packs an entire multi-megabyte request or multipart part array.
+            let take = if len <= sess.WriteScratch.Length then len else sess.WriteScratch.Length
+            let mutable i = 0
+            while i < take do
+                sess.WriteScratch.[i] <- buf.[off + i]
+                i <- i + 1
+            drainErrQueue ()
+            let n = SSL_write sess.Ssl sess.WriteScratch take
+            if n > 0 then
+                TlsBytes n
+            else
+                let err = SSL_get_error sess.Ssl n
+                if err = SSL_ERROR_WANT_READ then TlsIoWantRead
+                elif err = SSL_ERROR_WANT_WRITE then TlsIoWantWrite
+                elif err = SSL_ERROR_ZERO_RETURN then TlsIoPeerReset
+                elif err = SSL_ERROR_SYSCALL then
+                    let e = readErrno ()
+                    if e = EAGAIN || e = EWOULDBLOCK || e = EINTR then TlsIoWantWrite
+                    elif e = EPIPE || e = ECONNRESET then
+                        sess.FatalIo <- true
+                        TlsIoPeerReset
+                    else
+                        sess.FatalIo <- true
+                        TlsIoError e
+                else
+                    sess.FatalIo <- true
+                    TlsIoError err
+
+    let closeSession (sess: TlsSession) : unit =
+        if not sess.Closed then
+            sess.Closed <- true
+            if not sess.FatalIo then
+                let _ = SSL_shutdown sess.Ssl
+                ()
+            SSL_free sess.Ssl
+            liveCounts.[0] <- liveCounts.[0] - 1
+
+    let closeContext (ctx: TlsContext) : unit =
+        if not ctx.Closed then
+            ctx.Closed <- true
+            SSL_CTX_free ctx.Ctx
+            liveCounts.[1] <- liveCounts.[1] - 1

@@ -1,0 +1,530 @@
+///{ Pure-NTU, environment-neutral RFC 1952 gzip (single & multi-member), RFC 1950 zlib deflate,
+     and RFC 1951 DEFLATE decompressor.
+     Signature-sealed, gradeZero, zero FFI, zero exceptions, bounded output capacity (zip-bomb safe),
+     exact IEEE CRC-32, ISIZE, and Adler-32 trailer verification.
+}///
+module Fidelity.Platform.Http.GzipInflate
+
+open Fidelity.Platform.Http.Types
+
+let literal GZ_WORD_MASK = 4294967295
+let literal GZ_MAX_BITS = 15
+
+signature
+    /// Compute IEEE 802.3 CRC-32 (RFC 1952) over `data.[off .. off+len-1]`.
+    val ieeeCrc32 (data: int array) (off: int) (len: int) : int
+
+    /// Compute Adler-32 checksum (RFC 1950) over `data.[off .. off+len-1]`.
+    val adler32 (data: int array) (off: int) (len: int) : int
+
+    /// Decompress an RFC 1952 gzip stream (single or concatenated multi-member) into a newly
+    /// allocated byte array (`0..255` octets), enforcing `maxOutputBytes`, member window
+    /// isolation, and exact CRC-32 and ISIZE trailers fail-closed.
+    val gunzip (input: int array) (maxOutputBytes: int) : Result<int array, HttpError>
+
+    /// Decompress an RFC 1950 zlib (`Content-Encoding: deflate`) payload into a newly allocated
+    /// byte array (`0..255` octets), enforcing `maxOutputBytes`, CMF/FLG/FDICT validation,
+    /// CINFO window bounds, and exact Adler-32 trailer verification fail-closed.
+    val inflateZlib (input: int array) (maxOutputBytes: int) : Result<int array, HttpError>
+end
+module GzipInflate : gradeZero =
+    let lenBase : int array =
+        [ 3; 4; 5; 6; 7; 8; 9; 10; 11; 13; 15; 17; 19; 23; 27; 31
+          35; 43; 51; 59; 67; 83; 99; 115; 131; 163; 195; 227; 258 ]
+
+    let lenExtra : int array =
+        [ 0; 0; 0; 0; 0; 0; 0; 0; 1; 1; 1; 1; 2; 2; 2; 2
+          3; 3; 3; 3; 4; 4; 4; 4; 5; 5; 5; 5; 0 ]
+
+    let distBase : int array =
+        [ 1; 2; 3; 4; 5; 7; 9; 13; 17; 25; 33; 49; 65; 97; 129; 193
+          257; 385; 513; 769; 1025; 1537; 2049; 3073; 4097; 6145; 8193; 12289; 16385; 24577 ]
+
+    let distExtra : int array =
+        [ 0; 0; 0; 0; 1; 1; 2; 2; 3; 3; 4; 4; 5; 5; 6; 6
+          7; 7; 8; 8; 9; 9; 10; 10; 11; 11; 12; 12; 13; 13 ]
+
+    let codeLenOrder : int array =
+        [ 16; 17; 18; 0; 8; 7; 9; 6; 10; 5; 11; 4; 12; 3; 13; 2; 14; 1; 15 ]
+
+    type BitReader = {
+        Buf: int array
+        EndPos: int
+        mutable BytePos: int
+        mutable BitBuf: int
+        mutable BitCount: int
+        mutable Failed: bool
+    }
+
+    type HuffTable = {
+        Count: int array   // length 16 (bits 0..15)
+        Symbol: int array  // sorted symbols
+    }
+
+    type OutBuf = {
+        mutable Data: int array
+        mutable Len: int
+        mutable MemberStart: int
+        MaxWindow: int
+        MaxLen: int
+    }
+
+    let ieeeCrc32 (data: int array) (off: int) (len: int) : int =
+        let mutable crc = GZ_WORD_MASK
+        let mutable i = 0
+        while i < len do
+            let b = data.[off + i] &&& 255
+            crc <- (crc ^^^ b) &&& GZ_WORD_MASK
+            let mutable bit = 0
+            while bit < 8 do
+                if (crc &&& 1) <> 0 then
+                    crc <- ((crc >>> 1) ^^^ 3988292384) &&& GZ_WORD_MASK // 0xEDB88320
+                else
+                    crc <- (crc >>> 1) &&& GZ_WORD_MASK
+                bit <- bit + 1
+            i <- i + 1
+        (crc ^^^ GZ_WORD_MASK) &&& GZ_WORD_MASK
+
+    let adler32 (data: int array) (off: int) (len: int) : int =
+        let mutable s1 = 1
+        let mutable s2 = 0
+        let mutable i = 0
+        while i < len do
+            s1 <- (s1 + (data.[off + i] &&& 255)) % 65521
+            s2 <- (s2 + s1) % 65521
+            i <- i + 1
+        ((s2 <<< 16) ||| s1) &&& GZ_WORD_MASK
+
+    let readLe16 (buf: int array) (off: int) : int =
+        (buf.[off] &&& 255) ||| ((buf.[off + 1] &&& 255) <<< 8)
+
+    let readLe32 (buf: int array) (off: int) : int =
+        (buf.[off] &&& 255)
+        ||| ((buf.[off + 1] &&& 255) <<< 8)
+        ||| ((buf.[off + 2] &&& 255) <<< 16)
+        ||| ((buf.[off + 3] &&& 255) <<< 24)
+
+    let readBe32 (buf: int array) (off: int) : int =
+        ((buf.[off] &&& 255) <<< 24)
+        ||| ((buf.[off + 1] &&& 255) <<< 16)
+        ||| ((buf.[off + 2] &&& 255) <<< 8)
+        ||| (buf.[off + 3] &&& 255)
+
+    let readBits (br: BitReader) (n: int) : int =
+        if br.Failed || n < 0 || n > 24 then
+            br.Failed <- true
+            0
+        else
+            while br.BitCount < n && not br.Failed do
+                if br.BytePos >= br.EndPos then
+                    br.Failed <- true
+                else
+                    let b = br.Buf.[br.BytePos] &&& 255
+                    br.BytePos <- br.BytePos + 1
+                    br.BitBuf <- br.BitBuf ||| (b <<< br.BitCount)
+                    br.BitCount <- br.BitCount + 8
+            if br.Failed then
+                0
+            else
+                let mask = (1 <<< n) - 1
+                let v = br.BitBuf &&& mask
+                br.BitBuf <- br.BitBuf >>> n
+                br.BitCount <- br.BitCount - n
+                v
+
+    let alignByte (br: BitReader) : unit =
+        let drop = br.BitCount &&& 7
+        if drop > 0 then
+            br.BitBuf <- br.BitBuf >>> drop
+            br.BitCount <- br.BitCount - drop
+
+    let readAlignedByte (br: BitReader) : int =
+        if br.Failed then
+            0
+        elif br.BitCount >= 8 then
+            let v = br.BitBuf &&& 255
+            br.BitBuf <- br.BitBuf >>> 8
+            br.BitCount <- br.BitCount - 8
+            v
+        elif br.BytePos >= br.EndPos then
+            br.Failed <- true
+            0
+        else
+            let v = br.Buf.[br.BytePos] &&& 255
+            br.BytePos <- br.BytePos + 1
+            v
+
+    let buildHuffman (lengths: int array) (nSyms: int) : Result<HuffTable, HttpError> =
+        let counts : int array = Array.zeroCreate (GZ_MAX_BITS + 1)
+        let mutable i = 0
+        let mutable bad = false
+        while i < nSyms && not bad do
+            let l = lengths.[i]
+            if l < 0 || l > GZ_MAX_BITS then bad <- true
+            else counts.[l] <- counts.[l] + 1
+            i <- i + 1
+        if bad then
+            Error (DecompressionFailed "invalid Huffman code length")
+        else
+            // Check over-subscribed tree (RFC 1951 / puff.c invariant)
+            let mutable left = 1
+            let mutable bits = 1
+            while bits <= GZ_MAX_BITS && left >= 0 do
+                left <- (left <<< 1) - counts.[bits]
+                bits <- bits + 1
+            if left < 0 then
+                Error (DecompressionFailed "over-subscribed Huffman table")
+            else
+                let offs : int array = Array.zeroCreate (GZ_MAX_BITS + 1)
+                let mutable sum = 0
+                bits <- 1
+                while bits <= GZ_MAX_BITS do
+                    offs.[bits] <- sum
+                    sum <- sum + counts.[bits]
+                    bits <- bits + 1
+                let syms : int array = Array.zeroCreate (if sum > 0 then sum else 1)
+                i <- 0
+                while i < nSyms do
+                    let l = lengths.[i]
+                    if l > 0 then
+                        syms.[offs.[l]] <- i
+                        offs.[l] <- offs.[l] + 1
+                    i <- i + 1
+                Ok { Count = counts; Symbol = syms }
+
+    let decodeSymbol (br: BitReader) (ht: HuffTable) : int =
+        let mutable code = 0
+        let mutable first = 0
+        let mutable index = 0
+        let mutable bits = 1
+        let mutable found = -1
+        while bits <= GZ_MAX_BITS && found < 0 && not br.Failed do
+            let b = readBits br 1
+            code <- (code <<< 1) ||| b
+            let c = ht.Count.[bits]
+            if code - c < first then
+                found <- ht.Symbol.[index + (code - first)]
+            else
+                index <- index + c
+                first <- (first + c) <<< 1
+                bits <- bits + 1
+        if found < 0 then
+            br.Failed <- true
+            -1
+        else
+            found
+
+    let ensureOutCap (ob: OutBuf) (need: int) : bool =
+        if need > ob.MaxLen then
+            false
+        elif need <= ob.Data.Length then
+            true
+        else
+            let mutable nextCap = if ob.Data.Length > 0 then ob.Data.Length else 256
+            while nextCap < need do
+                let doubled = nextCap * 2
+                nextCap <- if doubled > ob.MaxLen || doubled < nextCap then ob.MaxLen else doubled
+            let nextArr : int array = Array.zeroCreate nextCap
+            let mutable i = 0
+            while i < ob.Len do
+                nextArr.[i] <- ob.Data.[i]
+                i <- i + 1
+            ob.Data <- nextArr
+            true
+
+    let appendByte (ob: OutBuf) (b: int) : bool =
+        if ensureOutCap ob (ob.Len + 1) then
+            ob.Data.[ob.Len] <- b &&& 255
+            ob.Len <- ob.Len + 1
+            true
+        else
+            false
+
+    let inflateBlockWithTables (br: BitReader) (ob: OutBuf) (litLenTab: HuffTable) (distTab: HuffTable) : Result<unit, HttpError> =
+        let mutable doneBlk = false
+        let mutable errOpt : Result<unit, HttpError> = Ok ()
+        while not doneBlk && (match errOpt with | Ok () -> true | Error _ -> false) do
+            let sym = decodeSymbol br litLenTab
+            if br.Failed || sym < 0 then
+                errOpt <- Error (DecompressionFailed "invalid Huffman literal/length symbol")
+            elif sym < 256 then
+                if not (appendByte ob sym) then
+                    errOpt <- Error ResponseTooLarge
+            elif sym = 256 then
+                doneBlk <- true
+            elif sym <= 285 then
+                let li = sym - 257
+                let extraL = lenExtra.[li]
+                let matchLen = lenBase.[li] + (if extraL > 0 then readBits br extraL else 0)
+                let distSym = decodeSymbol br distTab
+                if br.Failed || distSym < 0 || distSym > 29 then
+                    errOpt <- Error (DecompressionFailed "invalid Huffman distance symbol")
+                else
+                    let extraD = distExtra.[distSym]
+                    let dist = distBase.[distSym] + (if extraD > 0 then readBits br extraD else 0)
+                    let memberProduced = ob.Len - ob.MemberStart
+                    if br.Failed || dist <= 0 || dist > memberProduced || dist > ob.MaxWindow then
+                        errOpt <- Error (DecompressionFailed "LZ77 back-reference exceeds output window")
+                    elif not (ensureOutCap ob (ob.Len + matchLen)) then
+                        errOpt <- Error ResponseTooLarge
+                    else
+                        let mutable k = 0
+                        while k < matchLen do
+                            ob.Data.[ob.Len] <- ob.Data.[ob.Len - dist]
+                            ob.Len <- ob.Len + 1
+                            k <- k + 1
+            else
+                errOpt <- Error (DecompressionFailed "reserved DEFLATE length symbol")
+        errOpt
+
+    let buildFixedTables () : Result<HuffTable * HuffTable, HttpError> =
+        let litLens : int array = Array.zeroCreate 288
+        let mutable i = 0
+        while i <= 143 do
+            litLens.[i] <- 8
+            i <- i + 1
+        while i <= 255 do
+            litLens.[i] <- 9
+            i <- i + 1
+        while i <= 279 do
+            litLens.[i] <- 7
+            i <- i + 1
+        while i <= 287 do
+            litLens.[i] <- 8
+            i <- i + 1
+        let distLens : int array = Array.create 32 5
+        match buildHuffman litLens 288, buildHuffman distLens 32 with
+        | Ok lt, Ok dt -> Ok (lt, dt)
+        | Error e, _ -> Error e
+        | _, Error e -> Error e
+
+    let inflateDynamicBlock (br: BitReader) (ob: OutBuf) : Result<unit, HttpError> =
+        let hlit = readBits br 5 + 257
+        let hdist = readBits br 5 + 1
+        let hclen = readBits br 4 + 4
+        if br.Failed || hlit > 286 || hdist > 30 || hclen > 19 then
+            Error (DecompressionFailed "invalid dynamic Huffman header counts")
+        else
+            let clLens : int array = Array.zeroCreate 19
+            let mutable i = 0
+            while i < hclen do
+                clLens.[codeLenOrder.[i]] <- readBits br 3
+                i <- i + 1
+            if br.Failed then
+                Error (DecompressionFailed "truncated dynamic code-length table")
+            else
+                match buildHuffman clLens 19 with
+                | Error e -> Error e
+                | Ok clTab ->
+                    let total = hlit + hdist
+                    let allLens : int array = Array.zeroCreate total
+                    let mutable idx = 0
+                    let mutable errOpt : Result<unit, HttpError> = Ok ()
+                    while idx < total && (match errOpt with | Ok () -> true | Error _ -> false) do
+                        let sym = decodeSymbol br clTab
+                        if br.Failed || sym < 0 || sym > 18 then
+                            errOpt <- Error (DecompressionFailed "invalid code-length symbol")
+                        elif sym < 16 then
+                            allLens.[idx] <- sym
+                            idx <- idx + 1
+                        elif sym = 16 then
+                            if idx = 0 then
+                                errOpt <- Error (DecompressionFailed "repeat-previous code length at index 0")
+                            else
+                                let rep = readBits br 2 + 3
+                                if br.Failed || idx + rep > total then
+                                    errOpt <- Error (DecompressionFailed "code-length repeat overflow")
+                                else
+                                    let prev = allLens.[idx - 1]
+                                    let mutable r = 0
+                                    while r < rep do
+                                        allLens.[idx] <- prev
+                                        idx <- idx + 1
+                                        r <- r + 1
+                        elif sym = 17 then
+                            let rep = readBits br 3 + 3
+                            if br.Failed || idx + rep > total then
+                                errOpt <- Error (DecompressionFailed "zero-repeat-17 overflow")
+                            else
+                                idx <- idx + rep
+                        else
+                            let rep = readBits br 7 + 11
+                            if br.Failed || idx + rep > total then
+                                errOpt <- Error (DecompressionFailed "zero-repeat-18 overflow")
+                            else
+                                idx <- idx + rep
+                    match errOpt with
+                    | Error e -> Error e
+                    | Ok () ->
+                        let litLens : int array = Array.zeroCreate hlit
+                        let distLens : int array = Array.zeroCreate hdist
+                        i <- 0
+                        while i < hlit do
+                            litLens.[i] <- allLens.[i]
+                            i <- i + 1
+                        i <- 0
+                        while i < hdist do
+                            distLens.[i] <- allLens.[hlit + i]
+                            i <- i + 1
+                        match buildHuffman litLens hlit, buildHuffman distLens hdist with
+                        | Ok lt, Ok dt -> inflateBlockWithTables br ob lt dt
+                        | Error e, _ -> Error e
+                        | _, Error e -> Error e
+
+    let inflateDeflateBlocks (br: BitReader) (ob: OutBuf) : Result<unit, HttpError> =
+        let mutable bfinal = 0
+        let mutable errOpt : Result<unit, HttpError> = Ok ()
+        while bfinal = 0 && (match errOpt with | Ok () -> true | Error _ -> false) do
+            bfinal <- readBits br 1
+            let btype = readBits br 2
+            if br.Failed then
+                errOpt <- Error (DecompressionFailed "truncated DEFLATE block header")
+            elif btype = 0 then
+                alignByte br
+                let b0 = readAlignedByte br
+                let b1 = readAlignedByte br
+                let b2 = readAlignedByte br
+                let b3 = readAlignedByte br
+                if br.Failed then
+                    errOpt <- Error (DecompressionFailed "truncated stored DEFLATE block header")
+                else
+                    let blen = b0 ||| (b1 <<< 8)
+                    let nlen = b2 ||| (b3 <<< 8)
+                    if ((blen ^^^ nlen) &&& 65535) <> 65535 then
+                        errOpt <- Error (DecompressionFailed "stored DEFLATE LEN/NLEN complement mismatch")
+                    elif not (ensureOutCap ob (ob.Len + blen)) then
+                        errOpt <- Error ResponseTooLarge
+                    else
+                        let mutable k = 0
+                        while k < blen && not br.Failed do
+                            let v = readAlignedByte br
+                            if not br.Failed then
+                                ob.Data.[ob.Len] <- v
+                                ob.Len <- ob.Len + 1
+                            k <- k + 1
+                        if br.Failed then
+                            errOpt <- Error (DecompressionFailed "truncated stored DEFLATE payload")
+            elif btype = 1 then
+                match buildFixedTables () with
+                | Error e -> errOpt <- Error e
+                | Ok (lt, dt) -> errOpt <- inflateBlockWithTables br ob lt dt
+            elif btype = 2 then
+                errOpt <- inflateDynamicBlock br ob
+            else
+                errOpt <- Error (DecompressionFailed "reserved DEFLATE block type 3")
+        errOpt
+
+    let extractExact (ob: OutBuf) : int array =
+        let exact : int array = Array.zeroCreate ob.Len
+        let mutable i = 0
+        while i < ob.Len do
+            exact.[i] <- ob.Data.[i]
+            i <- i + 1
+        exact
+
+    let gunzip (input: int array) (maxOutputBytes: int) : Result<int array, HttpError> =
+        if maxOutputBytes < 0 then
+            Error (DecompressionFailed "negative maxOutputBytes")
+        elif input.Length < 18 then
+            Error (DecompressionFailed "gzip input shorter than 18-byte minimum")
+        else
+            let initCap = if maxOutputBytes < 256 then maxOutputBytes else 256
+            let ob : OutBuf = { Data = Array.zeroCreate initCap; Len = 0; MemberStart = 0; MaxWindow = 32768; MaxLen = maxOutputBytes }
+            let mutable memberPos = 0
+            let mutable errOpt : Result<unit, HttpError> = Ok ()
+            while memberPos < input.Length && (match errOpt with | Ok () -> true | Error _ -> false) do
+                if memberPos + 18 > input.Length then
+                    errOpt <- Error (DecompressionFailed "truncated trailing gzip member")
+                elif (input.[memberPos] &&& 255) <> 31 || (input.[memberPos + 1] &&& 255) <> 139 || (input.[memberPos + 2] &&& 255) <> 8 then
+                    errOpt <- Error (DecompressionFailed "invalid gzip magic or compression method")
+                else
+                    let flg = input.[memberPos + 3] &&& 255
+                    if (flg &&& 224) <> 0 then
+                        errOpt <- Error (DecompressionFailed "reserved gzip header flag bits set")
+                    else
+                        let mutable pos = memberPos + 10
+                        let limit = input.Length - 8
+                        let mutable hdrErr = false
+                        if (flg &&& 4) <> 0 then
+                            if pos + 2 > limit then hdrErr <- true
+                            else
+                                let xlen = readLe16 input pos
+                                pos <- pos + 2 + xlen
+                                if pos > limit then hdrErr <- true
+                        if not hdrErr && (flg &&& 8) <> 0 then
+                            while pos < limit && (input.[pos] &&& 255) <> 0 do
+                                pos <- pos + 1
+                            if pos >= limit then hdrErr <- true else pos <- pos + 1
+                        if not hdrErr && (flg &&& 16) <> 0 then
+                            while pos < limit && (input.[pos] &&& 255) <> 0 do
+                                pos <- pos + 1
+                            if pos >= limit then hdrErr <- true else pos <- pos + 1
+                        if not hdrErr && (flg &&& 2) <> 0 then
+                            if pos + 2 > limit then hdrErr <- true else pos <- pos + 2
+
+                        if hdrErr || pos > limit then
+                            errOpt <- Error (DecompressionFailed "truncated gzip header")
+                        else
+                            ob.MemberStart <- ob.Len
+                            let br : BitReader = { Buf = input; EndPos = limit; BytePos = pos; BitBuf = 0; BitCount = 0; Failed = false }
+                            match inflateDeflateBlocks br ob with
+                            | Error e -> errOpt <- Error e
+                            | Ok () ->
+                                alignByte br
+                                let trailerPos = br.BytePos - (br.BitCount / 8)
+                                if trailerPos < pos || trailerPos + 8 > input.Length then
+                                    errOpt <- Error (DecompressionFailed "truncated gzip trailer")
+                                else
+                                    let expectedCrc = readLe32 input trailerPos
+                                    let expectedIsize = readLe32 input (trailerPos + 4)
+                                    let memberLen = ob.Len - ob.MemberStart
+                                    let actualCrc = ieeeCrc32 ob.Data ob.MemberStart memberLen
+                                    let actualIsize = memberLen &&& GZ_WORD_MASK
+                                    if actualCrc <> expectedCrc then
+                                        errOpt <- Error (DecompressionFailed "gzip CRC-32 mismatch")
+                                    elif actualIsize <> expectedIsize then
+                                        errOpt <- Error (DecompressionFailed "gzip ISIZE mismatch")
+                                    else
+                                        memberPos <- trailerPos + 8
+            match errOpt with
+            | Error e -> Error e
+            | Ok () -> Ok (extractExact ob)
+
+    let inflateZlib (input: int array) (maxOutputBytes: int) : Result<int array, HttpError> =
+        if maxOutputBytes < 0 then
+            Error (DecompressionFailed "negative maxOutputBytes")
+        elif input.Length < 6 then
+            Error (DecompressionFailed "zlib payload shorter than minimum 6 bytes")
+        else
+            let cmf = input.[0] &&& 255
+            let flg = input.[1] &&& 255
+            let cm = cmf &&& 15
+            let cinfo = (cmf >>> 4) &&& 15
+            if ((cmf * 256 + flg) % 31) <> 0 then
+                Error (DecompressionFailed "zlib header FCHECK mismatch")
+            elif cm <> 8 then
+                Error (DecompressionFailed "unsupported zlib compression method (expected CM=8)")
+            elif cinfo > 7 then
+                Error (DecompressionFailed "invalid zlib CINFO window size (> 7)")
+            elif (flg &&& 32) <> 0 then
+                Error (DecompressionFailed "zlib FDICT preset dictionary unsupported")
+            else
+                let maxWin = 1 <<< (cinfo + 8)
+                let limit = input.Length - 4
+                let initCap = if maxOutputBytes < 256 then maxOutputBytes else 256
+                let ob : OutBuf = { Data = Array.zeroCreate initCap; Len = 0; MemberStart = 0; MaxWindow = maxWin; MaxLen = maxOutputBytes }
+                let br : BitReader = { Buf = input; EndPos = limit; BytePos = 2; BitBuf = 0; BitCount = 0; Failed = false }
+                match inflateDeflateBlocks br ob with
+                | Error e -> Error e
+                | Ok () ->
+                    alignByte br
+                    let consumedBytes = br.BytePos - (br.BitCount / 8)
+                    if consumedBytes <> limit then
+                        Error (DecompressionFailed "unexpected trailing bytes before zlib Adler-32 trailer")
+                    else
+                        let expectedAdler = readBe32 input limit
+                        let actualAdler = adler32 ob.Data 0 ob.Len
+                        if actualAdler <> expectedAdler then
+                            Error (DecompressionFailed "zlib Adler-32 checksum mismatch")
+                        else
+                            Ok (extractExact ob)

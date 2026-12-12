@@ -1,0 +1,28 @@
+# Offline loopback TLS fault-injection & protocol test suite for Fidelity.Platform #27.
+# Zlib.clef and TestPosix.clef live strictly here for the loopback fault server and oracle cross-checks.
+
+[package]
+name = "HttpTlsTests"
+version = "0.1.0"
+description = "Discriminating offline loopback TLS 1.2/1.3 positive, negative, and fault-injection controls for Option A2 HTTP/1.1 + TlsTransport."
+
+[platform]
+os = "linux"
+arch = "x86_64"
+word_size = 64
+
+[dependencies]
+"Fidelity.Platform.Http.Protocol" = { path = "../../Protocols/Http/Fidelity.Platform.Http.Protocol.fidproj" }
+"Fidelity.Platform.Http.Linux" = { path = "../../Environments/Linux/x86_64/Http/Fidelity.Platform.Http.Linux.fidproj" }
+
+[link]
+libraries = ["ssl", "crypto", "z"]
+
+[build]
+output = "HttpTlsTests"
+output_kind = "console"
+sources = [
+    "Generated/TestPosix.clef",
+    "Generated/Zlib.clef",
+    "HttpTlsTests.clef"
+]

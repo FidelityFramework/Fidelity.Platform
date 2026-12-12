@@ -1,0 +1,1116 @@
+///{ Pure-NTU, environment-neutral HTTP/1.1 request serializer, RFC 7578 incremental multipart/form-data
+     framer, and RFC 9112 response + chunked transfer + RFC 1952 gzip / RFC 1950 deflate decoder.
+     Signature-sealed, gradeZero, zero OS/TLS/FFI dependencies (Fidelity.Platform #27).
+}///
+module Fidelity.Platform.Http.Codec
+
+open Fidelity.Platform.Http.Types
+open Fidelity.Platform.Http.GzipInflate
+
+signature
+    val methodName (m: HttpMethod) : string
+    val headerEqualsIgnoreCase (a: string) (b: string) : bool
+    val findHeaderValue (headers: HttpHeader array) (name: string) : option<string>
+    val multipartContentLength (boundary: string) (parts: MultipartPart array) : Result<int, HttpError>
+    val multipartPartHeader (boundary: string) (part: MultipartPart) : Result<int array, HttpError>
+    val multipartClosingBoundary (boundary: string) : Result<int array, HttpError>
+    val buildMultipartBody (boundary: string) (parts: MultipartPart array) : Result<int array * string, HttpError>
+    val serializeRequestHead (req: HttpRequest) : Result<int array, HttpError>
+    val serializeRequest (req: HttpRequest) : Result<int array, HttpError>
+    val checkResponseFraming (reqMethod: HttpMethod) (raw: int array) (rawLen: int) (maxBodyBytes: int) : HttpFramingState
+    val parseResponseForMethod (reqMethod: HttpMethod) (raw: int array) (rawLen: int) (maxBodyBytes: int) : Result<HttpResponse, HttpError>
+    val parseResponse (raw: int array) (rawLen: int) (maxBodyBytes: int) : Result<HttpResponse, HttpError>
+end
+module HttpCodec : gradeZero =
+    let methodName (m: HttpMethod) : string =
+        match m with
+        | Get -> "GET"
+        | Post -> "POST"
+        | Put -> "PUT"
+        | Patch -> "PATCH"
+        | Delete -> "DELETE"
+        | Head -> "HEAD"
+
+    let toLowerAscii (b: int) : int =
+        if b >= 65 && b <= 90 then b + 32 else b
+
+    let headerEqualsIgnoreCase (a: string) (b: string) : bool =
+        let ab = String.toBytes a
+        let bb = String.toBytes b
+        if ab.Length <> bb.Length then
+            false
+        else
+            let mutable eq = true
+            let mutable i = 0
+            while i < ab.Length && eq do
+                if toLowerAscii ab.[i] <> toLowerAscii bb.[i] then eq <- false
+                i <- i + 1
+            eq
+
+    let findHeaderValue (headers: HttpHeader array) (name: string) : option<string> =
+        let mutable i = 0
+        let mutable found : option<string> = None
+        while i < headers.Length && (match found with | None -> true | Some _ -> false) do
+            if headerEqualsIgnoreCase headers.[i].Name name then
+                found <- Some headers.[i].Value
+            i <- i + 1
+        found
+
+    let hasControlOrCrLfRange (bytes: int array) (off: int) (endPos: int) (allowTab: bool) : bool =
+        let mutable bad = false
+        let mutable i = off
+        while i < endPos && not bad do
+            let b = bytes.[i] &&& 255
+            if b = 0 || b = 10 || b = 13 then bad <- true
+            elif b < 32 && not (allowTab && b = 9) then bad <- true
+            elif b = 127 then bad <- true
+            i <- i + 1
+        bad
+
+    let hasControlOrCrLf (bytes: int array) (allowTab: bool) : bool =
+        hasControlOrCrLfRange bytes 0 bytes.Length allowTab
+
+    let isValidTokenRange (bytes: int array) (off: int) (endPos: int) : bool =
+        if off >= endPos then
+            false
+        else
+            let mutable ok = true
+            let mutable i = off
+            while i < endPos && ok do
+                let b = bytes.[i] &&& 255
+                let isAlpha = (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
+                let isDigit = b >= 48 && b <= 57
+                let isTchar = b = 33 || b = 35 || b = 36 || b = 37 || b = 38 || b = 39 || b = 42
+                              || b = 43 || b = 45 || b = 46 || b = 94 || b = 95 || b = 96 || b = 124 || b = 126
+                if not (isAlpha || isDigit || isTchar) then ok <- false
+                i <- i + 1
+            ok
+
+    let isValidTokenBytes (bytes: int array) : bool =
+        isValidTokenRange bytes 0 bytes.Length
+
+    /// Strict hostname validation for `req.Host` (no `:port` suffix; port is passed separately in `req.Port`).
+    let isValidReqHostBytes (bytes: int array) : bool =
+        if bytes.Length = 0 then
+            false
+        else
+            let mutable ok = true
+            let mutable i = 0
+            while i < bytes.Length && ok do
+                let b = bytes.[i] &&& 255
+                let isAlpha = (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
+                let isDigit = b >= 48 && b <= 57
+                if not (isAlpha || isDigit || b = 45 || b = 46 || b = 95) then ok <- false
+                i <- i + 1
+            ok
+
+    let isValidHostBytes (bytes: int array) : bool =
+        if bytes.Length = 0 then
+            false
+        else
+            let mutable ok = true
+            let mutable colonIdx = -1
+            let mutable i = 0
+            while i < bytes.Length && ok do
+                let b = bytes.[i] &&& 255
+                let isAlpha = (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
+                let isDigit = b >= 48 && b <= 57
+                let isHostChar = isAlpha || isDigit || b = 45 || b = 46 || b = 95
+                if b = 58 then
+                    if colonIdx >= 0 then ok <- false
+                    else colonIdx <- i
+                elif not isHostChar then
+                    ok <- false
+                i <- i + 1
+            if ok && colonIdx >= 0 then
+                if colonIdx = 0 || colonIdx + 1 >= bytes.Length then
+                    ok <- false
+                else
+                    let mutable pVal = 0
+                    let mutable pi = colonIdx + 1
+                    while pi < bytes.Length && ok do
+                        let d = (bytes.[pi] &&& 255) - 48
+                        if d < 0 || d > 9 || pVal > 65535 then ok <- false
+                        else pVal <- pVal * 10 + d
+                        pi <- pi + 1
+                    if pVal <= 0 || pVal > 65535 then ok <- false
+            ok
+
+    /// Strict MIME boundary character set in the intersection of RFC 2046 §5.1.1 (`bcharsnospace`)
+    /// and RFC 9110 `tchar`, so unquoted `boundary=<val>` is always valid HTTP Content-Type syntax.
+    let isValidMimeBoundaryBytes (bytes: int array) : bool =
+        if bytes.Length = 0 || bytes.Length > 70 then
+            false
+        else
+            let mutable ok = true
+            let mutable i = 0
+            while i < bytes.Length && ok do
+                let b = bytes.[i] &&& 255
+                let isAlpha = (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
+                let isDigit = b >= 48 && b <= 57
+                let isSafeBchar = b = 39 || b = 43 || b = 45 || b = 46 || b = 95
+                if not (isAlpha || isDigit || isSafeBchar) then ok <- false
+                i <- i + 1
+            ok
+
+    /// Detect RFC 2046 §5.1.1 encapsulation-boundary collisions ONLY at delimiter positions:
+    /// at offset 0 (`--<boundary>`) or immediately following CRLF (`\r\n--<boundary>`).
+    /// Ordinary mid-line occurrences of `--<boundary>` are preserved cleanly.
+    let hasMultipartDelimiterCollision (data: int array) (delim: int array) : bool =
+        if delim.Length = 0 || data.Length < delim.Length then
+            false
+        else
+            let mutable hit = false
+            // Check offset 0
+            let mutable m0 = true
+            let mutable j0 = 0
+            while j0 < delim.Length && m0 do
+                if (data.[j0] &&& 255) <> (delim.[j0] &&& 255) then m0 <- false
+                j0 <- j0 + 1
+            if m0 then hit <- true
+            // Check every \r\n--<boundary> occurrence
+            let mutable i = 0
+            while i + 2 + delim.Length <= data.Length && not hit do
+                if (data.[i] &&& 255) = 13 && (data.[i + 1] &&& 255) = 10 then
+                    let mutable m = true
+                    let mutable j = 0
+                    while j < delim.Length && m do
+                        if (data.[i + 2 + j] &&& 255) <> (delim.[j] &&& 255) then m <- false
+                        j <- j + 1
+                    if m then hit <- true
+                i <- i + 1
+            hit
+
+    let isValidPathBytes (bytes: int array) : bool =
+        if bytes.Length = 0 || bytes.[0] <> 47 then
+            false
+        else
+            let mutable ok = true
+            let mutable i = 0
+            while i < bytes.Length && ok do
+                let b = bytes.[i]
+                if b <= 32 || b >= 127 || b = 35 then ok <- false
+                i <- i + 1
+            ok
+
+    let escapeQuotedParam (s: string) : Result<int array, HttpError> =
+        let raw = String.toBytes s
+        if hasControlOrCrLf raw false then
+            Error (InvalidRequest "multipart parameter contains forbidden control/CRLF characters")
+        else
+            let mutable extra = 0
+            let mutable i = 0
+            while i < raw.Length do
+                if raw.[i] = 34 || raw.[i] = 92 then extra <- extra + 1
+                i <- i + 1
+            let out : int array = Array.zeroCreate (raw.Length + extra)
+            let mutable o = 0
+            i <- 0
+            while i < raw.Length do
+                let b = raw.[i]
+                if b = 34 || b = 92 then
+                    out.[o] <- 92
+                    out.[o + 1] <- b
+                    o <- o + 2
+                else
+                    out.[o] <- b
+                    o <- o + 1
+                i <- i + 1
+            Ok out
+
+    let copyBytesInto (dst: int array) (dstOff: int) (src: int array) : int =
+        let mutable i = 0
+        while i < src.Length do
+            dst.[dstOff + i] <- src.[i] &&& 255
+            i <- i + 1
+        dstOff + src.Length
+
+    let validateBoundary (boundary: string) : Result<int array, HttpError> =
+        let bBytes = String.toBytes boundary
+        if not (isValidMimeBoundaryBytes bBytes) then
+            Error (InvalidRequest "invalid RFC 2046 multipart boundary")
+        else
+            Ok bBytes
+
+    let multipartPartHeader (boundary: string) (part: MultipartPart) : Result<int array, HttpError> =
+        match validateBoundary boundary with
+        | Error e -> Error e
+        | Ok bBytes ->
+            match escapeQuotedParam part.FieldName with
+            | Error e -> Error e
+            | Ok en ->
+                let fileRes : Result<option<int array>, HttpError> =
+                    match part.FileName with
+                    | None -> Ok None
+                    | Some fn ->
+                        match escapeQuotedParam fn with
+                        | Error e -> Error e
+                        | Ok ef -> Ok (Some ef)
+                match fileRes with
+                | Error e -> Error e
+                | Ok efOpt ->
+                    let ctRes : Result<option<int array>, HttpError> =
+                        match part.ContentType with
+                        | None -> Ok None
+                        | Some ct ->
+                            let cb = String.toBytes ct
+                            if cb.Length = 0 || hasControlOrCrLf cb false then
+                                Error (InvalidRequest "invalid multipart part Content-Type")
+                            else
+                                Ok (Some cb)
+                    match ctRes with
+                    | Error e -> Error e
+                    | Ok ctOpt ->
+                        let dashDash = String.toBytes "--"
+                        let crlf = String.toBytes "\r\n"
+                        let dispPrefix = String.toBytes "Content-Disposition: form-data; name=\""
+                        let filePrefix = String.toBytes "\"; filename=\""
+                        let quoteCrlf = String.toBytes "\"\r\n"
+                        let ctPrefix = String.toBytes "Content-Type: "
+                        let fileLen = match efOpt with | Some ef -> filePrefix.Length + ef.Length | None -> 0
+                        let ctLen = match ctOpt with | Some cb -> ctPrefix.Length + cb.Length + crlf.Length | None -> 0
+                        let total =
+                            dashDash.Length + bBytes.Length + crlf.Length
+                            + dispPrefix.Length + en.Length + fileLen + quoteCrlf.Length
+                            + ctLen + crlf.Length
+                        let out : int array = Array.zeroCreate total
+                        let mutable pos = 0
+                        pos <- copyBytesInto out pos dashDash
+                        pos <- copyBytesInto out pos bBytes
+                        pos <- copyBytesInto out pos crlf
+                        pos <- copyBytesInto out pos dispPrefix
+                        pos <- copyBytesInto out pos en
+                        match efOpt with
+                        | Some ef ->
+                            pos <- copyBytesInto out pos filePrefix
+                            pos <- copyBytesInto out pos ef
+                        | None -> ()
+                        pos <- copyBytesInto out pos quoteCrlf
+                        match ctOpt with
+                        | Some cb ->
+                            pos <- copyBytesInto out pos ctPrefix
+                            pos <- copyBytesInto out pos cb
+                            pos <- copyBytesInto out pos crlf
+                        | None -> ()
+                        pos <- copyBytesInto out pos crlf
+                        Ok out
+
+    let multipartClosingBoundary (boundary: string) : Result<int array, HttpError> =
+        match validateBoundary boundary with
+        | Error e -> Error e
+        | Ok bBytes ->
+            let dashDash = String.toBytes "--"
+            let crlf = String.toBytes "\r\n"
+            let out : int array = Array.zeroCreate (dashDash.Length + bBytes.Length + dashDash.Length + crlf.Length)
+            let mutable pos = 0
+            pos <- copyBytesInto out pos dashDash
+            pos <- copyBytesInto out pos bBytes
+            pos <- copyBytesInto out pos dashDash
+            pos <- copyBytesInto out pos crlf
+            Ok out
+
+    let multipartContentLength (boundary: string) (parts: MultipartPart array) : Result<int, HttpError> =
+        match validateBoundary boundary with
+        | Error e -> Error e
+        | Ok bBytes ->
+            let delim = String.toBytes $"--{boundary}"
+            let mutable total = 0
+            let mutable errOpt : Result<unit, HttpError> = Ok ()
+            let mutable i = 0
+            while i < parts.Length && (match errOpt with | Ok () -> true | Error _ -> false) do
+                if hasMultipartDelimiterCollision parts.[i].Data delim then
+                    errOpt <- Error (InvalidRequest "multipart part data contains boundary delimiter")
+                else
+                    match multipartPartHeader boundary parts.[i] with
+                    | Error e -> errOpt <- Error e
+                    | Ok hdr ->
+                        total <- total + hdr.Length + parts.[i].Data.Length + 2
+                i <- i + 1
+            match errOpt with
+            | Error e -> Error e
+            | Ok () ->
+                total <- total + 2 + bBytes.Length + 2 + 2
+                Ok total
+
+    let buildMultipartBody (boundary: string) (parts: MultipartPart array) : Result<int array * string, HttpError> =
+        match multipartContentLength boundary parts with
+        | Error e -> Error e
+        | Ok totalLen ->
+            let out : int array = Array.zeroCreate totalLen
+            let crlf = String.toBytes "\r\n"
+            let mutable pos = 0
+            let mutable errOpt : Result<unit, HttpError> = Ok ()
+            let mutable i = 0
+            while i < parts.Length && (match errOpt with | Ok () -> true | Error _ -> false) do
+                match multipartPartHeader boundary parts.[i] with
+                | Error e -> errOpt <- Error e
+                | Ok hdr ->
+                    pos <- copyBytesInto out pos hdr
+                    pos <- copyBytesInto out pos parts.[i].Data
+                    pos <- copyBytesInto out pos crlf
+                i <- i + 1
+            match errOpt with
+            | Error e -> Error e
+            | Ok () ->
+                match multipartClosingBoundary boundary with
+                | Error e -> Error e
+                | Ok closing ->
+                    let _ = copyBytesInto out pos closing
+                    Ok (out, $"multipart/form-data; boundary={boundary}")
+
+    let parseDecimalNonNeg (s: string) : option<int> =
+        let b = String.toBytes s
+        let mutable lo = 0
+        let mutable hi = b.Length
+        while lo < hi && (b.[lo] = 32 || b.[lo] = 9) do lo <- lo + 1
+        while hi > lo && (b.[hi - 1] = 32 || b.[hi - 1] = 9) do hi <- hi - 1
+        if lo >= hi then
+            None
+        else
+            let mutable acc = 0
+            let mutable ok = true
+            let mutable i = lo
+            while i < hi && ok do
+                let d = b.[i] - 48
+                if d < 0 || d > 9 || acc > 900000000000000000 then
+                    ok <- false
+                else
+                    acc <- acc * 10 + d
+                i <- i + 1
+            if ok then Some acc else None
+
+    let serializeRequestHead (req: HttpRequest) : Result<int array, HttpError> =
+        let hostBytes = String.toBytes req.Host
+        let pathBytes = String.toBytes req.Path
+        if req.Port <= 0 || req.Port > 65535 then
+            Error (InvalidRequest "port must be in 1..65535")
+        elif not (isValidReqHostBytes hostBytes) then
+            Error (InvalidRequest "invalid req.Host hostname (must not include port or whitespace)")
+        elif not (isValidPathBytes pathBytes) then
+            Error (InvalidRequest "request path must start with '/' and contain no whitespace/CTL")
+        else
+            let bodyMetaRes : Result<int * option<string>, HttpError> =
+                match req.Body with
+                | BytesBody b -> Ok (b.Length, None)
+                | MultipartBody (boundary, parts) ->
+                    match multipartContentLength boundary parts with
+                    | Error e -> Error e
+                    | Ok len -> Ok (len, Some $"multipart/form-data; boundary={boundary}")
+            match bodyMetaRes with
+            | Error e -> Error e
+            | Ok (bodyLen, autoCtOpt) ->
+                let mutable errOpt : Result<unit, HttpError> = Ok ()
+                let mutable hostCount = 0
+                let mutable connCount = 0
+                let mutable hasAcceptEnc = false
+                let mutable clCount = 0
+                let mutable ctCount = 0
+                let nameBytes : int array array = Array.zeroCreate req.Headers.Length
+                let valBytes : int array array = Array.zeroCreate req.Headers.Length
+                let mutable i = 0
+                while i < req.Headers.Length && (match errOpt with | Ok () -> true | Error _ -> false) do
+                    let hName = req.Headers.[i].Name
+                    let hVal = req.Headers.[i].Value
+                    let nb = String.toBytes hName
+                    let vb = String.toBytes hVal
+                    if not (isValidTokenBytes nb) then
+                        errOpt <- Error (InvalidRequest "invalid HTTP header name")
+                    elif hasControlOrCrLf vb true then
+                        errOpt <- Error (InvalidRequest "invalid HTTP header value (CTL/CRLF)")
+                    elif headerEqualsIgnoreCase hName "Transfer-Encoding" then
+                        errOpt <- Error (InvalidRequest "caller Transfer-Encoding header is forbidden")
+                    else
+                        nameBytes.[i] <- nb
+                        valBytes.[i] <- vb
+                        if headerEqualsIgnoreCase hName "Host" then
+                            hostCount <- hostCount + 1
+                            if hostCount > 1 then
+                                errOpt <- Error (InvalidRequest "duplicate Host header")
+                            elif not (isValidHostBytes vb) then
+                                errOpt <- Error (InvalidRequest "invalid caller Host header authority")
+                        elif headerEqualsIgnoreCase hName "Connection" then
+                            connCount <- connCount + 1
+                            if connCount > 1 then
+                                errOpt <- Error (InvalidRequest "duplicate Connection header")
+                        elif headerEqualsIgnoreCase hName "Accept-Encoding" then
+                            hasAcceptEnc <- true
+                        elif headerEqualsIgnoreCase hName "Content-Type" then
+                            ctCount <- ctCount + 1
+                            match autoCtOpt with
+                            | Some _ -> errOpt <- Error (InvalidRequest "caller Content-Type conflicts with MultipartBody")
+                            | None -> ()
+                        elif headerEqualsIgnoreCase hName "Content-Length" then
+                            clCount <- clCount + 1
+                            if clCount > 1 then
+                                errOpt <- Error (InvalidRequest "duplicate Content-Length header")
+                            else
+                                match parseDecimalNonNeg hVal with
+                                | None -> errOpt <- Error (InvalidRequest "invalid caller Content-Length header")
+                                | Some declared ->
+                                    if declared <> bodyLen then
+                                        errOpt <- Error (InvalidRequest "caller Content-Length disagrees with body length")
+                    i <- i + 1
+
+                match errOpt with
+                | Error e -> Error e
+                | Ok () ->
+                    let methBytes = String.toBytes (methodName req.Method)
+                    let sp = String.toBytes " "
+                    let verCrlf = String.toBytes " HTTP/1.1\r\n"
+                    let colonSp = String.toBytes ": "
+                    let crlf = String.toBytes "\r\n"
+                    let isDefaultPort = (req.UseTls && req.Port = 443) || (not req.UseTls && req.Port = 80)
+                    let hostLine =
+                        if hostCount > 0 then String.toBytes ""
+                        elif isDefaultPort then String.toBytes $"Host: {req.Host}\r\n"
+                        else String.toBytes $"Host: {req.Host}:{req.Port}\r\n"
+                    let connLine = if connCount > 0 then String.toBytes "" else String.toBytes "Connection: close\r\n"
+                    let encLine = if hasAcceptEnc then String.toBytes "" else String.toBytes "Accept-Encoding: gzip, deflate\r\n"
+                    let ctLine =
+                        match autoCtOpt with
+                        | Some ct -> String.toBytes $"Content-Type: {ct}\r\n"
+                        | None -> String.toBytes ""
+                    let needCl =
+                        clCount = 0
+                        && (bodyLen > 0 || (match req.Method with | Post | Put | Patch -> true | _ -> false))
+                    let clLine =
+                        if needCl then String.toBytes $"Content-Length: {bodyLen}\r\n"
+                        else String.toBytes ""
+
+                    let mutable hdrTotal =
+                        methBytes.Length + sp.Length + pathBytes.Length + verCrlf.Length
+                        + hostLine.Length + connLine.Length + encLine.Length + ctLine.Length + clLine.Length + crlf.Length
+                    i <- 0
+                    while i < req.Headers.Length do
+                        hdrTotal <- hdrTotal + nameBytes.[i].Length + colonSp.Length + valBytes.[i].Length + crlf.Length
+                        i <- i + 1
+
+                    let out : int array = Array.zeroCreate hdrTotal
+                    let mutable pos = 0
+                    pos <- copyBytesInto out pos methBytes
+                    pos <- copyBytesInto out pos sp
+                    pos <- copyBytesInto out pos pathBytes
+                    pos <- copyBytesInto out pos verCrlf
+                    pos <- copyBytesInto out pos hostLine
+                    pos <- copyBytesInto out pos connLine
+                    pos <- copyBytesInto out pos encLine
+                    pos <- copyBytesInto out pos ctLine
+                    pos <- copyBytesInto out pos clLine
+                    i <- 0
+                    while i < req.Headers.Length do
+                        pos <- copyBytesInto out pos nameBytes.[i]
+                        pos <- copyBytesInto out pos colonSp
+                        pos <- copyBytesInto out pos valBytes.[i]
+                        pos <- copyBytesInto out pos crlf
+                        i <- i + 1
+                    let _ = copyBytesInto out pos crlf
+                    Ok out
+
+    let serializeRequest (req: HttpRequest) : Result<int array, HttpError> =
+        match serializeRequestHead req with
+        | Error e -> Error e
+        | Ok headBytes ->
+            let bodyRes : Result<int array, HttpError> =
+                match req.Body with
+                | BytesBody b -> Ok b
+                | MultipartBody (boundary, parts) ->
+                    match buildMultipartBody boundary parts with
+                    | Error e -> Error e
+                    | Ok (b, _) -> Ok b
+            match bodyRes with
+            | Error e -> Error e
+            | Ok bodyBytes ->
+                let out : int array = Array.zeroCreate (headBytes.Length + bodyBytes.Length)
+                let pos = copyBytesInto out 0 headBytes
+                let _ = copyBytesInto out pos bodyBytes
+                Ok out
+
+    let sliceToString (buf: int array) (off: int) (len: int) : string =
+        let a : int array = Array.zeroCreate len
+        let mutable i = 0
+        while i < len do
+            a.[i] <- buf.[off + i] &&& 255
+            i <- i + 1
+        String.fromBytes a
+
+    let trimStart (buf: int array) (off: int) (endPos: int) : int =
+        let mutable p = off
+        while p < endPos && (buf.[p] = 32 || buf.[p] = 9) do
+            p <- p + 1
+        p
+
+    let trimEnd (buf: int array) (off: int) (endPos: int) : int =
+        let mutable p = endPos
+        while p > off && (buf.[p - 1] = 32 || buf.[p - 1] = 9) do
+            p <- p - 1
+        p
+
+    let hexDigitVal (b: int) : int =
+        if b >= 48 && b <= 57 then b - 48
+        elif b >= 65 && b <= 70 then 10 + (b - 65)
+        elif b >= 97 && b <= 102 then 10 + (b - 97)
+        else -1
+
+    let findCrLf (buf: int array) (fromPos: int) (endPos: int) : int =
+        let mutable p = fromPos
+        let mutable found = -1
+        while p + 1 < endPos && found < 0 do
+            if buf.[p] = 13 && buf.[p + 1] = 10 then found <- p
+            p <- p + 1
+        found
+
+    let findHeaderEnd (buf: int array) (fromPos: int) (rawLen: int) : int =
+        let mutable hdrEnd = -1
+        let mutable p = fromPos
+        while p + 3 < rawLen && hdrEnd < 0 do
+            if buf.[p] = 13 && buf.[p + 1] = 10 && buf.[p + 2] = 13 && buf.[p + 3] = 10 then
+                hdrEnd <- p
+            p <- p + 1
+        hdrEnd
+
+    let equalsIgnoreCaseRange (buf: int array) (off: int) (len: int) (lit: string) : bool =
+        let lb = String.toBytes lit
+        if len <> lb.Length then
+            false
+        else
+            let mutable eq = true
+            let mutable i = 0
+            while i < len && eq do
+                if toLowerAscii (buf.[off + i] &&& 255) <> toLowerAscii (lb.[i] &&& 255) then eq <- false
+                i <- i + 1
+            eq
+
+    /// Strict RFC 9112 §6.3 Transfer-Encoding list parser (exact comma-separated tokens, never substring match).
+    let parseTransferEncodingHeaders (headers: HttpHeader array) : Result<bool, HttpError> =
+        let mutable seenTe = false
+        let mutable tokenCount = 0
+        let mutable isChunked = false
+        let mutable errOpt : Result<unit, HttpError> = Ok ()
+        let mutable hi = 0
+        while hi < headers.Length && (match errOpt with | Ok () -> true | Error _ -> false) do
+            if headerEqualsIgnoreCase headers.[hi].Name "Transfer-Encoding" then
+                seenTe <- true
+                let vb = String.toBytes headers.[hi].Value
+                let mutable pos = 0
+                let mutable segCount = 0
+                while pos <= vb.Length && (match errOpt with | Ok () -> true | Error _ -> false) do
+                    let mutable comma = pos
+                    while comma < vb.Length && vb.[comma] <> 44 do
+                        comma <- comma + 1
+                    let ts = trimStart vb pos comma
+                    let te = trimEnd vb ts comma
+                    if ts >= te then
+                        errOpt <- Error (ProtocolError "empty Transfer-Encoding coding token")
+                    elif not (isValidTokenRange vb ts te) then
+                        errOpt <- Error (ProtocolError "malformed Transfer-Encoding coding token")
+                    else
+                        segCount <- segCount + 1
+                        tokenCount <- tokenCount + 1
+                        if equalsIgnoreCaseRange vb ts (te - ts) "chunked" then
+                            if isChunked then
+                                errOpt <- Error (ProtocolError "duplicate chunked Transfer-Encoding")
+                            else
+                                isChunked <- true
+                        else
+                            errOpt <- Error (ProtocolError "unsupported Transfer-Encoding coding")
+                    pos <- comma + 1
+                if segCount = 0 && (match errOpt with | Ok () -> true | Error _ -> false) then
+                    errOpt <- Error (ProtocolError "empty Transfer-Encoding header")
+            hi <- hi + 1
+        match errOpt with
+        | Error e -> Error e
+        | Ok () ->
+            if seenTe && (not isChunked || tokenCount <> 1) then
+                Error (ProtocolError "invalid Transfer-Encoding header")
+            else
+                Ok isChunked
+
+    /// Strict RFC 9112 §6.3 Content-Length parser: rejects multiple, comma-separated, or malformed values.
+    let parseContentLengthHeaders (headers: HttpHeader array) : Result<option<int>, HttpError> =
+        let mutable clOpt : option<int> = None
+        let mutable clCount = 0
+        let mutable errOpt : Result<unit, HttpError> = Ok ()
+        let mutable hi = 0
+        while hi < headers.Length && (match errOpt with | Ok () -> true | Error _ -> false) do
+            if headerEqualsIgnoreCase headers.[hi].Name "Content-Length" then
+                clCount <- clCount + 1
+                if clCount > 1 then
+                    errOpt <- Error (ProtocolError "ambiguous multiple Content-Length headers")
+                else
+                    match parseDecimalNonNeg headers.[hi].Value with
+                    | None -> errOpt <- Error (ProtocolError "invalid Content-Length header")
+                    | Some n -> clOpt <- Some n
+            hi <- hi + 1
+        match errOpt with
+        | Error e -> Error e
+        | Ok () -> Ok clOpt
+
+    /// Strict Content-Encoding token parser (trimmed single coding; fail-closed on unsupported codings).
+    let parseContentEncoding (headers: HttpHeader array) : Result<int, HttpError> =
+        // 0 = identity/none, 1 = gzip, 2 = deflate
+        let mutable mode = 0
+        let mutable seen = 0
+        let mutable errOpt : Result<unit, HttpError> = Ok ()
+        let mutable hi = 0
+        while hi < headers.Length && (match errOpt with | Ok () -> true | Error _ -> false) do
+            if headerEqualsIgnoreCase headers.[hi].Name "Content-Encoding" then
+                seen <- seen + 1
+                if seen > 1 then
+                    errOpt <- Error (DecompressionFailed "multiple Content-Encoding headers unsupported")
+                else
+                    let vb = String.toBytes headers.[hi].Value
+                    let ts = trimStart vb 0 vb.Length
+                    let te = trimEnd vb ts vb.Length
+                    if ts >= te || not (isValidTokenRange vb ts te) then
+                        errOpt <- Error (DecompressionFailed "malformed Content-Encoding token")
+                    elif equalsIgnoreCaseRange vb ts (te - ts) "identity" then
+                        mode <- 0
+                    elif equalsIgnoreCaseRange vb ts (te - ts) "gzip" || equalsIgnoreCaseRange vb ts (te - ts) "x-gzip" then
+                        mode <- 1
+                    elif equalsIgnoreCaseRange vb ts (te - ts) "deflate" then
+                        mode <- 2
+                    else
+                        errOpt <- Error (DecompressionFailed "unsupported Content-Encoding")
+            hi <- hi + 1
+        match errOpt with
+        | Error e -> Error e
+        | Ok () -> Ok mode
+
+    type ParsedHead = {
+        StatusCode: int
+        Headers: HttpHeader array
+        BodyStart: int
+        IsChunked: bool
+        ContentLength: option<int>
+        RetryAfter: int
+        ContentEncodingMode: int
+        IsNoBody: bool
+    }
+
+    type HeadScanResult =
+        | HeadIncomplete
+        | HeadInvalid of HttpError
+        | HeadReady of ParsedHead
+
+    let parseHeaderBlock (raw: int array) (blockStart: int) (hdrEnd: int) : Result<int * HttpHeader array, HttpError> =
+        let statusEnd = findCrLf raw blockStart (hdrEnd + 2)
+        if statusEnd < blockStart + 12 then
+            Error (ProtocolError "malformed HTTP status line")
+        else
+            let isHttp1 =
+                raw.[blockStart] = 72 && raw.[blockStart + 1] = 84 && raw.[blockStart + 2] = 84 && raw.[blockStart + 3] = 80
+                && raw.[blockStart + 4] = 47 && raw.[blockStart + 5] = 49 && raw.[blockStart + 6] = 46
+                && (raw.[blockStart + 7] = 48 || raw.[blockStart + 7] = 49) && raw.[blockStart + 8] = 32
+            let sepOk = (statusEnd = blockStart + 12) || (raw.[blockStart + 12] = 32)
+            if not isHttp1 then
+                Error (ProtocolError "unsupported HTTP version in status line")
+            elif not sepOk then
+                Error (ProtocolError "invalid HTTP status code delimiter")
+            elif hasControlOrCrLfRange raw blockStart statusEnd true then
+                Error (ProtocolError "forbidden control character in HTTP status line")
+            else
+                let d0 = raw.[blockStart + 9] - 48
+                let d1 = raw.[blockStart + 10] - 48
+                let d2 = raw.[blockStart + 11] - 48
+                if d0 < 1 || d0 > 5 || d1 < 0 || d1 > 9 || d2 < 0 || d2 > 9 then
+                    Error (ProtocolError "invalid HTTP status code")
+                else
+                    let statusCode = d0 * 100 + d1 * 10 + d2
+                    let mutable hCount = 0
+                    let mutable lp = statusEnd + 2
+                    let mutable countOk = true
+                    while lp < hdrEnd && countOk do
+                        let le = findCrLf raw lp (hdrEnd + 2)
+                        if le < 0 then countOk <- false
+                        else
+                            hCount <- hCount + 1
+                            lp <- le + 2
+                    if not countOk then
+                        Error (ProtocolError "malformed HTTP header framing")
+                    else
+                        let headers : HttpHeader array = Array.create hCount { Name = ""; Value = "" }
+                        let mutable hi = 0
+                        let mutable parseErr : option<string> = None
+                        lp <- statusEnd + 2
+                        while lp < hdrEnd && (match parseErr with | None -> true | Some _ -> false) do
+                            let le = findCrLf raw lp (hdrEnd + 2)
+                            let mutable colon = -1
+                            let mutable ci = lp
+                            while ci < le && colon < 0 do
+                                if raw.[ci] = 58 then colon <- ci
+                                ci <- ci + 1
+                            if colon <= lp then
+                                parseErr <- Some "HTTP header line missing colon"
+                            elif not (isValidTokenRange raw lp colon) then
+                                parseErr <- Some "invalid HTTP response header field name (non-token or whitespace before colon)"
+                            elif hasControlOrCrLfRange raw (colon + 1) le true then
+                                parseErr <- Some "invalid HTTP response header value (forbidden CTL/NUL)"
+                            else
+                                let hName = sliceToString raw lp (colon - lp)
+                                let vStart = trimStart raw (colon + 1) le
+                                let vEnd = trimEnd raw vStart le
+                                let hVal = sliceToString raw vStart (vEnd - vStart)
+                                headers.[hi] <- { Name = hName; Value = hVal }
+                                hi <- hi + 1
+                                lp <- le + 2
+                        match parseErr with
+                        | Some msg -> Error (ProtocolError msg)
+                        | None -> Ok (statusCode, headers)
+
+    /// Scan past any leading 1xx informational responses (e.g. 100 Continue, 103 Early Hints)
+    /// and parse the final response head.
+    let scanResponseHead (reqMethod: HttpMethod) (raw: int array) (rawLen: int) : HeadScanResult =
+        let mutable offset = 0
+        let mutable outcome : option<HeadScanResult> = None
+        let mutable interimCount = 0
+        while (match outcome with | None -> true | Some _ -> false) do
+            if offset >= rawLen then
+                outcome <- Some HeadIncomplete
+            else
+                let hdrEnd = findHeaderEnd raw offset rawLen
+                if hdrEnd < 0 then
+                    outcome <- Some HeadIncomplete
+                else
+                    match parseHeaderBlock raw offset hdrEnd with
+                    | Error e -> outcome <- Some (HeadInvalid e)
+                    | Ok (statusCode, headers) ->
+                        if statusCode = 101 then
+                            outcome <- Some (HeadInvalid (ProtocolError "HTTP 101 Switching Protocols is unsupported"))
+                        elif statusCode >= 100 && statusCode <= 199 then
+                            interimCount <- interimCount + 1
+                            if interimCount > 16 then
+                                outcome <- Some (HeadInvalid (ProtocolError "too many consecutive 1xx informational responses"))
+                            else
+                                offset <- hdrEnd + 4
+                        else
+                            let isNoBody =
+                                (match reqMethod with | Head -> true | _ -> false)
+                                || statusCode = 204
+                                || statusCode = 304
+                            let teRes : Result<bool, HttpError> = if isNoBody then Ok false else parseTransferEncodingHeaders headers
+                            let clRes : Result<option<int>, HttpError> = if isNoBody then Ok None else parseContentLengthHeaders headers
+                            let ceRes : Result<int, HttpError> = if isNoBody then Ok 0 else parseContentEncoding headers
+                            match teRes, clRes, ceRes with
+                            | Error e, _, _ -> outcome <- Some (HeadInvalid e)
+                            | _, Error e, _ -> outcome <- Some (HeadInvalid e)
+                            | _, _, Error e -> outcome <- Some (HeadInvalid e)
+                            | Ok isChunked, Ok clOpt, Ok ceMode ->
+                                if isChunked && (match clOpt with | Some _ -> true | None -> false) then
+                                    outcome <- Some (HeadInvalid (ProtocolError "conflicting Transfer-Encoding: chunked and Content-Length"))
+                                else
+                                    let raOpt = findHeaderValue headers "Retry-After"
+                                    let retryAfter =
+                                        match raOpt with
+                                        | None -> -1
+                                        | Some s ->
+                                            match parseDecimalNonNeg s with
+                                            | Some secs -> secs
+                                            | None -> -1
+                                    outcome <- Some (HeadReady {
+                                        StatusCode = statusCode
+                                        Headers = headers
+                                        BodyStart = hdrEnd + 4
+                                        IsChunked = isChunked
+                                        ContentLength = clOpt
+                                        RetryAfter = retryAfter
+                                        ContentEncodingMode = ceMode
+                                        IsNoBody = isNoBody
+                                    })
+        match outcome with
+        | Some r -> r
+        | None -> HeadIncomplete
+
+    /// Strict RFC 9112 §7.1.1 chunk-ext validator (`*( BWS ";" BWS chunk-ext-name [ BWS "=" BWS chunk-ext-val ] )`).
+    let validateChunkExtensions (buf: int array) (startPos: int) (lineEnd: int) : bool =
+        let mutable p = trimStart buf startPos lineEnd
+        let mutable ok = true
+        while p < lineEnd && ok do
+            if (buf.[p] &&& 255) <> 59 then
+                ok <- false
+            else
+                p <- trimStart buf (p + 1) lineEnd
+                let nameStart = p
+                while p < lineEnd && (buf.[p] &&& 255) <> 59 && (buf.[p] &&& 255) <> 61 && (buf.[p] &&& 255) <> 32 && (buf.[p] &&& 255) <> 9 do
+                    p <- p + 1
+                if not (isValidTokenRange buf nameStart p) then
+                    ok <- false
+                else
+                    p <- trimStart buf p lineEnd
+                    if p < lineEnd && (buf.[p] &&& 255) = 61 then
+                        p <- trimStart buf (p + 1) lineEnd
+                        if p >= lineEnd then
+                            ok <- false
+                        elif (buf.[p] &&& 255) = 34 then
+                            // quoted-string
+                            p <- p + 1
+                            let mutable closed = false
+                            while p < lineEnd && not closed && ok do
+                                let b = buf.[p] &&& 255
+                                if b = 92 then
+                                    if p + 1 >= lineEnd then ok <- false
+                                    else
+                                        let nb = buf.[p + 1] &&& 255
+                                        if nb < 9 || (nb > 9 && nb < 32) || nb = 127 then ok <- false
+                                        p <- p + 2
+                                elif b = 34 then
+                                    closed <- true
+                                    p <- p + 1
+                                elif b < 9 || (b > 9 && b < 32) || b = 127 then
+                                    ok <- false
+                                else
+                                    p <- p + 1
+                            if not closed then ok <- false
+                            else p <- trimStart buf p lineEnd
+                        else
+                            let valStart = p
+                            while p < lineEnd && (buf.[p] &&& 255) <> 59 && (buf.[p] &&& 255) <> 32 && (buf.[p] &&& 255) <> 9 do
+                                p <- p + 1
+                            if not (isValidTokenRange buf valStart p) then ok <- false
+                            else p <- trimStart buf p lineEnd
+        ok
+
+    /// Strict RFC 9112 §7.1.2 trailer-section field-line validator (`field-name ":" OWS field-value OWS`).
+    let validateTrailerLine (buf: int array) (lineStart: int) (lineEnd: int) : bool =
+        let mutable colon = -1
+        let mutable ci = lineStart
+        while ci < lineEnd && colon < 0 do
+            if (buf.[ci] &&& 255) = 58 then colon <- ci
+            ci <- ci + 1
+        colon > lineStart
+        && isValidTokenRange buf lineStart colon
+        && not (hasControlOrCrLfRange buf (colon + 1) lineEnd true)
+
+    let scanChunkedFraming (buf: int array) (startPos: int) (endPos: int) (maxBodyBytes: int) : HttpFramingState =
+        let mutable pos = startPos
+        let mutable totalOut = 0
+        let mutable outcome : option<HttpFramingState> = None
+        while (match outcome with | None -> true | Some _ -> false) do
+            let lineEnd = findCrLf buf pos endPos
+            if lineEnd < 0 then
+                outcome <- Some FramingIncomplete
+            else
+                let mutable p = pos
+                let mutable sizeVal = 0
+                let mutable digits = 0
+                let mutable sizeBad = false
+                while p < lineEnd && buf.[p] <> 59 && buf.[p] <> 32 && buf.[p] <> 9 && not sizeBad do
+                    let dv = hexDigitVal buf.[p]
+                    if dv < 0 || sizeVal > 268435455 then
+                        sizeBad <- true
+                    else
+                        sizeVal <- sizeVal * 16 + dv
+                        digits <- digits + 1
+                    p <- p + 1
+                if sizeBad || digits = 0 then
+                    outcome <- Some (FramingInvalid (ProtocolError "malformed chunk size in Transfer-Encoding: chunked"))
+                elif not (validateChunkExtensions buf p lineEnd) then
+                    outcome <- Some (FramingInvalid (ProtocolError "malformed chunk extension in Transfer-Encoding: chunked"))
+                else
+                    pos <- lineEnd + 2
+                    if sizeVal = 0 then
+                        let mutable trailerDone = false
+                        while not trailerDone && (match outcome with | None -> true | Some _ -> false) do
+                            let trEnd = findCrLf buf pos endPos
+                            if trEnd < 0 then
+                                outcome <- Some FramingIncomplete
+                            elif trEnd = pos then
+                                pos <- trEnd + 2
+                                trailerDone <- true
+                            elif not (validateTrailerLine buf pos trEnd) then
+                                outcome <- Some (FramingInvalid (ProtocolError "malformed trailer field line in Transfer-Encoding: chunked"))
+                            else
+                                pos <- trEnd + 2
+                        if trailerDone then
+                            outcome <- Some FramingComplete
+                    else
+                        if totalOut + sizeVal > maxBodyBytes then
+                            outcome <- Some (FramingInvalid ResponseTooLarge)
+                        elif pos + sizeVal + 2 > endPos then
+                            outcome <- Some FramingIncomplete
+                        elif buf.[pos + sizeVal] <> 13 || buf.[pos + sizeVal + 1] <> 10 then
+                            outcome <- Some (FramingInvalid (ProtocolError "missing CRLF after chunk payload"))
+                        else
+                            totalOut <- totalOut + sizeVal
+                            pos <- pos + sizeVal + 2
+        match outcome with
+        | Some s -> s
+        | None -> FramingIncomplete
+
+    let decodeChunked (buf: int array) (startPos: int) (endPos: int) (maxBodyBytes: int) : Result<int array, HttpError> =
+        let mutable pos = startPos
+        let mutable cap = if maxBodyBytes < 256 then maxBodyBytes else 256
+        let mutable out : int array = Array.zeroCreate cap
+        let mutable outLen = 0
+        let mutable finished = false
+        let mutable errOpt : Result<unit, HttpError> = Ok ()
+
+        while not finished && (match errOpt with | Ok () -> true | Error _ -> false) do
+            let lineEnd = findCrLf buf pos endPos
+            if lineEnd < 0 then
+                errOpt <- Error TruncatedChunkedBody
+            else
+                let mutable p = pos
+                let mutable sizeVal = 0
+                let mutable digits = 0
+                let mutable sizeBad = false
+                while p < lineEnd && buf.[p] <> 59 && buf.[p] <> 32 && buf.[p] <> 9 && not sizeBad do
+                    let dv = hexDigitVal buf.[p]
+                    if dv < 0 || sizeVal > 268435455 then
+                        sizeBad <- true
+                    else
+                        sizeVal <- sizeVal * 16 + dv
+                        digits <- digits + 1
+                    p <- p + 1
+                if sizeBad || digits = 0 then
+                    errOpt <- Error (ProtocolError "malformed chunk size in Transfer-Encoding: chunked")
+                elif not (validateChunkExtensions buf p lineEnd) then
+                    errOpt <- Error (ProtocolError "malformed chunk extension in Transfer-Encoding: chunked")
+                else
+                    pos <- lineEnd + 2
+                    if sizeVal = 0 then
+                        let mutable trailerDone = false
+                        while not trailerDone && (match errOpt with | Ok () -> true | Error _ -> false) do
+                            let trEnd = findCrLf buf pos endPos
+                            if trEnd < 0 then
+                                errOpt <- Error TruncatedChunkedBody
+                            elif trEnd = pos then
+                                pos <- trEnd + 2
+                                trailerDone <- true
+                            elif not (validateTrailerLine buf pos trEnd) then
+                                errOpt <- Error (ProtocolError "malformed trailer field line in Transfer-Encoding: chunked")
+                            else
+                                pos <- trEnd + 2
+                        if (match errOpt with | Ok () -> true | Error _ -> false) then
+                            finished <- true
+                    else
+                        if pos + sizeVal + 2 > endPos then
+                            errOpt <- Error TruncatedChunkedBody
+                        elif buf.[pos + sizeVal] <> 13 || buf.[pos + sizeVal + 1] <> 10 then
+                            errOpt <- Error (ProtocolError "missing CRLF after chunk payload")
+                        elif outLen + sizeVal > maxBodyBytes then
+                            errOpt <- Error ResponseTooLarge
+                        else
+                            if outLen + sizeVal > out.Length then
+                                let mutable nextCap = if out.Length > 0 then out.Length else 256
+                                while nextCap < outLen + sizeVal do
+                                    let d = nextCap * 2
+                                    nextCap <- if d > maxBodyBytes || d < nextCap then maxBodyBytes else d
+                                let nextArr : int array = Array.zeroCreate nextCap
+                                let mutable ci = 0
+                                while ci < outLen do
+                                    nextArr.[ci] <- out.[ci]
+                                    ci <- ci + 1
+                                out <- nextArr
+                            let mutable k = 0
+                            while k < sizeVal do
+                                out.[outLen + k] <- buf.[pos + k] &&& 255
+                                k <- k + 1
+                            outLen <- outLen + sizeVal
+                            pos <- pos + sizeVal + 2
+
+        match errOpt with
+        | Error e -> Error e
+        | Ok () ->
+            let exact : int array = Array.zeroCreate outLen
+            let mutable i = 0
+            while i < outLen do
+                exact.[i] <- out.[i]
+                i <- i + 1
+            Ok exact
+
+    let checkResponseFraming (reqMethod: HttpMethod) (raw: int array) (rawLen: int) (maxBodyBytes: int) : HttpFramingState =
+        if rawLen < 0 || rawLen > raw.Length then
+            FramingInvalid (ProtocolError "invalid response buffer length")
+        else
+            match scanResponseHead reqMethod raw rawLen with
+            | HeadIncomplete -> FramingIncomplete
+            | HeadInvalid e -> FramingInvalid e
+            | HeadReady h ->
+                if h.IsNoBody then
+                    FramingComplete
+                elif h.IsChunked then
+                    scanChunkedFraming raw h.BodyStart rawLen maxBodyBytes
+                else
+                    match h.ContentLength with
+                    | Some cl ->
+                        if cl > maxBodyBytes then
+                            FramingInvalid ResponseTooLarge
+                        elif rawLen - h.BodyStart >= cl then
+                            FramingComplete
+                        else
+                            FramingIncomplete
+                    | None ->
+                        if rawLen - h.BodyStart > maxBodyBytes then
+                            FramingInvalid ResponseTooLarge
+                        else
+                            // Close-delimited response: awaits peer EOF
+                            FramingIncomplete
+
+    let parseResponseForMethod (reqMethod: HttpMethod) (raw: int array) (rawLen: int) (maxBodyBytes: int) : Result<HttpResponse, HttpError> =
+        if rawLen < 0 || rawLen > raw.Length then
+            Error (ProtocolError "invalid response buffer length")
+        else
+            match scanResponseHead reqMethod raw rawLen with
+            | HeadIncomplete ->
+                Error (ProtocolError "incomplete HTTP response headers (missing CRLFCRLF)")
+            | HeadInvalid e ->
+                Error e
+            | HeadReady h ->
+                if h.IsNoBody then
+                    Ok {
+                        StatusCode = h.StatusCode
+                        Headers = h.Headers
+                        Body = Array.zeroCreate 0
+                        RetryAfterSeconds = h.RetryAfter
+                    }
+                else
+                    let rawBodyRes : Result<int array, HttpError> =
+                        if h.IsChunked then
+                            decodeChunked raw h.BodyStart rawLen maxBodyBytes
+                        else
+                            match h.ContentLength with
+                            | Some cl ->
+                                if cl > maxBodyBytes then
+                                    Error ResponseTooLarge
+                                elif rawLen - h.BodyStart < cl then
+                                    Error (ProtocolError "truncated Content-Length response body")
+                                else
+                                    let b : int array = Array.zeroCreate cl
+                                    let mutable k = 0
+                                    while k < cl do
+                                        b.[k] <- raw.[h.BodyStart + k] &&& 255
+                                        k <- k + 1
+                                    Ok b
+                            | None ->
+                                let avail = rawLen - h.BodyStart
+                                if avail > maxBodyBytes then
+                                    Error ResponseTooLarge
+                                else
+                                    let b : int array = Array.zeroCreate avail
+                                    let mutable k = 0
+                                    while k < avail do
+                                        b.[k] <- raw.[h.BodyStart + k] &&& 255
+                                        k <- k + 1
+                                    Ok b
+                    match rawBodyRes with
+                    | Error e -> Error e
+                    | Ok wireBody ->
+                        let finalBodyRes =
+                            if h.ContentEncodingMode = 1 then
+                                gunzip wireBody maxBodyBytes
+                            elif h.ContentEncodingMode = 2 then
+                                inflateZlib wireBody maxBodyBytes
+                            else
+                                Ok wireBody
+                        match finalBodyRes with
+                        | Error e -> Error e
+                        | Ok body ->
+                            Ok {
+                                StatusCode = h.StatusCode
+                                Headers = h.Headers
+                                Body = body
+                                RetryAfterSeconds = h.RetryAfter
+                            }
+
+    let parseResponse (raw: int array) (rawLen: int) (maxBodyBytes: int) : Result<HttpResponse, HttpError> =
+        parseResponseForMethod Get raw rawLen maxBodyBytes

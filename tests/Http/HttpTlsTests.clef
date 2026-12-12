@@ -1,0 +1,1242 @@
+///{ Pure-Clef loopback TLS 1.2/1.3 fault server & discriminating test suite for Fidelity.Platform #27.
+     Exercises:
+       - Positive: chunked JSON + multi-fd poll(2) multiplexing + forced SSL_ERROR_WANT_READ,
+         RFC 1952 single & multi-member gzip + RFC 1950 deflate (pure Tier-1 cross-checked against
+         Farscape Zlib oracle), binary payload with NUL bytes, incremental streaming
+         multipart/form-data (peer verifies exact declared vs received Content-Length),
+         512 KiB upload + forced SSL_ERROR_WANT_WRITE + concurrent pipe fd,
+         framing-driven completion on persistent keep-alive connection (no EOF wait),
+         HEAD with nonzero Content-Length, and 100 Continue -> 304 Not Modified.
+       - Exact-reason negatives: untrusted self-signed cert (TlsVerifyFailed, 0 HTTP bytes sent),
+         trusted CA mismatched hostname (TlsHostnameMismatch 62, 0 HTTP bytes sent),
+         expired deadline (DeadlineExceeded + deterministic single close),
+         RFC 9112 request & response smuggling/framing rejections.
+       - Fault-injection: truncated chunked body (TruncatedChunkedBody),
+         discriminating unmasked-child mid-SSL_write peer reset proving SIGPIPE was raised and
+         masked without killing the child process (failedDuringSend + bytesSent >= 4096 + sigpending),
+         HTTP 429 with Retry-After: 2.
+       - Optional non-gating `--live-cf` smoke check against api.cloudflare.com over system CA store.
+}///
+module Fidelity.Platform.Tests.HttpTlsTests
+
+open Fidelity.Platform.Http.Types
+open Fidelity.Platform.Http.GzipInflate
+open Fidelity.Platform.Http.Codec
+open Fidelity.Platform.Http.PosixNet
+open Fidelity.Platform.Http.Linux.TlsTransport
+open Fidelity.Platform.Http.Linux.HttpTransport
+open Fidelity.Platform.Tests.TestPosix
+open Farscape.Generated.Libssl
+open Farscape.Generated.Zlib
+
+let checkTest (st: int array) (cond: bool) (label: string) : unit =
+    if cond then
+        st.[0] <- st.[0] + 1
+    else
+        st.[1] <- st.[1] + 1
+        Console.ewriteln $"  [FAIL] {label}"
+
+let writeLe16 (buf: int array) (off: int) (v: int) : unit =
+    buf.[off] <- v &&& 255
+    buf.[off + 1] <- (v >>> 8) &&& 255
+
+let writeLe32 (buf: int array) (off: int) (v: int) : unit =
+    buf.[off] <- v &&& 255
+    buf.[off + 1] <- (v >>> 8) &&& 255
+    buf.[off + 2] <- (v >>> 16) &&& 255
+    buf.[off + 3] <- (v >>> 24) &&& 255
+
+let writeLe64 (buf: int array) (off: int) (v: int) : unit =
+    writeLe32 buf off (v &&& 4294967295)
+    writeLe32 buf (off + 4) ((v >>> 32) &&& 4294967295)
+
+let readLe32 (buf: int array) (off: int) : int =
+    (buf.[off] &&& 255)
+    ||| ((buf.[off + 1] &&& 255) <<< 8)
+    ||| ((buf.[off + 2] &&& 255) <<< 16)
+    ||| ((buf.[off + 3] &&& 255) <<< 24)
+
+let sleepMs (ms: int) : unit =
+    let req : int array = Array.zeroCreate 16
+    let rem : int array = Array.zeroCreate 16
+    writeLe64 req 0 (ms / 1000)
+    writeLe64 req 8 ((ms % 1000) * 1000000)
+    let _ = c_nanosleep req rem
+    ()
+
+let concatBytes (a: int array) (b: int array) : int array =
+    let out : int array = Array.zeroCreate (a.Length + b.Length)
+    let mutable i = 0
+    while i < a.Length do
+        out.[i] <- a.[i] &&& 255
+        i <- i + 1
+    let mutable j = 0
+    while j < b.Length do
+        out.[a.Length + j] <- b.[j] &&& 255
+        j <- j + 1
+    out
+
+let bytesEqual (a: int array) (b: int array) : bool =
+    if a.Length <> b.Length then false
+    else
+        let mutable ok = true
+        let mutable i = 0
+        while i < a.Length && ok do
+            if (a.[i] &&& 255) <> (b.[i] &&& 255) then ok <- false
+            i <- i + 1
+        ok
+
+let bytesContainsAscii (hay: int array) (hayLen: int) (needle: string) : bool =
+    let nb = String.toBytes needle
+    if nb.Length = 0 || nb.Length > hayLen then false
+    else
+        let mutable found = false
+        let mutable i = 0
+        while i + nb.Length <= hayLen && not found do
+            let mutable m = true
+            let mutable j = 0
+            while j < nb.Length && m do
+                if (hay.[i + j] &&& 255) <> (nb.[j] &&& 255) then m <- false
+                j <- j + 1
+            if m then found <- true
+            i <- i + 1
+        found
+
+let bytesContainsSeq (hay: int array) (hayLen: int) (seqBytes: int array) : bool =
+    if seqBytes.Length = 0 || seqBytes.Length > hayLen then false
+    else
+        let mutable found = false
+        let mutable i = 0
+        while i + seqBytes.Length <= hayLen && not found do
+            let mutable m = true
+            let mutable j = 0
+            while j < seqBytes.Length && m do
+                if (hay.[i + j] &&& 255) <> (seqBytes.[j] &&& 255) then m <- false
+                j <- j + 1
+            if m then found <- true
+            i <- i + 1
+        found
+
+let findHeaderTerminator (buf: int array) (len: int) : int =
+    let mutable p = 0
+    let mutable found = -1
+    while p + 3 < len && found < 0 do
+        if buf.[p] = 13 && buf.[p + 1] = 10 && buf.[p + 2] = 13 && buf.[p + 3] = 10 then
+            found <- p + 4
+        p <- p + 1
+    found
+
+/// Parse the declared `Content-Length:` value from raw HTTP request headers (`-1` if absent/invalid).
+let extractDeclaredContentLength (buf: int array) (hdrEnd: int) : int =
+    let needle = String.toBytes "Content-Length:"
+    let mutable found = -1
+    let mutable i = 0
+    while i + needle.Length < hdrEnd && found < 0 do
+        let mutable m = true
+        let mutable j = 0
+        while j < needle.Length && m do
+            let a = buf.[i + j] &&& 255
+            let b = needle.[j] &&& 255
+            let al = if a >= 65 && a <= 90 then a + 32 else a
+            let bl = if b >= 65 && b <= 90 then b + 32 else b
+            if al <> bl then m <- false
+            j <- j + 1
+        if m then
+            let mutable p = i + needle.Length
+            while p < hdrEnd && (buf.[p] = 32 || buf.[p] = 9) do p <- p + 1
+            let mutable acc = 0
+            let mutable digits = 0
+            let mutable ok = true
+            while p < hdrEnd && buf.[p] <> 13 && buf.[p] <> 10 && ok do
+                let d = (buf.[p] &&& 255) - 48
+                if d >= 0 && d <= 9 then
+                    acc <- acc * 10 + d
+                    digits <- digits + 1
+                else
+                    ok <- false
+                p <- p + 1
+            if ok && digits > 0 then found <- acc
+        i <- i + 1
+    found
+
+let sslWriteAll (ssl: CHandle<Ssl>) (data: int array) (chunkSize: int) (delayMs: int) : bool =
+    let mutable pos = 0
+    let mutable ok = true
+    let scratch : int array = Array.zeroCreate (if chunkSize > 0 then chunkSize else 4096)
+    while pos < data.Length && ok do
+        let rem = data.Length - pos
+        let take = if rem < scratch.Length then rem else scratch.Length
+        let mutable i = 0
+        while i < take do
+            scratch.[i] <- data.[pos + i]
+            i <- i + 1
+        let w = if take >= 0 && take <= scratch.Length then SSL_write ssl scratch take else -1
+        if w <= 0 then ok <- false
+        else
+            pos <- pos + w
+            if delayMs > 0 && pos < data.Length then sleepMs delayMs
+    ok
+
+// Bind a TCP listener on 127.0.0.1:0 and return (listenFd, ephemeralPort)
+let bindLoopbackListener () : int * int =
+    let lfd = c_socket AF_INET (SOCK_STREAM ||| SOCK_CLOEXEC) 0
+    let one : int array = Array.zeroCreate 4
+    writeLe32 one 0 1
+    let _ = c_setsockopt lfd SOL_SOCKET SO_REUSEADDR one 4
+    let sa : int array = Array.zeroCreate 16
+    writeLe16 sa 0 AF_INET
+    writeLe16 sa 2 0
+    sa.[4] <- 127
+    sa.[5] <- 0
+    sa.[6] <- 0
+    sa.[7] <- 1
+    let br = c_bind lfd sa 16
+    let lr = if br = 0 then c_listen lfd 4 else -1
+    let boundSa : int array = Array.zeroCreate 16
+    let boundLen : int array = Array.zeroCreate 4
+    writeLe32 boundLen 0 16
+    let gr = if lr = 0 then c_getsockname lfd boundSa boundLen else -1
+    if gr <> 0 then
+        let _ = c_close lfd
+        (-1, -1)
+    else
+        let netPort = (boundSa.[2] &&& 255) ||| ((boundSa.[3] &&& 255) <<< 8)
+        let hostPort = c_ntohs netPort
+        (lfd, hostPort)
+
+// Server behavior modes for the pure-Clef loopback TLS fault server
+let literal SRV_CHUNKED_TRICKLE = 1
+let literal SRV_GZIP_OK = 2
+let literal SRV_BINARY_NUL = 3
+let literal SRV_MULTIPART_VERIFY = 4
+let literal SRV_LARGE_UPLOAD = 5
+let literal SRV_VERIFY_REJECT_OBSERVE = 6
+let literal SRV_STALL_DEADLINE = 7
+let literal SRV_TRUNCATED_CHUNKED = 8
+let literal SRV_RST_MID_WRITE = 9
+let literal SRV_HTTP_429 = 10
+let literal SRV_DEFLATE_OK = 11
+let literal SRV_KEEPALIVE_NO_EOF = 12
+let literal SRV_HEAD_WITH_CL = 13
+let literal SRV_100_THEN_304 = 14
+let literal SRV_EARLY_429_UPLOAD = 15
+let literal SRV_TCP_RST_LINGER = 16
+
+let gzipPayloadBytes : int array =
+    [ 31; 139; 8; 0; 0; 0; 0; 0; 2; 255; 237; 205; 75; 10; 194; 64; 16; 132; 225; 187; 244; 186; 20; 227; 219; 92; 69; 178; 24; 218; 22; 2; 19; 71; 250; 33; 226; 144; 187; 59; 57; 132; 59; 151; 69; 125; 240; 87; 82; 177; 200; 78; 125; 37; 243; 228; 97; 212; 83; 98; 31; 95; 66; 160; 79; 121; 72; 219; 156; 229; 190; 226; 92; 226; 182; 150; 119; 154; 158; 121; 249; 70; 151; 169; 225; 107; 135; 45; 118; 216; 227; 128; 35; 78; 56; 227; 130; 110; 51; 204; 32; 11; 102; 177; 38; 92; 67; 64; 162; 90; 116; 241; 195; 92; 255; 205; 159; 53; 191; 33; 9; 255; 238; 208; 1; 0; 0 ]
+
+let gzipStoredBytes : int array =
+    [ 31; 139; 8; 0; 0; 0; 0; 0; 4; 255; 1; 31; 0; 224; 255; 115; 116; 111; 114; 101; 100; 32; 98; 108; 111; 99; 107; 32; 112; 97; 121; 108; 111; 97; 100; 32; 48; 49; 50; 51; 52; 53; 54; 55; 56; 57; 78; 214; 242; 249; 31; 0; 0; 0 ]
+
+let gzipFixedBytes : int array =
+    [ 31; 139; 8; 0; 0; 0; 0; 0; 0; 255; 203; 72; 205; 201; 201; 87; 72; 203; 172; 72; 77; 81; 200; 40; 77; 75; 203; 77; 204; 83; 4; 0; 228; 253; 35; 44; 20; 0; 0; 0 ]
+
+let deflateZlibBytes : int array =
+    [ 120; 156; 203; 72; 205; 201; 201; 215; 77; 43; 202; 207; 213; 77; 75; 44; 42; 78; 78; 44; 72; 213; 173; 202; 201; 76; 210; 77; 73; 77; 203; 73; 44; 73; 205; 160; 80; 30; 0; 251; 37; 36; 214 ]
+
+let binaryNulExpected : int array =
+    [ 0; 1; 2; 0; 255; 128; 0; 65; 66; 0; 13; 10; 0; 0; 42; 0 ]
+
+let multipartNulExpected : int array =
+    [ 0; 255; 65; 0; 66; 0 ]
+
+let runLoopbackChild (lfd: int) (reportWriteFd: int) (hbWriteFd: int) (certPem: string) (keyPem: string) (mode: int) : unit =
+    let _ = TlsTransport.maskSigpipe ()
+    let peerAddr : int array = Array.zeroCreate 16
+    let peerLen : int array = Array.zeroCreate 4
+    writeLe32 peerLen 0 16
+    let cfd = c_accept lfd peerAddr peerLen
+    let _ = c_close lfd
+    let repBuf : int array = Array.zeroCreate 4
+    let mutable httpBytesSeen = 0
+    if cfd >= 0 then
+        let meth = TLS_server_method ()
+        match SSL_CTX_new meth with
+        | None -> ()
+        | Some sctx ->
+            let c1 = SSL_CTX_use_certificate_file sctx certPem SSL_FILETYPE_PEM
+            let c2 = SSL_CTX_use_PrivateKey_file sctx keyPem SSL_FILETYPE_PEM
+            if c1 = 1 && c2 = 1 then
+                match SSL_new sctx with
+                | None -> ()
+                | Some ssl ->
+                    let _ = SSL_set_fd ssl cfd
+                    let acc = SSL_accept ssl
+                    if acc = 1 then
+                        let reqBuf : int array = Array.zeroCreate 16384
+                        if mode = SRV_RST_MID_WRITE then
+                            // Observe genuine client HTTP write progress (>= 4096 bytes) before closing the peer socket
+                            // so client SSL_write continues hitting a closed peer and triggers EPIPE + SIGPIPE!
+                            let smallRcv : int array = Array.zeroCreate 4
+                            writeLe32 smallRcv 0 32768
+                            let _ = c_setsockopt cfd SOL_SOCKET SO_RCVBUF smallRcv 4
+                            let mutable got = 0
+                            let mutable rDone = false
+                            while got < 4096 && not rDone do
+                                let n = SSL_read ssl reqBuf 4096
+                                if n <= 0 then rDone <- true
+                                else got <- got + n
+                            httpBytesSeen <- got
+                            // Send TLS close_notify + FIN and close fd while client still has >450 KiB to SSL_write.
+                            // Client's next write triggers RST, and the following write triggers EPIPE + SIGPIPE.
+                            let _ = SSL_shutdown ssl
+                            SSL_free ssl
+                            SSL_CTX_free sctx
+                            let _ = c_shutdown cfd SHUT_RDWR
+                            let _ = c_close cfd
+                            writeLe32 repBuf 0 httpBytesSeen
+                            let _ = c_write reportWriteFd repBuf 4
+                            let _ = c_close reportWriteFd
+                            if hbWriteFd >= 0 then let _ = c_close hbWriteFd in ()
+                            c_exit 0
+                        elif mode = SRV_TCP_RST_LINGER then
+                            // Observe genuine client HTTP write progress (>= 4096 bytes), then emit an abrupt
+                            // kernel TCP RST via SO_LINGER {1,0} + close (no TLS close_notify).
+                            let smallRcv : int array = Array.zeroCreate 4
+                            writeLe32 smallRcv 0 32768
+                            let _ = c_setsockopt cfd SOL_SOCKET SO_RCVBUF smallRcv 4
+                            let mutable got = 0
+                            let mutable rDone = false
+                            while got < 4096 && not rDone do
+                                let n = SSL_read ssl reqBuf 4096
+                                if n <= 0 then rDone <- true
+                                else got <- got + n
+                            httpBytesSeen <- got
+                            let linger : int array = Array.zeroCreate 8
+                            writeLe32 linger 0 1
+                            writeLe32 linger 4 0
+                            let _ = c_setsockopt cfd SOL_SOCKET SO_LINGER linger 8
+                            SSL_free ssl
+                            SSL_CTX_free sctx
+                            let _ = c_close cfd
+                            writeLe32 repBuf 0 httpBytesSeen
+                            let _ = c_write reportWriteFd repBuf 4
+                            let _ = c_close reportWriteFd
+                            if hbWriteFd >= 0 then let _ = c_close hbWriteFd in ()
+                            c_exit 0
+                        elif mode = SRV_STALL_DEADLINE then
+                            let n = SSL_read ssl reqBuf reqBuf.Length
+                            if n > 0 then httpBytesSeen <- n
+                            sleepMs 350
+                        elif mode = SRV_LARGE_UPLOAD then
+                            let smallRcv : int array = Array.zeroCreate 4
+                            writeLe32 smallRcv 0 32768
+                            let _ = c_setsockopt cfd SOL_SOCKET SO_RCVBUF smallRcv 4
+                            let hbMsg : int array = [ 87 ] // 'W'
+                            sleepMs 40
+                            if hbWriteFd >= 0 then let _ = c_write hbWriteFd hbMsg 1 in ()
+                            let mutable totalRead = 0
+                            let mutable hdrLen = -1
+                            let hdrAcc : int array = Array.zeroCreate 512
+                            let mutable hdrAccLen = 0
+                            let mutable rLoop = true
+                            while rLoop do
+                                let n = SSL_read ssl reqBuf 4096
+                                if n <= 0 then rLoop <- false
+                                else
+                                    if hdrLen < 0 then
+                                        let mutable k = 0
+                                        while k < n && hdrAccLen < hdrAcc.Length do
+                                            hdrAcc.[hdrAccLen] <- reqBuf.[k]
+                                            hdrAccLen <- hdrAccLen + 1
+                                            k <- k + 1
+                                        hdrLen <- findHeaderTerminator hdrAcc hdrAccLen
+                                    totalRead <- totalRead + n
+                                    if hdrLen >= 0 && totalRead >= hdrLen + 524288 then rLoop <- false
+                            httpBytesSeen <- totalRead
+                            let bodyStr = $"uploaded={totalRead - hdrLen}"
+                            let respStr = $"HTTP/1.1 200 OK\r\nContent-Length: {bodyStr.Length}\r\nConnection: close\r\n\r\n{bodyStr}"
+                            let _ = sslWriteAll ssl (String.toBytes respStr) 4096 0
+                            ()
+                        elif mode = SRV_EARLY_429_UPLOAD then
+                            // Read first 4 KiB of backpressured 512 KiB upload, pause briefly so client hits WANT_WRITE,
+                            // then send a 10 KiB (> 8 KiB ReadScratch) 429 Retry-After: 5 response while holding socket open.
+                            let smallRcv : int array = Array.zeroCreate 4
+                            writeLe32 smallRcv 0 32768
+                            let _ = c_setsockopt cfd SOL_SOCKET SO_RCVBUF smallRcv 4
+                            let mutable got = 0
+                            let mutable rDone = false
+                            while got < 4096 && not rDone do
+                                let n = SSL_read ssl reqBuf 4096
+                                if n <= 0 then rDone <- true
+                                else got <- got + n
+                            httpBytesSeen <- got
+                            sleepMs 30
+                            let earlyBody : int array = Array.create 10240 82 // 'R'
+                            let earlyHdr = String.toBytes $"HTTP/1.1 429 Too Many Requests\r\nRetry-After: 5\r\nContent-Length: {earlyBody.Length}\r\nConnection: close\r\n\r\n"
+                            let resp429 = concatBytes earlyHdr earlyBody
+                            let _ = sslWriteAll ssl resp429 4096 0
+                            sleepMs 120
+                            ()
+                        elif mode = SRV_MULTIPART_VERIFY then
+                            let accum : int array = Array.zeroCreate 65536
+                            let mutable accumLen = 0
+                            let mutable hdrEnd = -1
+                            let mutable declaredCl = -1
+                            let mutable doneRead = false
+                            while not doneRead do
+                                let n = SSL_read ssl reqBuf reqBuf.Length
+                                if n <= 0 then doneRead <- true
+                                else
+                                    let mutable k = 0
+                                    while k < n && accumLen < accum.Length do
+                                        accum.[accumLen] <- reqBuf.[k]
+                                        accumLen <- accumLen + 1
+                                        k <- k + 1
+                                    if hdrEnd < 0 then
+                                        hdrEnd <- findHeaderTerminator accum accumLen
+                                        if hdrEnd > 0 then
+                                            declaredCl <- extractDeclaredContentLength accum hdrEnd
+                                    if hdrEnd > 0 && declaredCl >= 0 && accumLen >= hdrEnd + declaredCl then
+                                        doneRead <- true
+                            httpBytesSeen <- accumLen
+                            let rxBodyLen = if hdrEnd > 0 then accumLen - hdrEnd else -1
+                            let hasEscField = bytesContainsAscii accum accumLen "name=\"meta\\\"quote\\\\slash\""
+                            let hasEscFile = bytesContainsAscii accum accumLen "filename=\"file\\\"1.bin\""
+                            let hasBin = bytesContainsSeq accum accumLen multipartNulExpected
+                            let closeMarker = String.toBytes "--clef-boundary-27--\r\n"
+                            let closeOff = hdrEnd + declaredCl - closeMarker.Length
+                            let mutable closingAtExactEnd =
+                                hdrEnd > 0 && declaredCl >= closeMarker.Length && accumLen = hdrEnd + declaredCl
+                            let mutable cm = 0
+                            while cm < closeMarker.Length && closingAtExactEnd do
+                                if (accum.[closeOff + cm] &&& 255) <> (closeMarker.[cm] &&& 255) then
+                                    closingAtExactEnd <- false
+                                cm <- cm + 1
+                            let clExact = declaredCl > 0 && declaredCl = rxBodyLen
+                            let bodyStr =
+                                if hasEscField && hasEscFile && hasBin && closingAtExactEnd && clExact then
+                                    $"multipart-ok:cl={declaredCl}:rx={rxBodyLen}"
+                                else
+                                    $"multipart-bad:cl={declaredCl}:rx={rxBodyLen}"
+                            let respStr = $"HTTP/1.1 201 Created\r\nContent-Length: {bodyStr.Length}\r\nConnection: close\r\n\r\n{bodyStr}"
+                            let _ = sslWriteAll ssl (String.toBytes respStr) 4096 0
+                            ()
+                        else
+                            let n = SSL_read ssl reqBuf reqBuf.Length
+                            if n > 0 then httpBytesSeen <- n
+                            if mode = SRV_CHUNKED_TRICKLE then
+                                let hb1 : int array = [ 72 ] // 'H'
+                                let hb2 : int array = [ 73 ] // 'I'
+                                let hb3 : int array = [ 33 ] // '!'
+                                let wire =
+                                    String.toBytes
+                                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n10\r\n{\"ok\":true,\"chun\r\n24\r\nked\":42,\"msg\":\"hello-from-clef-tls\"}\r\n0\r\n\r\n"
+                                if hbWriteFd >= 0 then let _ = c_write hbWriteFd hb1 1 in ()
+                                let _ = sslWriteAll ssl wire 11 6
+                                if hbWriteFd >= 0 then
+                                    let _ = c_write hbWriteFd hb2 1
+                                    sleepMs 6
+                                    let _ = c_write hbWriteFd hb3 1
+                                    ()
+                            elif mode = SRV_GZIP_OK then
+                                let hdr = String.toBytes $"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: {gzipPayloadBytes.Length}\r\nConnection: close\r\n\r\n"
+                                let full = concatBytes hdr gzipPayloadBytes
+                                let _ = sslWriteAll ssl full 64 2
+                                ()
+                            elif mode = SRV_BINARY_NUL then
+                                let hdr = String.toBytes $"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {binaryNulExpected.Length}\r\nConnection: close\r\n\r\n"
+                                let full = concatBytes hdr binaryNulExpected
+                                let _ = sslWriteAll ssl full 64 0
+                                ()
+                            elif mode = SRV_TRUNCATED_CHUNKED then
+                                let wire = String.toBytes "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n20\r\n0123456789"
+                                let _ = sslWriteAll ssl wire 64 0
+                                ()
+                            elif mode = SRV_HTTP_429 then
+                                let wire = String.toBytes "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 2\r\nContent-Length: 12\r\nConnection: close\r\n\r\nrate limited"
+                                let _ = sslWriteAll ssl wire 128 0
+                                ()
+                            elif mode = SRV_DEFLATE_OK then
+                                let hdr = String.toBytes $"HTTP/1.1 200 OK\r\nContent-Encoding: deflate\r\nContent-Length: {deflateZlibBytes.Length}\r\nConnection: close\r\n\r\n"
+                                let full = concatBytes hdr deflateZlibBytes
+                                let _ = sslWriteAll ssl full 64 0
+                                ()
+                            elif mode = SRV_KEEPALIVE_NO_EOF then
+                                // Send complete Content-Length response with Connection: keep-alive and HOLD socket open 900ms (past client 400ms deadline)
+                                let wire = String.toBytes "HTTP/1.1 200 OK\r\nContent-Length: 14\r\nConnection: keep-alive\r\n\r\nframing-driven"
+                                let _ = sslWriteAll ssl wire 128 0
+                                sleepMs 900
+                                ()
+                            elif mode = SRV_HEAD_WITH_CL then
+                                let wire = String.toBytes "HTTP/1.1 200 OK\r\nContent-Length: 9223372036854775807\r\nTransfer-Encoding: gzip, chunked\r\nContent-Encoding: br\r\nConnection: keep-alive\r\n\r\n"
+                                let _ = sslWriteAll ssl wire 128 0
+                                sleepMs 700
+                                ()
+                            elif mode = SRV_100_THEN_304 then
+                                let wire = String.toBytes "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 304 Not Modified\r\nContent-Length: 4096\r\nETag: \"v27\"\r\nConnection: keep-alive\r\n\r\n"
+                                let _ = sslWriteAll ssl wire 128 0
+                                sleepMs 700
+                                ()
+                        let _ = SSL_shutdown ssl
+                        ()
+                    SSL_free ssl
+            SSL_CTX_free sctx
+        let _ = c_close cfd
+        ()
+    writeLe32 repBuf 0 httpBytesSeen
+    let _ = c_write reportWriteFd repBuf 4
+    let _ = c_close reportWriteFd
+    if hbWriteFd >= 0 then let _ = c_close hbWriteFd in ()
+    c_exit 0
+
+// Spawn loopback TLS child server and return (port, childPid, reportReadFd, hbReadFd)
+let startLoopbackServer (certPem: string) (keyPem: string) (mode: int) (withHbPipe: bool) : int * int * int * int =
+    let (lfd, port) = bindLoopbackListener ()
+    let repPipe : int array = Array.zeroCreate 8
+    let _ = c_pipe repPipe
+    let repR = readLe32 repPipe 0
+    let repW = readLe32 repPipe 4
+    let hbPipe : int array = Array.zeroCreate 8
+    let mutable hbR = -1
+    let mutable hbW = -1
+    if withHbPipe then
+        let _ = c_pipe hbPipe
+        hbR <- readLe32 hbPipe 0
+        hbW <- readLe32 hbPipe 4
+    let pid = c_fork ()
+    if pid = 0 then
+        let _ = c_close repR
+        if withHbPipe then let _ = c_close hbR in ()
+        runLoopbackChild lfd repW hbW certPem keyPem mode
+        (-1, -1, -1, -1)
+    else
+        let _ = c_close lfd
+        let _ = c_close repW
+        if withHbPipe then let _ = c_close hbW in ()
+        (port, pid, repR, hbR)
+
+let finishLoopbackServer (pid: int) (repReadFd: int) (hbReadFd: int) : int =
+    let repBuf : int array = Array.zeroCreate 4
+    let n = c_read repReadFd repBuf 4
+    let _ = c_close repReadFd
+    if hbReadFd >= 0 then let _ = c_close hbReadFd in ()
+    let statusArr : int array = Array.zeroCreate 4
+    let _ = c_waitpid pid statusArr 0
+    if n = 4 then readLe32 repBuf 0 else -1
+
+let mkReq (host: string) (port: int) (meth: HttpMethod) (path: string) (headers: HttpHeader array) (body: HttpBody) (timeoutMs: int) : HttpRequest =
+    {
+        Method = meth
+        UseTls = true
+        Host = host
+        Port = port
+        Path = path
+        Headers = headers
+        Body = body
+        TimeoutMs = timeoutMs
+        MaxResponseBytes = 262144
+    }
+
+let emptyHeaders : HttpHeader array = Array.create 0 { Name = ""; Value = "" }
+let emptyBody : HttpBody = BytesBody (Array.zeroCreate 0)
+
+let unmaskSigpipe () : bool =
+    let mask : int array = Array.zeroCreate 128
+    let oldMask : int array = Array.zeroCreate 128
+    if c_sigemptyset mask <> 0 then false
+    elif c_sigaddset mask SIGPIPE <> 0 then false
+    else c_sigprocmask SIG_UNBLOCK mask oldMask = 0
+
+let isSigpipePending () : bool =
+    let pend : int array = Array.zeroCreate 128
+    if c_sigpending pend <> 0 then false
+    else c_sigismember pend SIGPIPE = 1
+
+[<EntryPoint>]
+let main (argv: string array) : int =
+    let st : int array = Array.zeroCreate 2
+    // NOTE: Harness intentionally does NOT mask SIGPIPE; production HttpTransport must mask it.
+
+    if argv.Length >= 1 && argv.[0] = "--live-cf" then
+        let req = mkReq "api.cloudflare.com" 443 Get "/client/v4/user/tokens/verify" emptyHeaders emptyBody 10000
+        match HttpTransport.executeBlocking req VerifySystemCa with
+        | Ok resp ->
+            Console.writeln $"LIVE_CF_SMOKE: status={resp.StatusCode} bodyLen={resp.Body.Length}"
+            if resp.StatusCode >= 200 && resp.StatusCode < 500 then 0 else 1
+        | Error _ ->
+            Console.ewriteln "LIVE_CF_SMOKE: failed"
+            1
+    elif argv.Length >= 4 && argv.[0] = "--deadline-only" then
+        let caPem = argv.[1]
+        let localCert = argv.[2]
+        let localKey = argv.[3]
+        let pinned = VerifyPinnedCaFile caPem
+        let (p8, pid8, rep8, hb8) = startLoopbackServer localCert localKey SRV_STALL_DEADLINE false
+        let req8 = mkReq "localhost" p8 Get "/slow" emptyHeaders emptyBody 80
+        let mutable ok = false
+        match HttpTransport.submitRequest req8 pinned with
+        | Error _ ->
+            let _ = finishLoopbackServer pid8 rep8 hb8
+            ()
+        | Ok ex8 ->
+            let origFd8 = HttpTransport.fd ex8
+            let pfd8 : int array = Array.zeroCreate 1
+            let mutable done8 : option<HttpPollEvent> = None
+            while (match done8 with | None -> true | Some _ -> false) do
+                match HttpTransport.pollEvents ex8 0 with
+                | InProgress ->
+                    let remMs = HttpTransport.remainingTimeoutMs ex8
+                    let evMask = if HttpTransport.pollInterest ex8 = PollInterest.PollWrite then POLLOUT else POLLIN
+                    pfd8.[0] <- HttpTransport.packPollFd (HttpTransport.fd ex8) evMask
+                    let _ = c_poll pfd8 1 (if remMs > 0 then remMs else 10)
+                    let rev = HttpTransport.pollFdRevents pfd8.[0]
+                    match HttpTransport.pollEvents ex8 rev with
+                    | InProgress -> ()
+                    | ev -> done8 <- Some ev
+                | ev -> done8 <- Some ev
+            let fdAfter8 = HttpTransport.fd ex8
+            let closeProbeRc = if origFd8 >= 0 then c_close origFd8 else 0
+            let closeProbeErr = if closeProbeRc = -1 then TlsTransport.readErrno () else 0
+            HttpTransport.cancelRequest ex8
+            let _ = finishLoopbackServer pid8 rep8 hb8
+            ok <-
+                match done8 with
+                | Some (Failed DeadlineExceeded) -> origFd8 >= 0 && fdAfter8 = -1 && closeProbeRc = -1 && closeProbeErr = EBADF
+                | _ -> false
+        if ok then
+            Console.writeln "DEADLINE_ONLY: PASS"
+            0
+        else
+            Console.ewriteln "DEADLINE_ONLY: FAIL"
+            1
+    elif argv.Length < 7 then
+        Console.ewriteln "Usage: HttpTlsTests <ca.pem> <localhost.pem> <localhost.key> <wronghost.pem> <wronghost.key> <selfsigned.pem> <selfsigned.key>"
+        1
+    else
+        let caPem = argv.[0]
+        let localCert = argv.[1]
+        let localKey = argv.[2]
+        let wrongCert = argv.[3]
+        let wrongKey = argv.[4]
+        let selfCert = argv.[5]
+        let selfKey = argv.[6]
+        let pinned = VerifyPinnedCaFile caPem
+
+        // 1. Positive A: Chunked JSON + multi-fd poll(2) multiplexing + forced SSL_ERROR_WANT_READ
+        let (p1, pid1, rep1, hb1) = startLoopbackServer localCert localKey SRV_CHUNKED_TRICKLE true
+        let req1 = mkReq "localhost" p1 Get "/chunked" emptyHeaders emptyBody 5000
+        match HttpTransport.submitRequest req1 pinned with
+        | Error _ ->
+            let _ = finishLoopbackServer pid1 rep1 hb1
+            checkTest st false "Positive A: submitRequest failed"
+            checkTest st false "Positive A: WANT_READ count unavailable"
+            checkTest st false "Positive A: concurrent pipe check unavailable"
+        | Ok ex1 ->
+            let pfds : int array = Array.zeroCreate 2
+            let hbBuf : int array = Array.zeroCreate 16
+            let mutable hbCount = 0
+            let mutable hbOpen = true
+            let mutable resp1Opt : option<Result<HttpResponse, HttpError>> = None
+            while (match resp1Opt with | None -> true | Some _ -> false) do
+                match HttpTransport.pollEvents ex1 0 with
+                | Completed r -> resp1Opt <- Some (Ok r)
+                | Failed e -> resp1Opt <- Some (Error e)
+                | InProgress ->
+                    let remMs = HttpTransport.remainingTimeoutMs ex1
+                    let evMask =
+                        match HttpTransport.pollInterest ex1 with
+                        | PollInterest.PollRead -> POLLIN
+                        | PollInterest.PollWrite -> POLLOUT
+                        | PollInterest.PollReadWrite -> POLLIN ||| POLLOUT
+                        | _ -> 0
+                    pfds.[0] <- HttpTransport.packPollFd (HttpTransport.fd ex1) evMask
+                    let pollTimeout = if remMs > 0 then remMs else 10
+                    let pr =
+                        if hbOpen then
+                            pfds.[1] <- HttpTransport.packPollFd hb1 POLLIN
+                            c_poll pfds 2 pollTimeout
+                        else
+                            c_poll pfds 1 pollTimeout
+                    if pr > 0 then
+                        if hbOpen then
+                            let hbRev = HttpTransport.pollFdRevents pfds.[1]
+                            if (hbRev &&& (POLLIN ||| POLLHUP)) <> 0 then
+                                let tmp : int array = Array.zeroCreate 8
+                                let rn = c_read hb1 tmp 8
+                                if rn <= 0 then hbOpen <- false
+                                else
+                                    let mutable i = 0
+                                    while i < rn && hbCount < hbBuf.Length do
+                                        hbBuf.[hbCount] <- tmp.[i]
+                                        hbCount <- hbCount + 1
+                                        i <- i + 1
+                        let httpRev = HttpTransport.pollFdRevents pfds.[0]
+                        if httpRev <> 0 then
+                            match HttpTransport.pollEvents ex1 httpRev with
+                            | Completed r -> resp1Opt <- Some (Ok r)
+                            | Failed e -> resp1Opt <- Some (Error e)
+                            | InProgress -> ()
+            let wantReads1 = HttpTransport.wantReadCount ex1
+            let _ = finishLoopbackServer pid1 rep1 hb1
+            match resp1Opt with
+            | Some (Ok r) ->
+                let bodyStr = String.fromBytes r.Body
+                checkTest st (r.StatusCode = 200 && bodyStr = "{\"ok\":true,\"chunked\":42,\"msg\":\"hello-from-clef-tls\"}") "Positive A: chunked JSON body decoded accurately over pinned TLS"
+                checkTest st (wantReads1 > 0) "Positive A: observed real SSL_ERROR_WANT_READ turns during trickled TLS"
+                checkTest st (hbCount >= 1) "Positive A: concurrent multi-fd poll(2) pipe fd advanced during TLS transfer"
+            | _ ->
+                checkTest st false "Positive A: multi-fd chunked TLS exchange failed"
+                checkTest st false "Positive A: WANT_READ count unavailable"
+                checkTest st false "Positive A: concurrent pipe check unavailable"
+
+        // 2. Positive B: Gzip-compressed body + Farscape Zlib.crc32 oracle cross-check
+        let (p2, pid2, rep2, hb2) = startLoopbackServer localCert localKey SRV_GZIP_OK false
+        let req2 = mkReq "localhost" p2 Get "/gzip" emptyHeaders emptyBody 5000
+        let res2 = HttpTransport.executeBlocking req2 pinned
+        let _ = finishLoopbackServer pid2 rep2 hb2
+        let expectedGzipPlain =
+            let unitStr = "{\"result\":{\"status\":\"active\",\"zone\":\"clef-cloud.example\",\"items\":[1,2,3,4,5,6,7,8,9,10]},\"success\":true,\"errors\":[]}"
+            $"{unitStr}{unitStr}{unitStr}{unitStr}"
+        match res2 with
+        | Ok r ->
+            let plainStr = String.fromBytes r.Body
+            let pureCrc = GzipInflate.ieeeCrc32 r.Body 0 r.Body.Length
+            let zlibCrc = crc32 0 r.Body r.Body.Length
+            checkTest st (r.StatusCode = 200 && plainStr = expectedGzipPlain) "Positive B: RFC 1952 gzip body decompressed byte-for-byte over TLS"
+            checkTest st (pureCrc = 4009691425 && zlibCrc = 4009691425) "Positive B: GzipInflate.ieeeCrc32 matches Farscape Zlib.crc32 oracle"
+        | Error _ ->
+            checkTest st false "Positive B: gzip TLS request failed"
+            checkTest st false "Positive B: CRC32 cross-check skipped"
+
+        // 2b. Positive B2: Pure Tier-1 RFC 1950 deflate over TLS + direct Tier-1 parseResponse + C Zlib.uncompress oracle
+        let (p2b, pid2b, rep2b, hb2b) = startLoopbackServer localCert localKey SRV_DEFLATE_OK false
+        let req2b = mkReq "localhost" p2b Get "/deflate" emptyHeaders emptyBody 5000
+        let res2b = HttpTransport.executeBlocking req2b pinned
+        let _ = finishLoopbackServer pid2b rep2b hb2b
+        let expDeflate = "hello-from-farscape-zlib-deflatehello-from-farscape-zlib-deflatehello-from-farscape-zlib-deflate"
+        let oracleDst : int array = Array.zeroCreate 512
+        let oracleLen : int array = Array.zeroCreate 1
+        oracleLen.[0] <- 512
+        let zrc = uncompress oracleDst oracleLen deflateZlibBytes deflateZlibBytes.Length
+        let oracleSlice : int array = Array.zeroCreate (if zrc = 0 then oracleLen.[0] else 0)
+        let mutable oi = 0
+        while oi < oracleSlice.Length do
+            oracleSlice.[oi] <- oracleDst.[oi] &&& 255
+            oi <- oi + 1
+        let deflateWire =
+            concatBytes (String.toBytes $"HTTP/1.1 200 OK\r\nContent-Encoding: deflate\r\nContent-Length: {deflateZlibBytes.Length}\r\n\r\n") deflateZlibBytes
+        let tier1DeflateOk =
+            match HttpCodec.parseResponse deflateWire deflateWire.Length 4096 with
+            | Ok r -> bytesEqual r.Body oracleSlice && String.fromBytes r.Body = expDeflate
+            | Error _ -> false
+        checkTest st (zrc = 0 && tier1DeflateOk) "Positive B2: pure Tier-1 HttpCodec decodes RFC 1950 deflate identically to C zlib oracle"
+        match res2b with
+        | Ok r -> checkTest st (r.StatusCode = 200 && String.fromBytes r.Body = expDeflate) "Positive B2b: Content-Encoding: deflate over TLS decoded purely in Tier 1"
+        | Error _ -> checkTest st false "Positive B2b: deflate TLS request failed"
+
+        // 3. Positive C: Binary payload with embedded NUL (0x00) bytes
+        let (p3, pid3, rep3, hb3) = startLoopbackServer localCert localKey SRV_BINARY_NUL false
+        let req3 = mkReq "localhost" p3 Get "/bin" emptyHeaders emptyBody 5000
+        let res3 = HttpTransport.executeBlocking req3 pinned
+        let _ = finishLoopbackServer pid3 rep3 hb3
+        match res3 with
+        | Ok r -> checkTest st (r.StatusCode = 200 && bytesEqual r.Body binaryNulExpected) "Positive C: binary payload with 7 embedded NUL bytes preserved identically"
+        | Error _ -> checkTest st false "Positive C: binary NUL TLS request failed"
+
+        // 4. Positive D: Incremental streaming multipart/form-data upload (> 16 KiB part across multiple WriteScratch turns;
+        //    peer verifies exact declared==received Content-Length AND closing delimiter at exact end offset)
+        let bigPartData : int array = Array.zeroCreate 40960
+        let mutable mpi = 0
+        while mpi < bigPartData.Length do
+            bigPartData.[mpi] <- if mpi < multipartNulExpected.Length then multipartNulExpected.[mpi] else (65 + (mpi % 26))
+            mpi <- mpi + 1
+        let parts : MultipartPart array =
+            [ { FieldName = "meta\"quote\\slash"; FileName = None; ContentType = Some "application/json"; Data = String.toBytes "{\"a\":1}" }
+              { FieldName = "blob"; FileName = Some "file\"1.bin"; ContentType = Some "application/octet-stream"; Data = bigPartData } ]
+        match HttpCodec.multipartContentLength "clef-boundary-27" parts with
+        | Error _ -> checkTest st false "Positive D: multipartContentLength failed"
+        | Ok expMpLen ->
+            let (p4, pid4, rep4, hb4) = startLoopbackServer localCert localKey SRV_MULTIPART_VERIFY false
+            let req4 = mkReq "localhost" p4 Post "/upload" emptyHeaders (MultipartBody ("clef-boundary-27", parts)) 5000
+            let res4 = HttpTransport.executeBlocking req4 pinned
+            let _ = finishLoopbackServer pid4 rep4 hb4
+            let expectedTag = $"multipart-ok:cl={expMpLen}:rx={expMpLen}"
+            match res4 with
+            | Ok r ->
+                let b4 = String.fromBytes r.Body
+                checkTest st (r.StatusCode = 201 && b4 = expectedTag) $"Positive D: incremental multipart upload escaped Content-Disposition + NUL binary + exact declared==received CL ({b4})"
+            | Error _ -> checkTest st false "Positive D: multipart TLS upload failed"
+
+        // 5. Positive E: Large 512 KiB request upload forcing real SSL_ERROR_WANT_WRITE + concurrent multi-fd poll(2) pipe
+        let bigBody : int array = Array.zeroCreate 524288
+        let mutable bi = 0
+        while bi < bigBody.Length do
+            bigBody.[bi] <- 65 + (bi % 26)
+            bi <- bi + 1
+        let (p5, pid5, rep5, hb5) = startLoopbackServer localCert localKey SRV_LARGE_UPLOAD true
+        let req5 = mkReq "localhost" p5 Post "/big" emptyHeaders (BytesBody bigBody) 8000
+        match HttpTransport.submitRequest req5 pinned with
+        | Error _ ->
+            let _ = finishLoopbackServer pid5 rep5 hb5
+            checkTest st false "Positive E: submitRequest failed"
+            checkTest st false "Positive E: WANT_WRITE check unavailable"
+        | Ok ex5 ->
+            let smallSnd : int array = Array.zeroCreate 4
+            writeLe32 smallSnd 0 32768
+            let _ = c_setsockopt (HttpTransport.fd ex5) SOL_SOCKET SO_SNDBUF smallSnd 4
+            let pfds5 : int array = Array.zeroCreate 2
+            let mutable hb5Count = 0
+            let mutable hb5Open = true
+            let mutable resp5Opt : option<Result<HttpResponse, HttpError>> = None
+            while (match resp5Opt with | None -> true | Some _ -> false) do
+                match HttpTransport.pollEvents ex5 0 with
+                | Completed r -> resp5Opt <- Some (Ok r)
+                | Failed e -> resp5Opt <- Some (Error e)
+                | InProgress ->
+                    let remMs = HttpTransport.remainingTimeoutMs ex5
+                    let evMask =
+                        match HttpTransport.pollInterest ex5 with
+                        | PollInterest.PollRead -> POLLIN
+                        | PollInterest.PollWrite -> POLLOUT
+                        | PollInterest.PollReadWrite -> POLLIN ||| POLLOUT
+                        | _ -> 0
+                    pfds5.[0] <- HttpTransport.packPollFd (HttpTransport.fd ex5) evMask
+                    let pollTimeout5 = if remMs > 0 then remMs else 10
+                    let pr =
+                        if hb5Open then
+                            pfds5.[1] <- HttpTransport.packPollFd hb5 POLLIN
+                            c_poll pfds5 2 pollTimeout5
+                        else
+                            c_poll pfds5 1 pollTimeout5
+                    if pr > 0 then
+                        if hb5Open then
+                            let hbRev = HttpTransport.pollFdRevents pfds5.[1]
+                            if (hbRev &&& (POLLIN ||| POLLHUP)) <> 0 then
+                                let tmp : int array = Array.zeroCreate 8
+                                let rn = c_read hb5 tmp 8
+                                if rn <= 0 then hb5Open <- false
+                                else hb5Count <- hb5Count + rn
+                        let httpRev = HttpTransport.pollFdRevents pfds5.[0]
+                        if httpRev <> 0 then
+                            match HttpTransport.pollEvents ex5 httpRev with
+                            | Completed r -> resp5Opt <- Some (Ok r)
+                            | Failed e -> resp5Opt <- Some (Error e)
+                            | InProgress -> ()
+            let wantWrites5 = HttpTransport.wantWriteCount ex5
+            let srvBytes5 = finishLoopbackServer pid5 rep5 hb5
+            match resp5Opt with
+            | Some (Ok r) ->
+                checkTest st (r.StatusCode = 200 && String.fromBytes r.Body = "uploaded=524288") "Positive E: 512 KiB non-blocking TLS upload echoed exact 524288 bytes"
+                checkTest st (wantWrites5 > 0 && hb5Count >= 1) $"Positive E: observed real SSL_ERROR_WANT_WRITE ({wantWrites5}) + concurrent pipe fd ({hb5Count})"
+            | _ ->
+                checkTest st false $"Positive E: 512 KiB TLS upload failed (wantW={wantWrites5}, hb={hb5Count}, srvBytes={srvBytes5})"
+                checkTest st false "Positive E: WANT_WRITE count unavailable"
+
+        // 5b. Positive F: Persistent keep-alive connection completes immediately via HTTP framing without waiting for EOF
+        let (p5b, pid5b, rep5b, hb5b) = startLoopbackServer localCert localKey SRV_KEEPALIVE_NO_EOF false
+        let req5b = mkReq "localhost" p5b Get "/keepalive" emptyHeaders emptyBody 400
+        let t5b0 = HttpTransport.monotonicNowMs ()
+        let res5b = HttpTransport.executeBlocking req5b pinned
+        let dt5b = HttpTransport.monotonicNowMs () - t5b0
+        let _ = finishLoopbackServer pid5b rep5b hb5b
+        let pos5bOk =
+            match res5b with
+            | Ok r -> r.StatusCode = 200 && String.fromBytes r.Body = "framing-driven" && dt5b < 400
+            | Error _ -> false
+        checkTest st pos5bOk $"Positive F: persistent keep-alive response completed via framing without EOF wait (dt={dt5b}ms)"
+
+        // 5c. Positive G: HEAD response with nonzero Content-Length + gzip header succeeds with empty body (no truncation error)
+        let (p5c, pid5c, rep5c, hb5c) = startLoopbackServer localCert localKey SRV_HEAD_WITH_CL false
+        let req5c = mkReq "localhost" p5c Head "/head-cl" emptyHeaders emptyBody 400
+        let res5c = HttpTransport.executeBlocking req5c pinned
+        let _ = finishLoopbackServer pid5c rep5c hb5c
+        let pos5cOk =
+            match res5c with
+            | Ok r -> r.StatusCode = 200 && r.Body.Length = 0
+            | Error _ -> false
+        checkTest st pos5cOk "Positive G: HEAD response with Content-Length: 99999 succeeds with empty body via framing"
+
+        // 5d. Positive H: Interim 100 Continue skipped -> final 304 Not Modified with Content-Length succeeds with empty body
+        let (p5d, pid5d, rep5d, hb5d) = startLoopbackServer localCert localKey SRV_100_THEN_304 false
+        let req5d = mkReq "localhost" p5d Get "/etag" emptyHeaders emptyBody 400
+        let res5d = HttpTransport.executeBlocking req5d pinned
+        let _ = finishLoopbackServer pid5d rep5d hb5d
+        let pos5dOk =
+            match res5d with
+            | Ok r -> r.StatusCode = 304 && r.Body.Length = 0
+            | Error _ -> false
+        checkTest st pos5dOk "Positive H: 100 Continue interim block skipped and final 304 Not Modified decoded with empty body"
+
+        // 6. Exact-Reason Negative (a): Untrusted self-signed cert with matching hostname -> TlsVerifyFailed, 0 HTTP bytes sent
+        let (p6, pid6, rep6, hb6) = startLoopbackServer selfCert selfKey SRV_VERIFY_REJECT_OBSERVE false
+        let req6 = mkReq "localhost" p6 Get "/secret" emptyHeaders emptyBody 5000
+        let res6 = HttpTransport.executeBlocking req6 pinned
+        let srvBytes6 = finishLoopbackServer pid6 rep6 hb6
+        let neg6Ok =
+            match res6 with
+            | Error (TlsVerifyFailed vr) -> vr <> 0 && srvBytes6 = 0
+            | _ -> false
+        checkTest st neg6Ok $"Negative (a): untrusted self-signed cert rejected with TlsVerifyFailed before sending HTTP bytes (srvBytes={srvBytes6})"
+
+        // 7. Exact-Reason Negative (b): Trusted CA cert with mismatched hostname -> TlsHostnameMismatch 62, 0 HTTP bytes sent
+        let (p7, pid7, rep7, hb7) = startLoopbackServer wrongCert wrongKey SRV_VERIFY_REJECT_OBSERVE false
+        let req7 = mkReq "localhost" p7 Get "/secret" emptyHeaders emptyBody 5000
+        let res7 = HttpTransport.executeBlocking req7 pinned
+        let srvBytes7 = finishLoopbackServer pid7 rep7 hb7
+        let neg7Ok =
+            match res7 with
+            | Error (TlsHostnameMismatch vr) -> vr = 62 && srvBytes7 = 0
+            | _ -> false
+        checkTest st neg7Ok $"Negative (b): trusted CA wrong-hostname cert rejected with TlsHostnameMismatch(62) before sending HTTP bytes (srvBytes={srvBytes7})"
+
+        // 8. Exact-Reason Negative (c): Expired request deadline -> DeadlineExceeded + verified kernel close(EBADF) + exact-once SSL_free/SSL_CTX_free
+        let liveSessBefore8 = TlsTransport.liveSessionCount ()
+        let liveCtxBefore8 = TlsTransport.liveContextCount ()
+        let (p8, pid8, rep8, hb8) = startLoopbackServer localCert localKey SRV_STALL_DEADLINE false
+        let req8 = mkReq "localhost" p8 Get "/slow" emptyHeaders emptyBody 80
+        match HttpTransport.submitRequest req8 pinned with
+        | Error _ ->
+            let _ = finishLoopbackServer pid8 rep8 hb8
+            checkTest st false "Negative (c): submitRequest failed"
+        | Ok ex8 ->
+            let origFd8 = HttpTransport.fd ex8
+            let pfd8 : int array = Array.zeroCreate 1
+            let mutable done8 : option<HttpPollEvent> = None
+            while (match done8 with | None -> true | Some _ -> false) do
+                match HttpTransport.pollEvents ex8 0 with
+                | InProgress ->
+                    let remMs = HttpTransport.remainingTimeoutMs ex8
+                    let evMask = if HttpTransport.pollInterest ex8 = PollInterest.PollWrite then POLLOUT else POLLIN
+                    pfd8.[0] <- HttpTransport.packPollFd (HttpTransport.fd ex8) evMask
+                    let _ = c_poll pfd8 1 (if remMs > 0 then remMs else 10)
+                    let rev = HttpTransport.pollFdRevents pfd8.[0]
+                    match HttpTransport.pollEvents ex8 rev with
+                    | InProgress -> ()
+                    | ev -> done8 <- Some ev
+                | ev -> done8 <- Some ev
+            let fdAfter8 = HttpTransport.fd ex8
+            let closeProbeRc = if origFd8 >= 0 then c_close origFd8 else 0
+            let closeProbeErr = if closeProbeRc = -1 then TlsTransport.readErrno () else 0
+            let liveSessMid8 = TlsTransport.liveSessionCount ()
+            let liveCtxMid8 = TlsTransport.liveContextCount ()
+            // Second idempotent cancelRequest must NOT double-free or decrement counters again
+            HttpTransport.cancelRequest ex8
+            let liveSessAfter8 = TlsTransport.liveSessionCount ()
+            let liveCtxAfter8 = TlsTransport.liveContextCount ()
+            let _ = finishLoopbackServer pid8 rep8 hb8
+            let neg8Ok =
+                match done8 with
+                | Some (Failed DeadlineExceeded) ->
+                    origFd8 >= 0
+                    && fdAfter8 = -1
+                    && closeProbeRc = -1
+                    && closeProbeErr = EBADF
+                    && liveSessMid8 = liveSessBefore8
+                    && liveCtxMid8 = liveCtxBefore8
+                    && liveSessAfter8 = liveSessBefore8
+                    && liveCtxAfter8 = liveCtxBefore8
+                | _ -> false
+            checkTest st neg8Ok $"Negative (c): expired deadline fails with DeadlineExceeded, kernel close EBADF verified (rc={closeProbeRc}, err={closeProbeErr}), exact-once SSL/CTX release (sess={liveSessAfter8}/{liveSessBefore8}, ctx={liveCtxAfter8}/{liveCtxBefore8})"
+
+        // 9. Fault-Injection (a): Truncated chunked body -> TruncatedChunkedBody
+        let (p9, pid9, rep9, hb9) = startLoopbackServer localCert localKey SRV_TRUNCATED_CHUNKED false
+        let req9 = mkReq "localhost" p9 Get "/trunc" emptyHeaders emptyBody 5000
+        let res9 = HttpTransport.executeBlocking req9 pinned
+        let _ = finishLoopbackServer pid9 rep9 hb9
+        let fi9Ok =
+            match res9 with
+            | Error TruncatedChunkedBody -> true
+            | _ -> false
+        checkTest st fi9Ok "Fault-Injection (a): truncated Transfer-Encoding: chunked fails closed with TruncatedChunkedBody"
+
+        // 10. Fault-Injection (b): Discriminating unmasked-child mid-SSL_write peer close ->
+        //     proves client made write progress (>= 4096 bytes), failed strictly in sending phase with PeerReset,
+        //     SIGPIPE was actually raised & blocked in sigpending, and child exited cleanly (not killed by SIGPIPE).
+        let (p10, pid10, rep10, hb10) = startLoopbackServer localCert localKey SRV_RST_MID_WRITE false
+        let cliPipe : int array = Array.zeroCreate 8
+        let _ = c_pipe cliPipe
+        let cliR = readLe32 cliPipe 0
+        let cliW = readLe32 cliPipe 4
+        let cpid10 = c_fork ()
+        if cpid10 = 0 then
+            let _ = c_close cliR
+            let _ = unmaskSigpipe ()
+            let rstBody : int array = Array.create 524288 88
+            let req10 = mkReq "localhost" p10 Post "/rst" emptyHeaders (BytesBody rstBody) 5000
+            let mutable code = 10
+            match HttpTransport.submitRequest req10 pinned with
+            | Error _ -> code <- 11
+            | Ok ex10 ->
+                let smallSnd10 : int array = Array.zeroCreate 4
+                writeLe32 smallSnd10 0 32768
+                let _ = c_setsockopt (HttpTransport.fd ex10) SOL_SOCKET SO_SNDBUF smallSnd10 4
+                let pfd10 : int array = Array.zeroCreate 1
+                let mutable ev10 : option<HttpPollEvent> = None
+                while (match ev10 with | None -> true | Some _ -> false) do
+                    match HttpTransport.pollEvents ex10 0 with
+                    | InProgress ->
+                        let remMs = HttpTransport.remainingTimeoutMs ex10
+                        let evMask = if HttpTransport.pollInterest ex10 = PollInterest.PollWrite then POLLOUT else POLLIN
+                        pfd10.[0] <- HttpTransport.packPollFd (HttpTransport.fd ex10) evMask
+                        let _ = c_poll pfd10 1 (if remMs > 0 then remMs else 10)
+                        let rev = HttpTransport.pollFdRevents pfd10.[0]
+                        match HttpTransport.pollEvents ex10 rev with
+                        | InProgress -> ()
+                        | ev -> ev10 <- Some ev
+                    | ev -> ev10 <- Some ev
+                let sent10 = HttpTransport.bytesSent ex10
+                let inSend10 = HttpTransport.failedDuringSend ex10
+                let sigPending10 = isSigpipePending ()
+                let isReset10 =
+                    match ev10 with
+                    | Some (Failed PeerReset) -> true
+                    | _ -> false
+                let info : int array = Array.zeroCreate 16
+                writeLe32 info 0 sent10
+                writeLe32 info 4 (if inSend10 then 1 else 0)
+                writeLe32 info 8 (if sigPending10 then 1 else 0)
+                writeLe32 info 12 (if isReset10 then 1 else 0)
+                let _ = c_write cliW info 16
+                code <- if sent10 >= 4096 && inSend10 && isReset10 && sigPending10 then 0 else 20
+            let _ = c_close cliW
+            c_exit code
+            ()
+        else
+            let _ = c_close cliW
+            let infoBuf : int array = Array.zeroCreate 16
+            let infoN = c_read cliR infoBuf 16
+            let _ = c_close cliR
+            let cStatArr : int array = Array.zeroCreate 4
+            let _ = c_waitpid cpid10 cStatArr 0
+            let cStat = readLe32 cStatArr 0
+            let termSig = cStat &&& 127
+            let exitCode = (cStat >>> 8) &&& 255
+            let srvBytes10 = finishLoopbackServer pid10 rep10 hb10
+            let sent10 = if infoN = 16 then readLe32 infoBuf 0 else -1
+            let inSend10 = if infoN = 16 then readLe32 infoBuf 4 else 0
+            let sigPend10 = if infoN = 16 then readLe32 infoBuf 8 else 0
+            let isReset10 = if infoN = 16 then readLe32 infoBuf 12 else 0
+            let fi10Ok = termSig = 0 && exitCode = 0 && srvBytes10 >= 4096 && sent10 >= 4096 && inSend10 = 1 && isReset10 = 1 && sigPend10 = 1
+            checkTest st fi10Ok $"Fault-Injection (b): unmasked child survived mid-SSL_write peer close with PeerReset in sending phase (sig={termSig}, rc={exitCode}, srvRx={srvBytes10}, sent={sent10}, inSend={inSend10}, sigpipePending={sigPend10})"
+
+        // 10b. Fault-Injection (b2): Abrupt kernel TCP RST (SO_LINGER {1,0}, no close_notify) mid-SSL_write
+        let (p10b, pid10b, rep10b, hb10b) = startLoopbackServer localCert localKey SRV_TCP_RST_LINGER false
+        let rstBody10b : int array = Array.create 524288 89
+        let req10b = mkReq "localhost" p10b Post "/rst-linger" emptyHeaders (BytesBody rstBody10b) 5000
+        let mutable sent10b = 0
+        let mutable inSend10b = false
+        let res10b : Result<HttpResponse, HttpError> =
+            match HttpTransport.submitRequest req10b pinned with
+            | Error e -> Error e
+            | Ok ex10b ->
+                let smallSnd10b : int array = Array.zeroCreate 4
+                writeLe32 smallSnd10b 0 32768
+                let _ = c_setsockopt (HttpTransport.fd ex10b) SOL_SOCKET SO_SNDBUF smallSnd10b 4
+                let pfd10b : int array = Array.zeroCreate 1
+                let mutable done10b : option<Result<HttpResponse, HttpError>> = None
+                while (match done10b with | None -> true | Some _ -> false) do
+                    match HttpTransport.pollEvents ex10b 0 with
+                    | Completed r -> done10b <- Some (Ok r)
+                    | Failed e -> done10b <- Some (Error e)
+                    | InProgress ->
+                        let remMs = HttpTransport.remainingTimeoutMs ex10b
+                        let evMask =
+                            match HttpTransport.pollInterest ex10b with
+                            | PollInterest.PollRead -> POLLIN
+                            | PollInterest.PollWrite -> POLLOUT
+                            | PollInterest.PollReadWrite -> POLLIN ||| POLLOUT
+                            | _ -> 0
+                        pfd10b.[0] <- HttpTransport.packPollFd (HttpTransport.fd ex10b) evMask
+                        let _ = c_poll pfd10b 1 (if remMs > 0 then remMs else 10)
+                        let rev = HttpTransport.pollFdRevents pfd10b.[0]
+                        match HttpTransport.pollEvents ex10b rev with
+                        | Completed r -> done10b <- Some (Ok r)
+                        | Failed e -> done10b <- Some (Error e)
+                        | InProgress -> ()
+                sent10b <- HttpTransport.bytesSent ex10b
+                inSend10b <- HttpTransport.failedDuringSend ex10b
+                match done10b with | Some r -> r | None -> Error Cancelled
+        let srvBytes10b = finishLoopbackServer pid10b rep10b hb10b
+        let fi10bOk =
+            match res10b with
+            | Error PeerReset -> srvBytes10b >= 4096 && sent10b >= 4096 && inSend10b
+            | _ -> false
+        checkTest st fi10bOk $"Fault-Injection (b2): abrupt kernel TCP RST (SO_LINGER 1,0) mid-SSL_write returned PeerReset in sending phase (srvRx={srvBytes10b}, sent={sent10b}, inSend={inSend10b})"
+
+        // 11. Fault-Injection (c): HTTP 429 with Retry-After: 2 (GET) + early 429 during backpressured 512 KiB upload
+        let (p11, pid11, rep11, hb11) = startLoopbackServer localCert localKey SRV_HTTP_429 false
+        let req11 = mkReq "localhost" p11 Get "/rate" emptyHeaders emptyBody 5000
+        let res11 = HttpTransport.executeBlocking req11 pinned
+        let _ = finishLoopbackServer pid11 rep11 hb11
+        let fi11Ok =
+            match res11 with
+            | Ok r -> r.StatusCode = 429 && r.RetryAfterSeconds = 2 && String.fromBytes r.Body = "rate limited"
+            | Error _ -> false
+        checkTest st fi11Ok "Fault-Injection (c): HTTP 429 with Retry-After: 2 parsed cleanly"
+
+        let (p11b, pid11b, rep11b, hb11b) = startLoopbackServer localCert localKey SRV_EARLY_429_UPLOAD false
+        let req11b = mkReq "localhost" p11b Post "/early-429" emptyHeaders (BytesBody bigBody) 5000
+        let mutable wantW11b = 0
+        let mutable sent11b = 0
+        let res11b : Result<HttpResponse, HttpError> =
+            match HttpTransport.submitRequest req11b pinned with
+            | Error e -> Error e
+            | Ok ex11b ->
+                let smallSnd11b : int array = Array.zeroCreate 4
+                writeLe32 smallSnd11b 0 32768
+                let _ = c_setsockopt (HttpTransport.fd ex11b) SOL_SOCKET SO_SNDBUF smallSnd11b 4
+                let pfd11b : int array = Array.zeroCreate 1
+                let mutable done11b : option<Result<HttpResponse, HttpError>> = None
+                while (match done11b with | None -> true | Some _ -> false) do
+                    match HttpTransport.pollEvents ex11b 0 with
+                    | Completed r -> done11b <- Some (Ok r)
+                    | Failed e -> done11b <- Some (Error e)
+                    | InProgress ->
+                        let remMs = HttpTransport.remainingTimeoutMs ex11b
+                        let evMask =
+                            match HttpTransport.pollInterest ex11b with
+                            | PollInterest.PollRead -> POLLIN
+                            | PollInterest.PollWrite -> POLLOUT
+                            | PollInterest.PollReadWrite -> POLLIN ||| POLLOUT
+                            | _ -> 0
+                        pfd11b.[0] <- HttpTransport.packPollFd (HttpTransport.fd ex11b) evMask
+                        let _ = c_poll pfd11b 1 (if remMs > 0 then remMs else 10)
+                        let rev = HttpTransport.pollFdRevents pfd11b.[0]
+                        match HttpTransport.pollEvents ex11b rev with
+                        | Completed r -> done11b <- Some (Ok r)
+                        | Failed e -> done11b <- Some (Error e)
+                        | InProgress -> ()
+                wantW11b <- HttpTransport.wantWriteCount ex11b
+                sent11b <- HttpTransport.bytesSent ex11b
+                match done11b with | Some r -> r | None -> Error Cancelled
+        let _ = finishLoopbackServer pid11b rep11b hb11b
+        let fi11bOk =
+            match res11b with
+            | Ok r -> r.StatusCode = 429 && r.RetryAfterSeconds = 5 && r.Body.Length = 10240 && wantW11b > 0 && sent11b < 524288
+            | Error _ -> false
+        checkTest st fi11bOk $"Fault-Injection (c2): 10 KiB early HTTP 429 Retry-After: 5 received cleanly during backpressured unfinished upload (wantW={wantW11b}, sent={sent11b})"
+
+        // 12. Pure Codec & Gzip/Deflate fail-closed unit controls (RFC 9112 smuggling + multi-member gzip + zlib Adler-32)
+        let badHdrs : HttpHeader array = [ { Name = "X-Test"; Value = "ok\r\nEvil: injected" } ]
+        let badReq = mkReq "localhost" 443 Get "/ok" badHdrs emptyBody 1000
+        let crlfRej = match HttpCodec.serializeRequest badReq with | Error (InvalidRequest _) -> true | _ -> false
+        checkTest st crlfRej "Pure Codec: rejects CRLF header injection fail-closed"
+
+        let teReqHdrs : HttpHeader array = [ { Name = "Transfer-Encoding"; Value = "chunked" } ]
+        let teReqRej = match HttpCodec.serializeRequestHead (mkReq "localhost" 443 Post "/smug" teReqHdrs (BytesBody (String.toBytes "abc")) 1000) with | Error (InvalidRequest _) -> true | _ -> false
+        checkTest st teReqRej "Pure Codec: rejects caller Transfer-Encoding header on request"
+
+        let badClHdrs : HttpHeader array = [ { Name = "Content-Length"; Value = "99" } ]
+        let badClRej = match HttpCodec.serializeRequestHead (mkReq "localhost" 443 Post "/smug" badClHdrs (BytesBody (String.toBytes "abc")) 1000) with | Error (InvalidRequest _) -> true | _ -> false
+        checkTest st badClRej "Pure Codec: rejects mismatched caller Content-Length on request"
+
+        let dupClHdrs : HttpHeader array = [ { Name = "Content-Length"; Value = "3" }; { Name = "Content-Length"; Value = "3" } ]
+        let dupClRej = match HttpCodec.serializeRequestHead (mkReq "localhost" 443 Post "/smug" dupClHdrs (BytesBody (String.toBytes "abc")) 1000) with | Error (InvalidRequest _) -> true | _ -> false
+        checkTest st dupClRej "Pure Codec: rejects duplicate Content-Length headers on request"
+
+        let dupHostHdrs : HttpHeader array = [ { Name = "Host"; Value = "a.test" }; { Name = "Host"; Value = "b.test" } ]
+        let dupHostRej = match HttpCodec.serializeRequestHead (mkReq "localhost" 443 Get "/smug" dupHostHdrs emptyBody 1000) with | Error (InvalidRequest _) -> true | _ -> false
+        checkTest st dupHostRej "Pure Codec: rejects duplicate Host headers on request"
+
+        let badHostHdrs : HttpHeader array = [ { Name = "Host"; Value = "evil.test\"[bad]" } ]
+        let badHostRej = match HttpCodec.serializeRequestHead (mkReq "localhost" 443 Get "/smug" badHostHdrs emptyBody 1000) with | Error (InvalidRequest _) -> true | _ -> false
+        checkTest st badHostRej "Pure Codec: rejects malformed caller Host header with quotes/brackets/whitespace"
+
+        let badBoundParts : MultipartPart array = [ { FieldName = "a"; FileName = None; ContentType = None; Data = String.toBytes "ok" } ]
+        let badBoundRej = match HttpCodec.multipartContentLength "bad:boundary/1" badBoundParts with | Error (InvalidRequest _) -> true | _ -> false
+        checkTest st badBoundRej "Pure Codec: rejects multipart boundary with non-token MIME chars (:/)"
+
+        let midlineParts : MultipartPart array = [ { FieldName = "a"; FileName = None; ContentType = None; Data = String.toBytes "data--clef-b27-more" } ]
+        let midlineOk = match HttpCodec.multipartContentLength "clef-b27" midlineParts with | Ok n -> n > 0 | Error _ -> false
+        checkTest st midlineOk "Pure Codec: preserves valid mid-line '--boundary' bytes in multipart part data"
+
+        let collideParts : MultipartPart array = [ { FieldName = "a"; FileName = None; ContentType = None; Data = String.toBytes "line1\r\n--clef-b27\r\nline2" } ]
+        let collideRej = match HttpCodec.multipartContentLength "clef-b27" collideParts with | Error (InvalidRequest _) -> true | _ -> false
+        checkTest st collideRej "Pure Codec: rejects multipart part data containing CRLF delimiter '\\r\\n--boundary'"
+
+        let collideStartParts : MultipartPart array = [ { FieldName = "a"; FileName = None; ContentType = None; Data = String.toBytes "--clef-b27\r\n" } ]
+        let collideStartRej = match HttpCodec.multipartContentLength "clef-b27" collideStartParts with | Error (InvalidRequest _) -> true | _ -> false
+        checkTest st collideStartRej "Pure Codec: rejects multipart part data starting with '--boundary'"
+
+        let smuggleRaw = String.toBytes "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 5\r\n\r\n0\r\n\r\n"
+        let smuggleRej = match HttpCodec.parseResponse smuggleRaw smuggleRaw.Length 1024 with | Error (ProtocolError _) -> true | _ -> false
+        checkTest st smuggleRej "Pure Codec: rejects conflicting Transfer-Encoding + Content-Length fail-closed"
+
+        let wsColonRaw = String.toBytes "HTTP/1.1 200 OK\r\nTransfer-Encoding : chunked\r\n\r\n0\r\n\r\n"
+        let wsColonRej = match HttpCodec.parseResponse wsColonRaw wsColonRaw.Length 1024 with | Error (ProtocolError _) -> true | _ -> false
+        checkTest st wsColonRej "Pure Codec: rejects obs-fold/whitespace before colon in response header name"
+
+        let subTeRaw = String.toBytes "HTTP/1.1 200 OK\r\nTransfer-Encoding: notchunked\r\n\r\nhello"
+        let subTeRej = match HttpCodec.parseResponse subTeRaw subTeRaw.Length 1024 with | Error (ProtocolError _) -> true | _ -> false
+        checkTest st subTeRej "Pure Codec: rejects substring Transfer-Encoding token 'notchunked'"
+
+        let multiClRaw = String.toBytes "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nContent-Length: 10\r\n\r\n0123456789"
+        let multiClRej = match HttpCodec.parseResponse multiClRaw multiClRaw.Length 1024 with | Error (ProtocolError _) -> true | _ -> false
+        checkTest st multiClRej "Pure Codec: rejects multiple conflicting Content-Length response headers"
+
+        let badStatusRaw = String.toBytes "HTTP/1.1 2000 OK\r\nContent-Length: 0\r\n\r\n"
+        let badStatusRej = match HttpCodec.parseResponse badStatusRaw badStatusRaw.Length 1024 with | Error (ProtocolError _) -> true | _ -> false
+        checkTest st badStatusRej "Pure Codec: rejects malformed 4-digit status line 'HTTP/1.1 2000'"
+
+        let switch101Raw = String.toBytes "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi"
+        let switch101Rej = match HttpCodec.parseResponse switch101Raw switch101Raw.Length 1024 with | Error (ProtocolError _) -> true | _ -> false
+        checkTest st switch101Rej "Pure Codec: rejects HTTP 101 Switching Protocols instead of skipping across protocol switch"
+
+        let badChunkExtRaw = String.toBytes "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5 xyz\r\nhello\r\n0\r\n\r\n"
+        let badChunkExtRej = match HttpCodec.parseResponse badChunkExtRaw badChunkExtRaw.Length 1024 with | Error (ProtocolError _) -> true | _ -> false
+        checkTest st badChunkExtRej "Pure Codec: rejects malformed chunk-size extension '5 xyz'"
+
+        let badChunkCtlRaw = concatBytes (String.toBytes "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5;") (concatBytes [ 0 ] (String.toBytes "\r\nhello\r\n0\r\n\r\n"))
+        let badChunkCtlRej = match HttpCodec.parseResponse badChunkCtlRaw badChunkCtlRaw.Length 1024 with | Error (ProtocolError _) -> true | _ -> false
+        checkTest st badChunkCtlRej "Pure Codec: rejects chunk-size extension containing NUL byte"
+
+        let badTrailerRaw = String.toBytes "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\nBad Trailer Line\r\n\r\n"
+        let badTrailerRej = match HttpCodec.parseResponse badTrailerRaw badTrailerRaw.Length 1024 with | Error (ProtocolError _) -> true | _ -> false
+        checkTest st badTrailerRej "Pure Codec: rejects malformed chunked trailer field line"
+
+        let goodChunkExtRaw = String.toBytes "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5;ext=1\r\nhello\r\n0\r\nX-Trailer: ok\r\n\r\n"
+        let goodChunkExtOk = match HttpCodec.parseResponse goodChunkExtRaw goodChunkExtRaw.Length 1024 with | Ok r -> String.fromBytes r.Body = "hello" | Error _ -> false
+        checkTest st goodChunkExtOk "Pure Codec: accepts valid RFC 9112 chunk extension and valid trailer header"
+
+        let badGz : int array = Array.zeroCreate gzipPayloadBytes.Length
+        let mutable gi = 0
+        while gi < gzipPayloadBytes.Length do
+            badGz.[gi] <- gzipPayloadBytes.[gi]
+            gi <- gi + 1
+        badGz.[badGz.Length - 8] <- (badGz.[badGz.Length - 8] ^^^ 1) &&& 255
+        let gzCrcRej = match GzipInflate.gunzip badGz 4096 with | Error (DecompressionFailed _) -> true | _ -> false
+        checkTest st gzCrcRej "Pure Gzip: rejects flipped CRC-32 trailer fail-closed"
+
+        let gzCapRej = match GzipInflate.gunzip gzipPayloadBytes 100 with | Error ResponseTooLarge -> true | _ -> false
+        checkTest st gzCapRej "Pure Gzip: enforces zip-bomb maxOutputBytes cap with ResponseTooLarge"
+
+        let gzB0Ok = match GzipInflate.gunzip gzipStoredBytes 4096 with | Ok b -> String.fromBytes b = "stored block payload 0123456789" | Error _ -> false
+        checkTest st gzB0Ok "Pure Gzip: decodes RFC 1951 BTYPE=0 stored block accurately"
+
+        let gzB1Ok = match GzipInflate.gunzip gzipFixedBytes 4096 with | Ok b -> String.fromBytes b = "hello fixed huffman!" | Error _ -> false
+        checkTest st gzB1Ok "Pure Gzip: decodes RFC 1951 BTYPE=1 fixed Huffman block accurately"
+
+        let multiGz = concatBytes gzipStoredBytes gzipFixedBytes
+        let gzMultiOk = match GzipInflate.gunzip multiGz 4096 with | Ok b -> String.fromBytes b = "stored block payload 0123456789hello fixed huffman!" | Error _ -> false
+        checkTest st gzMultiOk "Pure Gzip: decodes concatenated multi-member RFC 1952 gzip stream accurately"
+
+        let badZlib : int array = Array.zeroCreate deflateZlibBytes.Length
+        let mutable zi = 0
+        while zi < deflateZlibBytes.Length do
+            badZlib.[zi] <- deflateZlibBytes.[zi]
+            zi <- zi + 1
+        badZlib.[badZlib.Length - 1] <- (badZlib.[badZlib.Length - 1] ^^^ 1) &&& 255
+        let zlibAdlerRej = match GzipInflate.inflateZlib badZlib 4096 with | Error (DecompressionFailed _) -> true | _ -> false
+        checkTest st zlibAdlerRej "Pure Deflate: rejects flipped RFC 1950 Adler-32 trailer fail-closed"
+
+        let zeroTimeoutReq = mkReq "localhost" 443 Get "/ok" emptyHeaders emptyBody 0
+        let zeroTimeoutRej = match HttpTransport.submitRequest zeroTimeoutReq pinned with | Error (InvalidRequest _) -> true | _ -> false
+        checkTest st zeroTimeoutRej "HttpTransport: rejects TimeoutMs=0 fail-closed before opening socket"
+
+        let hugeTimeoutReq = mkReq "localhost" 443 Get "/ok" emptyHeaders emptyBody 999999999999
+        let hugeTimeoutRej = match HttpTransport.submitRequest hugeTimeoutReq pinned with | Error (InvalidRequest _) -> true | _ -> false
+        checkTest st hugeTimeoutRej "HttpTransport: rejects overflowing TimeoutMs > 86400000 fail-closed before opening socket"
+
+        let hugeMaxRespReq = { mkReq "localhost" 443 Get "/ok" emptyHeaders emptyBody 1000 with MaxResponseBytes = 2000000000 }
+        let hugeMaxRespRej = match HttpTransport.submitRequest hugeMaxRespReq pinned with | Error (InvalidRequest _) -> true | _ -> false
+        checkTest st hugeMaxRespRej "HttpTransport: rejects overflowing MaxResponseBytes > 1 GiB fail-closed before opening socket"
+
+        let colonHostReq = mkReq "localhost:443" 443 Get "/ok" emptyHeaders emptyBody 1000
+        let colonHostRej = match HttpCodec.serializeRequestHead colonHostReq with | Error (InvalidRequest _) -> true | _ -> false
+        checkTest st colonHostRej "Pure Codec: rejects req.Host containing ':port' suffix"
+
+        checkTest st (TlsTransport.liveSessionCount () = 0 && TlsTransport.liveContextCount () = 0) "Suite-wide leak guard: zero live TlsSession and TlsContext handles after all exchanges"
+
+        Console.writeln $"HttpTlsTests: passed={st.[0]}, failed={st.[1]}"
+        if st.[1] = 0 then 0 else 1

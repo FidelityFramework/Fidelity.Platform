@@ -1,0 +1,245 @@
+[library]
+module = "Fidelity.Platform.Http.PosixNet"
+name = "c"
+target = "x86_64-unknown-linux-gnu"
+# Minimal production non-variadic POSIX.1-2008 Linux x86_64 socket, poll, signal-mask, timer, and DNS overlay
+# for Option A2 HTTP/1.1 + TLS transport (Fidelity.Platform #27).
+# Zero variadic functions (fcntl/open/ioctl excluded fail-closed per Farscape #68); sockets use SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC directly.
+# Test-only server/process symbols (bind/listen/accept/fork/pipe/waitpid/sigpending) live separately in tests/Http/test_posix.farscape.toml.
+defines = ["_POSIX_C_SOURCE=200809L"]
+headers = [
+  "sys/socket.h",
+  "netinet/in.h",
+  "arpa/inet.h",
+  "netdb.h",
+  "poll.h",
+  "signal.h",
+  "unistd.h",
+  "errno.h",
+  "time.h",
+  "string.h"
+]
+constants = [
+  "AF_INET",
+  "SOCK_STREAM",
+  "SOCK_NONBLOCK",
+  "SOCK_CLOEXEC",
+  "SOL_SOCKET",
+  "SO_ERROR",
+  "POLLIN",
+  "POLLOUT",
+  "POLLERR",
+  "POLLHUP",
+  "POLLNVAL",
+  "SIGPIPE",
+  "SIG_BLOCK",
+  "EINPROGRESS",
+  "EAGAIN",
+  "EWOULDBLOCK",
+  "EINTR",
+  "EPIPE",
+  "ECONNRESET",
+  "EBADF",
+  "CLOCK_MONOTONIC"
+]
+functions = [
+  "socket",
+  "connect",
+  "connect_handle",
+  "getsockopt",
+  "poll",
+  "close",
+  "read",
+  "write",
+  "inet_pton",
+  "htons",
+  "getaddrinfo",
+  "freeaddrinfo",
+  "clock_gettime",
+  "sigemptyset",
+  "sigaddset",
+  "sigprocmask",
+  "__errno_location",
+  "memcpy",
+  "memcpy_ptrs"
+]
+
+[functions.socket]
+clef_name = "c_socket"
+
+[functions.connect]
+clef_name = "c_connect"
+
+[functions.connect.params.__addr]
+by_ref = "ReadOnly"
+abi = "Uint8"
+counted_by = "__len"
+clef_type = "int array"
+
+[functions.connect_handle]
+c_symbol = "connect"
+clef_name = "c_connect_handle"
+
+[functions.connect_handle.params.__addr]
+clef_type = "CHandle<unit>"
+
+[functions.getsockopt]
+clef_name = "c_getsockopt_so_error"
+
+[functions.getsockopt.params.__level]
+require_eq = "SOL_SOCKET"
+
+[functions.getsockopt.params.__optname]
+require_eq = "SO_ERROR"
+
+[functions.getsockopt.params.__optval]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 4
+clef_type = "int array"
+
+[functions.getsockopt.params.__optlen]
+by_ref = "ReadWrite"
+abi = "Uint8"
+min_length = 4
+clef_type = "int array"
+
+[functions.poll]
+clef_name = "c_poll"
+
+[functions.poll.params.__fds]
+by_ref = "ReadWrite"
+abi = "Uint64"
+counted_by = "__nfds"
+clef_type = "int array"
+
+[functions.close]
+clef_name = "c_close"
+
+[functions.read]
+clef_name = "c_read"
+
+[functions.read.params.__buf]
+by_ref = "WriteOnly"
+abi = "Uint8"
+counted_by = "__nbytes"
+clef_type = "int array"
+
+[functions.write]
+clef_name = "c_write"
+
+[functions.write.params.__buf]
+by_ref = "ReadOnly"
+abi = "Uint8"
+counted_by = "__n"
+clef_type = "int array"
+
+[functions.inet_pton]
+clef_name = "c_inet_pton_ipv4"
+
+[functions.inet_pton.params.__af]
+require_eq = "AF_INET"
+
+[functions.inet_pton.params.__buf]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 4
+clef_type = "int array"
+
+[functions.htons]
+clef_name = "c_htons"
+
+[functions.getaddrinfo]
+clef_name = "c_getaddrinfo"
+
+[functions.getaddrinfo.params.__req]
+by_ref = "ReadOnly"
+abi = "Uint8"
+min_length = 48
+clef_type = "int array"
+
+[functions.getaddrinfo.params.__pai]
+by_ref = "WriteOnly"
+abi = "OpaqueHandle"
+min_length = 1
+clef_type = "CHandle<unit> array"
+
+[functions.freeaddrinfo]
+clef_name = "c_freeaddrinfo"
+
+[functions.freeaddrinfo.params.__ai]
+clef_type = "CHandle<unit>"
+
+[functions.clock_gettime]
+clef_name = "c_clock_gettime"
+
+[functions.clock_gettime.params.__tp]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 16
+clef_type = "int array"
+
+[functions.sigemptyset]
+clef_name = "c_sigemptyset"
+
+[functions.sigemptyset.params.__set]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 128
+clef_type = "int array"
+
+[functions.sigaddset]
+clef_name = "c_sigaddset"
+
+[functions.sigaddset.params.__set]
+by_ref = "ReadWrite"
+abi = "Uint8"
+min_length = 128
+clef_type = "int array"
+
+[functions.sigprocmask]
+clef_name = "c_sigprocmask"
+
+[functions.sigprocmask.params.__set]
+by_ref = "ReadOnly"
+abi = "Uint8"
+min_length = 128
+clef_type = "int array"
+
+[functions.sigprocmask.params.__oset]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 128
+clef_type = "int array"
+
+[functions.__errno_location]
+clef_name = "c_errno_location"
+ret_clef_type = "CHandle<unit>"
+
+[functions.memcpy]
+clef_name = "c_memcpy_handle"
+ret_clef_type = "CHandle<unit>"
+
+[functions.memcpy.params.__dest]
+by_ref = "WriteOnly"
+abi = "Uint8"
+counted_by = "__n"
+clef_type = "int array"
+
+[functions.memcpy.params.__src]
+clef_type = "CHandle<unit>"
+
+[functions.memcpy_ptrs]
+c_symbol = "memcpy"
+clef_name = "c_memcpy_ptrs"
+ret_clef_type = "CHandle<unit>"
+
+[functions.memcpy_ptrs.params.__dest]
+by_ref = "WriteOnly"
+abi = "OpaqueHandle"
+counted_by = "__n"
+min_length = 6
+clef_type = "CHandle<unit> array"
+
+[functions.memcpy_ptrs.params.__src]
+clef_type = "CHandle<unit>"
