@@ -6,7 +6,7 @@ Normative specifications for `PlatformDescriptor`, package ownership and selecti
 
 ## Layout
 
-- `Contracts/` — shared MMIO, admission-evidence, and BAREWire-backed handoff contracts
+- `Contracts/` — shared viewport geometry, MMIO, admission-evidence, and BAREWire-backed handoff contracts
 - `AbstractMachines/` — cBPF/eBPF instruction descriptions
 - `Hardware/Silicon/` — architecture, part, and package facts
 - `Hardware/Products/` — board/product wiring, component selection, and vendor hardware reference packs

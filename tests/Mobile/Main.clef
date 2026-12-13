@@ -1,0 +1,19 @@
+module Mobile.Tests
+
+open Fidelity.Platform.Viewport
+open Fidelity.Platform.iOS.UIKit
+open Fidelity.Platform.Android.Window
+
+[<EntryPoint>]
+let main (args: string array) : int =
+    let tall = viewBounds 834.0 1194.0 0.0 24.0 0.0 20.0
+    let wide = viewBounds 1194.0 834.0 0.0 24.0 0.0 20.0
+    let split = windowBounds 801 1600 2.0 3 49 4 40
+    if columns tall 11 90 <> 9 || columns wide 11 90 <> 11 then 1
+    elif tall.UsableHeight <> 1150 || wide.UsableHeight <> 790 then 2
+    elif split.Left <> 2 || split.Top <> 25 || split.UsableWidth <> 396 then 3
+    elif not (contains split 2.0 25.0) || contains split 398.0 25.0 || contains split 2.0 780.0 then 4
+    elif drawable (windowBounds 50 50 0.0 0 0 0 0) then 5
+    elif drawable (viewport 320 480 200 0 200 0) then 6
+    elif (viewBounds 320.5 480.5 0.5 0.0 0.0 0.0).UsableWidth <> 319 then 7
+    else 0

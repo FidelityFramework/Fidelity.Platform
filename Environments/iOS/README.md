@@ -1,21 +1,25 @@
-# iOS platform support
+# iOS window support
 
-This folder is a placeholder for future iOS support. It currently contains
-only this README; there are no iOS platform declarations or bindings here.
+[UIKit.clef](aarch64/UIKit.clef) binds the main-thread UIKit queries for
+Reduce Motion and Bold Text from UIKit/UIAccessibility.h on arm64. Its
+`viewBounds` adapter converts view-local bounds and safe-area insets in
+points into a [Viewport](../../Contracts/Viewport.clef). It rounds inward
+to keep interactive content clear of fractional edges.
 
-This is where Fidelity.Platform would describe how a compiled Clef application
-works with iOS:
+Keep one viewport per window. Supply the current view width, height and
+left, top, right, bottom insets after layout and on
+[safe area changes](https://developer.apple.com/documentation/uikit/uiview/safeareainsetsdidchange()).
+Deliver input in the same local coordinates. Use display scale only at
+rasterization. Skip drawing while either usable dimension is zero.
+Recompute on window resizing even if device orientation stays unchanged.
 
-- How iOS starts the application and delivers application lifecycle events.
-- How compiled code calls iOS system functions and passes values to them.
-- Which iOS facilities the application can use, with Clef declarations for
-  calling those facilities.
+The host owns UIKit scene creation, foreground/background transitions,
+event callbacks, display timing and presentation. The D5 Gallery supplies
+an experimental Swift host. A deployable profile must select the target ABI.
+Composer owns bundle metadata, packaging and signing. Support both portrait
+and landscape on iPad and allow window resizing per
+[Apple TN3192](https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key).
 
-Some calling and data-layout rules depend on the CPU architecture. Those details
-would be organized beneath this folder, while shared CPU facts would remain in
-`Hardware/Silicon/`. A particular iPhone would belong in `Hardware/Products/`.
-A profile would select the hardware and iOS support needed by an application;
-Composer would own building and packaging it.
-
-Creating this folder establishes where that work belongs. It does not implement
-an iOS application target. See [Platform Bindings](../../../clef-lang-spec/spec/platform-bindings.md).
+Check with `clef check Environments/iOS/aarch64/Fidelity.Platform.iOS.fidproj --analysis`
+from the package root. The executable in `tests/Mobile` exercises geometry
+without making UIKit or Android calls.

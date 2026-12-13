@@ -1,0 +1,35 @@
+module Fidelity.Platform.Viewport
+
+// All coordinates are window-local logical units. Exclude right and bottom.
+type Viewport = {
+    Width: int
+    Height: int
+    Left: int
+    Top: int
+    UsableWidth: int
+    UsableHeight: int
+}
+
+let bound (value: int) (limit: int) : int =
+    if value < 0 then 0 elif value > limit then limit else value
+
+let viewport (width: int) (height: int) (left: int) (top: int) (right: int) (bottom: int) : Viewport =
+    let w = if width > 0 then width else 0
+    let h = if height > 0 then height else 0
+    let x = bound left w
+    let y = bound top h
+    { Width = w; Height = h; Left = x; Top = y
+      UsableWidth = w - x - bound right (w - x)
+      UsableHeight = h - y - bound bottom (h - y) }
+
+let drawable (v: Viewport) : bool =
+    v.UsableWidth > 0 && v.UsableHeight > 0
+
+let contains (v: Viewport) (x: float) (y: float) : bool =
+    x >= float v.Left && y >= float v.Top &&
+    x < float (v.Left + v.UsableWidth) && y < float (v.Top + v.UsableHeight)
+
+// Reserve equal cells for a row of controls. Zero means no cell fits.
+let columns (v: Viewport) (count: int) (minimum: int) : int =
+    if count <= 0 || minimum <= 0 || not (drawable v) then 0
+    else bound (v.UsableWidth / minimum) count
