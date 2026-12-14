@@ -1,0 +1,200 @@
+///{ Pinned silicon and board cryptographic hardware capability descriptors and Ariel DMA contracts.
+     Governing references:
+       - Fidelity.Cryptography #31, CRYPTO-ADL-16 (native Clef peripheral drivers, zero vendor C bindings)
+       - Fidelity.Platform/Hardware/Products/Renesas/EK_RA6M5/docs/SOURCE_MANIFEST.md (R7FA6M5BH3CFC, HW-1.50, DS-1.50, BOARD-1.01)
+       - Fidelity.Platform/Hardware/Products/LibreComputer/AML_S905X_CC_V2/docs/SOURCE_MANIFEST.md (Amlogic S905X / Meson GXL, linux-v6.12)
+     Pure-NTU Clef Zone A: zero vendor C/HAL bindings, zero exceptions, zero fallbacks.
+}///
+module Fidelity.Platform.Contracts.CryptoHardware
+
+type DmaTransferState =
+    | DmaIdle
+    | DmaSubmitted
+    | DmaCompleted
+    | DmaAborted
+    | DmaTimedOut
+    | DmaDrained
+
+type DmaChannelSpec = {
+    ChannelName: string
+    AlignmentBytes: int
+    MaxTransferBytes: int
+    MaxQueueDepth: int
+    RequiresExplicitDrainBeforeRelease: bool
+}
+
+type SiliconCryptoDescriptor = {
+    TargetId: string
+    EnvironmentId: string
+    PartNumber: string
+    CoreIsa: string
+    FpuProfile: string
+    ManualRevision: string
+    ManualSha256Prefix: string
+    DatasheetRevision: string
+    BoardRevision: string
+    ErrataTag: string
+    IsFreestanding: bool
+    SupportsAes256Block: bool
+    SupportsHardwareGhash: bool
+    AdapterUsesSoftwareGhashComposition: bool
+    SupportsSha256: bool
+    SupportsShake: bool
+    SupportsTrng: bool
+    SupportsPqNtt: bool
+    SupportsArmv8AesPmull: bool
+    SupportsArmv8Sha2: bool
+    GpuSuppliesCrypto: bool
+    VideoBlocksSupplyCrypto: bool
+    ProtectedKeyDomain: string
+    ProtectedKeySlotCount: int
+    HukReadableByCpu: bool
+    Dma: DmaChannelSpec
+}
+
+signature
+    val ekRa6m5Sce9Hardware : SiliconCryptoDescriptor
+    val sweetPotatoLinuxHardware : SiliconCryptoDescriptor
+    val sweetPotatoFreestandingHardware : SiliconCryptoDescriptor
+    val canHardwareExecuteFullAesGcm (hw: SiliconCryptoDescriptor) : bool
+    val adapterRequiresSoftwareGhash (hw: SiliconCryptoDescriptor) : bool
+    val allowsCpuHukExport (hw: SiliconCryptoDescriptor) : bool
+    val supportsGpuOrVideoCrypto (hw: SiliconCryptoDescriptor) : bool
+    val isValidDmaLength (hw: SiliconCryptoDescriptor) (byteLen: int) : bool
+end
+
+module CryptoHardware : gradeZero =
+    /// Renesas EK-RA6M5 (R7FA6M5BH3CFC, LQFP176) with SCE9 protected-key engine.
+    /// Provenance: Hardware/Products/Renesas/EK_RA6M5/docs/SOURCE_MANIFEST.md.
+    /// Silicon facts (HW-1.50 R01UH0891EJ0150 §42 Table 42.1 & Figure 42.1; DS-1.50 R01DS0366EJ0150):
+    /// SCE9 provides AES-256 + hardware GHASH + SHA-224/256 + TRNG + non-readable HUK, and NO PQ NTT/SHAKE.
+    /// Adapter policy (#31): the initial native Clef MBS adapter binds AES-256 block + pure-NTU software GHASH
+    /// composition (`AdapterUsesSoftwareGhashComposition = true`); hardware GHASH MMIO binding is deferred.
+    let ekRa6m5Sce9Hardware : SiliconCryptoDescriptor = {
+        TargetId = "mcu-renesas-ra6m5-ek-ra6m5"
+        EnvironmentId = "freestanding-cortex-m33-ra6m5"
+        PartNumber = "R7FA6M5BH3CFC"
+        CoreIsa = "ARMv8-M Mainline (Cortex-M33 + TrustZone)"
+        FpuProfile = "FPv5-SP-D16 (single-precision only; no hardware FP64)"
+        ManualRevision = "HW-1.50 (R01UH0891EJ0150 Rev.1.50)"
+        ManualSha256Prefix = "8ed710f70cd6ec83"
+        DatasheetRevision = "DS-1.50 (R01DS0366EJ0150 Rev.1.50)"
+        BoardRevision = "BOARD-1.01 (R20UT4829EG0101 Rev.1.01)"
+        ErrataTag = "NONE-PINNED-HW1.50-REV1.50"
+        IsFreestanding = true
+        SupportsAes256Block = true
+        SupportsHardwareGhash = true
+        AdapterUsesSoftwareGhashComposition = true
+        SupportsSha256 = true
+        SupportsShake = false
+        SupportsTrng = true
+        SupportsPqNtt = false
+        SupportsArmv8AesPmull = false
+        SupportsArmv8Sha2 = false
+        GpuSuppliesCrypto = false
+        VideoBlocksSupplyCrypto = false
+        ProtectedKeyDomain = "renesas-ra6m5-sce9-huk"
+        ProtectedKeySlotCount = 8
+        HukReadableByCpu = false
+        Dma = {
+            ChannelName = "RA6M5-DMAC-SCE9"
+            AlignmentBytes = 4
+            MaxTransferBytes = 4096
+            MaxQueueDepth = 2
+            RequiresExplicitDrainBeforeRelease = true
+        }
+    }
+
+    /// Libre Computer AML-S905X-CC-V2 (Sweet Potato, Amlogic S905X / Meson GXL) under hosted Linux AArch64.
+    /// Provenance: Hardware/Products/LibreComputer/AML_S905X_CC_V2/docs/SOURCE_MANIFEST.md.
+    /// Explicit negative fact: Mali-450 (Utgard) GPU and Meson VPU/video blocks supply NO cryptography.
+    let sweetPotatoLinuxHardware : SiliconCryptoDescriptor = {
+        TargetId = "sbc-aml-s905x-cc-v2-linux"
+        EnvironmentId = "linux-aarch64-s905x"
+        PartNumber = "Amlogic-S905X-Meson-GXL"
+        CoreIsa = "ARMv8-A AArch64 (Quad Cortex-A53)"
+        FpuProfile = "NEON/ASIMD + IEEE FP64 (software-fixed-point Falcon still preferred for CT)"
+        ManualRevision = "linux-v6.12/meson-gxl-s905x-libretech-cc-v2.dts"
+        ManualSha256Prefix = "91f746b3e443c764"
+        DatasheetRevision = "AML-S905X-CC-V2 DDR4 (U-Boot v2025.01 libretech-cc_v2_defconfig)"
+        BoardRevision = "libretech,aml-s905x-cc-v2"
+        ErrataTag = "NONE-PINNED-LINUX-V6.12-DTS"
+        IsFreestanding = false
+        SupportsAes256Block = true
+        SupportsHardwareGhash = true
+        AdapterUsesSoftwareGhashComposition = false
+        SupportsSha256 = true
+        SupportsShake = false
+        SupportsTrng = true
+        SupportsPqNtt = false
+        SupportsArmv8AesPmull = true
+        SupportsArmv8Sha2 = true
+        GpuSuppliesCrypto = false
+        VideoBlocksSupplyCrypto = false
+        ProtectedKeyDomain = ""
+        ProtectedKeySlotCount = 0
+        HukReadableByCpu = false
+        Dma = {
+            ChannelName = "S905X-CPU-ISA-NO-PERIPH-DMA"
+            AlignmentBytes = 16
+            MaxTransferBytes = 65536
+            MaxQueueDepth = 4
+            RequiresExplicitDrainBeforeRelease = true
+        }
+    }
+
+    /// Libre Computer AML-S905X-CC-V2 (Sweet Potato) under freestanding AArch64.
+    /// Tracked separately from Linux AArch64: freestanding parity requires explicit boot firmware handoff
+    /// and never silently substitutes a hosted Linux environment descriptor.
+    let sweetPotatoFreestandingHardware : SiliconCryptoDescriptor = {
+        TargetId = "sbc-aml-s905x-cc-v2-freestanding"
+        EnvironmentId = "freestanding-aarch64-s905x"
+        PartNumber = "Amlogic-S905X-Meson-GXL"
+        CoreIsa = "ARMv8-A AArch64 (Quad Cortex-A53, freestanding)"
+        FpuProfile = "NEON/ASIMD + IEEE FP64 (EL1/EL2 explicit init required)"
+        ManualRevision = "linux-v6.12/meson-gxl-s905x-libretech-cc-v2.dts"
+        ManualSha256Prefix = "91f746b3e443c764"
+        DatasheetRevision = "AML-S905X-CC-V2 DDR4 (U-Boot v2025.01 libretech-cc_v2_defconfig)"
+        BoardRevision = "libretech,aml-s905x-cc-v2"
+        ErrataTag = "NONE-PINNED-LINUX-V6.12-DTS-FREESTANDING"
+        IsFreestanding = true
+        SupportsAes256Block = true
+        SupportsHardwareGhash = true
+        AdapterUsesSoftwareGhashComposition = false
+        SupportsSha256 = true
+        SupportsShake = false
+        SupportsTrng = false
+        SupportsPqNtt = false
+        SupportsArmv8AesPmull = true
+        SupportsArmv8Sha2 = true
+        GpuSuppliesCrypto = false
+        VideoBlocksSupplyCrypto = false
+        ProtectedKeyDomain = ""
+        ProtectedKeySlotCount = 0
+        HukReadableByCpu = false
+        Dma = {
+            ChannelName = "S905X-FREESTANDING-CPU-ISA"
+            AlignmentBytes = 16
+            MaxTransferBytes = 65536
+            MaxQueueDepth = 4
+            RequiresExplicitDrainBeforeRelease = true
+        }
+    }
+
+    /// Explicit silicon rule: an AES block engine does NOT imply full hardware AES-GCM without silicon GHASH support.
+    let canHardwareExecuteFullAesGcm (hw: SiliconCryptoDescriptor) : bool =
+        hw.SupportsAes256Block && hw.SupportsHardwareGhash
+
+    /// Adapter composition policy (distinct from silicon capability): true when the adapter pairs
+    /// hardware AES-256 blocks with pure-NTU software GHASH rather than binding hardware GHASH.
+    let adapterRequiresSoftwareGhash (hw: SiliconCryptoDescriptor) : bool =
+        hw.AdapterUsesSoftwareGhashComposition
+
+    let allowsCpuHukExport (hw: SiliconCryptoDescriptor) : bool =
+        hw.HukReadableByCpu
+
+    let supportsGpuOrVideoCrypto (hw: SiliconCryptoDescriptor) : bool =
+        hw.GpuSuppliesCrypto || hw.VideoBlocksSupplyCrypto
+
+    let isValidDmaLength (hw: SiliconCryptoDescriptor) (byteLen: int) : bool =
+        byteLen >= 0 && byteLen <= hw.Dma.MaxTransferBytes
