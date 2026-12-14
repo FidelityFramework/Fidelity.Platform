@@ -1,0 +1,124 @@
+///{ Substrate-neutral durable storage and MBS §9.10 target freshness/rollback contract.
+     Governing references:
+       - clef-lang-spec/spec/modular-blob-storage.md §7, §9.9, §9.10
+       - Fidelity.Cryptography #59 & Key-Custody-Entropy-and-Sealing wiki
+     Pure-NTU Clef Zone A: zero platform/OS bindings, zero exceptions, zero fallbacks.
+     Authentication alone SHALL NOT be represented as rollback resistance (§9.10).
+}///
+module Fidelity.Platform.Contracts.DurableStorage
+
+type DurableStorageError =
+    | StorageInvalidArgument
+    | StorageNotFound
+    | StorageIoFailure
+    | StorageCorruptedRecord
+    | StorageIntegrityMismatch
+    | StorageRollbackDetected
+    | StorageCapabilityUnavailable
+    | StorageCapacityExceeded
+
+type FreshnessGuarantee =
+    | HardwareMonotonicCounter
+    | AuthenticatedRpmbCounter
+    | FilesystemAtomicOnlyNoRollbackProtection
+    | VolatileNoPersistence
+
+type TargetFreshnessStatement = {
+    TargetId: string
+    Medium: string
+    AtomicCommitMechanism: string
+    Freshness: FreshnessGuarantee
+    TrustedMonotonicStatePresent: bool
+    TrustedStateSource: string
+    RecoveryPolicy: string
+    RollbackResistanceClaimed: bool
+}
+
+signature
+    val linuxPosixFilesystemFreshness : TargetFreshnessStatement
+    val ekRa6m5DataFlashSce9Freshness : TargetFreshnessStatement
+    val sweetPotatoEmmcRpmbFreshness : TargetFreshnessStatement
+    val sweetPotatoMicroSdFreshness : TargetFreshnessStatement
+    val isValidFreshnessStatement (s: TargetFreshnessStatement) : bool
+    val claimsRollbackResistanceWithoutTrustedState (s: TargetFreshnessStatement) : bool
+    val errorCode (e: DurableStorageError) : int
+end
+
+module DurableStorage : gradeZero =
+    /// Linux x86-64 POSIX filesystem backend (creat/write/fsync/rename + link-exclusive create + parent directory fsync).
+    /// Provides crash-atomic file publication; does NOT possess hardware trusted monotonic state.
+    let linuxPosixFilesystemFreshness : TargetFreshnessStatement = {
+        TargetId = "linux-x86_64-posix"
+        Medium = "POSIX filesystem (creat/write/fsync/rename + atomic link exclusive create + parent directory fsync)"
+        AtomicCommitMechanism = "Atomic temp-file write + fsync(file) + rename(tmp, store.bin) [or link(tmp, store.bin) on create] + fsync(parent-dir)"
+        Freshness = FilesystemAtomicOnlyNoRollbackProtection
+        TrustedMonotonicStatePresent = false
+        TrustedStateSource = "None: host filesystem snapshots, VM checkpoints, or offline media copies can restore an older valid store.bin."
+        RecoveryPolicy = "Reload authenticated single-file store.bin strictly from disk using derived HMAC-SHA256 persistence subkey (never caller-supplied epoch/HWM); purge unreferenced stage.bin; complete any pending Step 5 reclaim; fail closed on tamper, truncation, or missing file."
+        RollbackResistanceClaimed = false
+    }
+
+    /// Renesas EK-RA6M5 (R7FA6M5BH3CFC) internal 8 KiB Data Flash + SCE9 HUK (target specification; hardware driver tracked in #31/#22).
+    /// Dual-bank copy-on-write flash commit protects against mid-write power cut; however RA6M5 lacks
+    /// an independent hardware monotonic fuse counter per MBS commit, so offline flash-image replay
+    /// cannot be prevented by AEAD authentication alone without an external monotonic anchor / locked DLM.
+    let ekRa6m5DataFlashSce9Freshness : TargetFreshnessStatement = {
+        TargetId = "mcu-renesas-ra6m5-ek-ra6m5"
+        Medium = "R7FA6M5BH3CFC 8 KiB internal Data Flash (dual-bank copy-on-write) + SCE9 HUK [target specification; hardware driver pending #31]"
+        AtomicCommitMechanism = "Dual-bank generation-tagged flash page commit with erase-after-verify"
+        Freshness = FilesystemAtomicOnlyNoRollbackProtection
+        TrustedMonotonicStatePresent = false
+        TrustedStateSource = "None on standalone MCU without external monotonic counter; SCE9 HUK binds confidentiality/authentication to silicon but does not supply per-write rollback resistance."
+        RecoveryPolicy = "Scan both Data Flash banks; select highest valid authenticated sequence; advance HWM past any uncommitted reservation; erase interrupted staging bank; fail closed on invalid MAC."
+        RollbackResistanceClaimed = false
+    }
+
+    /// Libre Computer AML-S905X-CC-V2 (Sweet Potato) with optional eMMC slim module and provisioned RPMB partition
+    /// (target specification; hardware RPMB driver pending #31).
+    let sweetPotatoEmmcRpmbFreshness : TargetFreshnessStatement = {
+        TargetId = "sbc-aml-s905x-cc-v2-emmc-rpmb"
+        Medium = "eMMC 5.1 Replay Protected Memory Block (RPMB) + eMMC bulk partition [target specification; RPMB driver pending #31]"
+        AtomicCommitMechanism = "Authenticated RPMB write-counter commit of store root hash + copy-on-write slot image"
+        Freshness = AuthenticatedRpmbCounter
+        TrustedMonotonicStatePresent = true
+        TrustedStateSource = "eMMC controller hardware monotonic RPMB write counter authenticated by one-time provisioned RPMB MAC key (active only once RPMB driver and key provisioning are completed)."
+        RecoveryPolicy = "Verify store.bin derived-subkey MAC and bind persistSeq against hardware RPMB monotonic counter; reject any state older than RPMB counter; purge uncommitted stage.bin."
+        RollbackResistanceClaimed = true
+    }
+
+    /// Libre Computer AML-S905X-CC-V2 (Sweet Potato) booted from microSD without eMMC RPMB (target specification).
+    let sweetPotatoMicroSdFreshness : TargetFreshnessStatement = {
+        TargetId = "sbc-aml-s905x-cc-v2-microsd"
+        Medium = "Removable microSD card (no hardware RPMB) [target specification]"
+        AtomicCommitMechanism = "Atomic temp-file write + fsync(file) + rename(tmp, store.bin) + fsync(parent-dir)"
+        Freshness = FilesystemAtomicOnlyNoRollbackProtection
+        TrustedMonotonicStatePresent = false
+        TrustedStateSource = "None: removable microSD media can be imaged and restored offline."
+        RecoveryPolicy = "Reload authenticated single-file store.bin strictly from media using derived HMAC-SHA256 persistence subkey; purge stage.bin; fail closed on tamper or truncation."
+        RollbackResistanceClaimed = false
+    }
+
+    /// Normative §9.10 invariant: authentication alone SHALL NOT be represented as rollback resistance.
+    let claimsRollbackResistanceWithoutTrustedState (s: TargetFreshnessStatement) : bool =
+        s.RollbackResistanceClaimed && (not s.TrustedMonotonicStatePresent)
+
+    let isValidFreshnessStatement (s: TargetFreshnessStatement) : bool =
+        if claimsRollbackResistanceWithoutTrustedState s then
+            false
+        else
+            match s.Freshness with
+            | HardwareMonotonicCounter -> s.TrustedMonotonicStatePresent
+            | AuthenticatedRpmbCounter -> s.TrustedMonotonicStatePresent
+            | FilesystemAtomicOnlyNoRollbackProtection -> not s.RollbackResistanceClaimed
+            | VolatileNoPersistence -> (not s.TrustedMonotonicStatePresent) && (not s.RollbackResistanceClaimed)
+
+    let errorCode (e: DurableStorageError) : int =
+        match e with
+        | StorageInvalidArgument -> 1
+        | StorageNotFound -> 2
+        | StorageIoFailure -> 3
+        | StorageCorruptedRecord -> 4
+        | StorageIntegrityMismatch -> 5
+        | StorageRollbackDetected -> 6
+        | StorageCapabilityUnavailable -> 7
+        | StorageCapacityExceeded -> 8

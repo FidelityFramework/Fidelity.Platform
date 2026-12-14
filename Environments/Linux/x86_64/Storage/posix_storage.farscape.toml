@@ -1,0 +1,154 @@
+[library]
+module = "Fidelity.Platform.Storage.PosixStorage"
+name = "c"
+target = "x86_64-unknown-linux-gnu"
+# Minimal production non-variadic POSIX.1-2008 Linux x86_64 durable file persistence overlay
+# for MBS atomic commit (creat/write/fsync/close/rename/opendir/dirfd/closedir/unlink/mkdir/fopen/fileno/fclose).
+# Zero variadic functions (open/fcntl/ioctl excluded fail-closed per Farscape #68).
+defines = ["_POSIX_C_SOURCE=200809L"]
+headers = [
+  "fcntl.h",
+  "unistd.h",
+  "stdio.h",
+  "dirent.h",
+  "sys/stat.h",
+  "errno.h",
+  "string.h"
+]
+constants = [
+  "EINTR",
+  "ENOENT",
+  "EEXIST",
+  "EACCES",
+  "ENOSPC"
+]
+functions = [
+  "creat",
+  "read",
+  "write",
+  "fsync",
+  "close",
+  "rename",
+  "link",
+  "unlink",
+  "mkdir",
+  "fopen",
+  "fileno",
+  "fclose",
+  "opendir",
+  "dirfd",
+  "closedir",
+  "__errno_location",
+  "memcpy"
+]
+
+[functions.creat]
+clef_name = "c_creat"
+
+[functions.creat.params.__file]
+null_terminated = true
+clef_type = "string"
+
+[functions.read]
+clef_name = "c_read"
+
+[functions.read.params.__buf]
+by_ref = "WriteOnly"
+abi = "Uint8"
+counted_by = "__nbytes"
+clef_type = "int array"
+
+[functions.write]
+clef_name = "c_write"
+
+[functions.write.params.__buf]
+by_ref = "ReadOnly"
+abi = "Uint8"
+counted_by = "__n"
+clef_type = "int array"
+
+[functions.fsync]
+clef_name = "c_fsync"
+
+[functions.close]
+clef_name = "c_close"
+
+[functions.rename]
+clef_name = "c_rename"
+
+[functions.rename.params.__old]
+null_terminated = true
+clef_type = "string"
+
+[functions.rename.params.__new]
+null_terminated = true
+clef_type = "string"
+
+[functions.link]
+clef_name = "c_link"
+
+[functions.link.params.__from]
+null_terminated = true
+clef_type = "string"
+
+[functions.link.params.__to]
+null_terminated = true
+clef_type = "string"
+
+[functions.unlink]
+clef_name = "c_unlink"
+
+[functions.unlink.params.__name]
+null_terminated = true
+clef_type = "string"
+
+[functions.mkdir]
+clef_name = "c_mkdir"
+
+[functions.mkdir.params.__path]
+null_terminated = true
+clef_type = "string"
+
+[functions.fopen]
+clef_name = "c_fopen"
+ret_nullable = true
+
+[functions.fopen.params.__filename]
+null_terminated = true
+clef_type = "string"
+
+[functions.fopen.params.__modes]
+null_terminated = true
+clef_type = "string"
+
+[functions.fileno]
+clef_name = "c_fileno"
+
+[functions.fclose]
+clef_name = "c_fclose"
+
+[functions.opendir]
+clef_name = "c_opendir"
+ret_nullable = true
+
+[functions.opendir.params.__name]
+null_terminated = true
+clef_type = "string"
+
+[functions.dirfd]
+clef_name = "c_dirfd"
+
+[functions.closedir]
+clef_name = "c_closedir"
+
+[functions.__errno_location]
+clef_name = "c_errno_location"
+
+[functions.memcpy]
+clef_name = "c_memcpy_handle"
+
+[functions.memcpy.params.__dest]
+by_ref = "WriteOnly"
+abi = "Uint8"
+counted_by = "__n"
+clef_type = "int array"

@@ -1,0 +1,24 @@
+[package]
+name = "Fidelity.Platform.Storage.Linux"
+version = "0.1.0"
+authors = ["SpeakEZ Technologies"]
+description = "Linux x86-64 POSIX atomic durable storage backend (creat/write/fsync/rename + parent-directory fsync) implementing Fidelity.Platform.Contracts.DurableStorage (#59)."
+
+[compilation]
+target = "library"
+
+[platform]
+os = "linux"
+arch = "x86_64"
+word_size = 64
+
+[dependencies]
+"Fidelity.Platform.DurableStorage" = { path = "../../../../Contracts/Fidelity.Platform.DurableStorage.fidproj" }
+
+[build]
+output = "fidelity-platform-storage-linux"
+output_kind = "library"
+sources = [
+    "Generated/PosixStorage.clef",
+    "PosixDurableStore.clef"
+]

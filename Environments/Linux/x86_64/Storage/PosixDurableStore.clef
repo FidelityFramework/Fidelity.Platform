@@ -1,0 +1,265 @@
+///{ Linux x86-64 POSIX atomic durable persistence backend implementing Fidelity.Platform.Contracts.DurableStorage.
+     Provides crash-atomic file publication:
+       creat(tmp, 0600) -> full write loop -> fsync(fd) -> close(fd) -> rename(tmp, final) -> opendir/dirfd/fsync(dir)/closedir.
+     Zero variadic libc calls (Farscape-generated PosixStorage), zero exceptions, zero silent fallbacks.
+     §9.10 Freshness: explicitly reports FilesystemAtomicOnlyNoRollbackProtection (TrustedMonotonicStatePresent = false).
+}///
+module Fidelity.Platform.Storage.Linux.PosixDurableStore
+
+open Fidelity.Platform.Contracts.DurableStorage
+open Fidelity.Platform.Storage.PosixStorage
+
+signature
+    val targetFreshness () : TargetFreshnessStatement
+    val ensureDirectory (dirPath: string) : Result<unit, DurableStorageError>
+    val checkFileAbsent (dirPath: string) (fileName: string) : Result<bool, DurableStorageError>
+    val fileExists (dirPath: string) (fileName: string) : bool
+    val atomicCreateNewFile (dirPath: string) (fileName: string) (data: ReadOnlyView<int>) (len: int) : Result<unit, DurableStorageError>
+    val atomicWriteFile (dirPath: string) (fileName: string) (data: ReadOnlyView<int>) (len: int) : Result<unit, DurableStorageError>
+    val readFileInto (dirPath: string) (fileName: string) (outBuf: View<int>) (maxLen: int) : Result<int, DurableStorageError>
+    val removeFileIfExists (dirPath: string) (fileName: string) : Result<unit, DurableStorageError>
+end
+
+module PosixDurableStore : gradeZero =
+    let literal IO_CHUNK = 4096
+    let literal MODE_DIR_0700 = 448
+    let literal MODE_FILE_0600 = 384
+
+    let errnoScratch : int array = Array.zeroCreate 8
+    let ioChunkBuf : int array = Array.zeroCreate IO_CHUNK
+
+    let readErrno () : int =
+        let p = c_errno_location ()
+        if errnoScratch.Length >= 4 then
+            let _ = c_memcpy_handle errnoScratch p 4
+            (errnoScratch.[0] &&& 255)
+            ||| ((errnoScratch.[1] &&& 255) <<< 8)
+            ||| ((errnoScratch.[2] &&& 255) <<< 16)
+            ||| ((errnoScratch.[3] &&& 255) <<< 24)
+        else
+            0
+
+    let targetFreshness () : TargetFreshnessStatement =
+        DurableStorage.linuxPosixFilesystemFreshness
+
+    let fsyncFdRetry (fd: int) : bool =
+        let mutable doneFlag = false
+        let mutable ok = false
+        while not doneFlag do
+            let r = c_fsync fd
+            if r = 0 then
+                ok <- true
+                doneFlag <- true
+            else
+                if readErrno () <> EINTR then
+                    ok <- false
+                    doneFlag <- true
+        ok
+
+    let syncDirectory (dirPath: string) : Result<unit, DurableStorageError> =
+        match c_opendir dirPath with
+        | None -> Error StorageIoFailure
+        | Some dirHandle ->
+            let dfd = c_dirfd dirHandle
+            let syncOk =
+                if dfd < 0 then false
+                else fsyncFdRetry dfd
+            let _ = c_closedir dirHandle
+            if syncOk then Ok ()
+            else Error StorageIoFailure
+
+    let ensureDirectory (dirPath: string) : Result<unit, DurableStorageError> =
+        if String.length dirPath = 0 then
+            Error StorageInvalidArgument
+        else
+            let rc = c_mkdir dirPath MODE_DIR_0700
+            if rc = 0 then
+                syncDirectory dirPath
+            else
+                let err = readErrno ()
+                if err = EEXIST then
+                    // Confirm path is an accessible directory via opendir
+                    match c_opendir dirPath with
+                    | None -> Error StorageIoFailure
+                    | Some h ->
+                        let _ = c_closedir h
+                        Ok ()
+                else
+                    Error StorageIoFailure
+
+    let joinPath (dirPath: string) (fileName: string) : string =
+        $"{dirPath}/{fileName}"
+
+    /// Fail-closed absence check: returns `Ok true` ONLY when `errno = ENOENT`;
+    /// `Ok false` when the file exists; `Error StorageIoFailure` on EMFILE/ENFILE/EACCES/ENOMEM (#59 M1).
+    let checkFileAbsent (dirPath: string) (fileName: string) : Result<bool, DurableStorageError> =
+        if String.length dirPath = 0 || String.length fileName = 0 then
+            Error StorageInvalidArgument
+        else
+            let path = joinPath dirPath fileName
+            match c_fopen path "rb" with
+            | Some fp ->
+                let _ = c_fclose fp
+                Ok false
+            | None ->
+                let err = readErrno ()
+                if err = ENOENT then Ok true
+                else Error StorageIoFailure
+
+    let fileExists (dirPath: string) (fileName: string) : bool =
+        match checkFileAbsent dirPath fileName with
+        | Ok false -> true
+        | _ -> false
+
+    let writeAllChunks (fd: int) (data: ReadOnlyView<int>) (len: int) : bool =
+        let mutable off = 0
+        let mutable ok = true
+        let bufCap = ioChunkBuf.Length
+        while off < len && ok do
+            let rem = len - off
+            let chunk0 = if rem > IO_CHUNK then IO_CHUNK else rem
+            let chunk = if chunk0 > bufCap then bufCap else chunk0
+            if chunk <= 0 then
+                ok <- false
+            else
+                let mutable i = 0
+                while i < chunk do
+                    ioChunkBuf.[i] <- data.[off + i] &&& 255
+                    i <- i + 1
+                let nw = c_write fd ioChunkBuf chunk
+                if nw > 0 then
+                    off <- off + nw
+                elif nw < 0 && readErrno () = EINTR then
+                    ()
+                else
+                    ok <- false
+        // Clear scratch buffer after write
+        let mutable k = 0
+        while k < bufCap do
+            ioChunkBuf.[k] <- 0
+            k <- k + 1
+        ok
+
+    /// Kernel-atomic exclusive creation: writes + fsyncs temp file, then publishes via `link(tmp, final)`
+    /// which atomically fails with EEXIST if `final` already exists (zero check-then-replace race, #59 M1),
+    /// unlinks temp file, and fsyncs the parent directory.
+    let atomicCreateNewFile (dirPath: string) (fileName: string) (data: ReadOnlyView<int>) (len: int) : Result<unit, DurableStorageError> =
+        if String.length dirPath = 0 || String.length fileName = 0 || len < 0 || len > View.length data then
+            Error StorageInvalidArgument
+        else
+            let tmpPath = $"{dirPath}/{fileName}.new.tmp"
+            let finalPath = joinPath dirPath fileName
+            let fd = c_creat tmpPath MODE_FILE_0600
+            if fd < 0 then
+                Error StorageIoFailure
+            else
+                let wroteOk = writeAllChunks fd data len
+                let syncOk = if wroteOk then fsyncFdRetry fd else false
+                let closeRc = c_close fd
+                if (not wroteOk) || (not syncOk) || closeRc <> 0 then
+                    let _ = c_unlink tmpPath
+                    Error StorageIoFailure
+                else
+                    let linkRc = c_link tmpPath finalPath
+                    let _ = c_unlink tmpPath
+                    if linkRc <> 0 then
+                        let err = readErrno ()
+                        if err = EEXIST then Error StorageInvalidArgument
+                        else Error StorageIoFailure
+                    else
+                        syncDirectory dirPath
+
+    let atomicWriteFile (dirPath: string) (fileName: string) (data: ReadOnlyView<int>) (len: int) : Result<unit, DurableStorageError> =
+        if String.length dirPath = 0 || String.length fileName = 0 || len < 0 || len > View.length data then
+            Error StorageInvalidArgument
+        else
+            let tmpPath = $"{dirPath}/{fileName}.tmp"
+            let finalPath = joinPath dirPath fileName
+            let fd = c_creat tmpPath MODE_FILE_0600
+            if fd < 0 then
+                Error StorageIoFailure
+            else
+                let wroteOk = writeAllChunks fd data len
+                let syncOk = if wroteOk then fsyncFdRetry fd else false
+                let closeRc = c_close fd
+                if (not wroteOk) || (not syncOk) || closeRc <> 0 then
+                    let _ = c_unlink tmpPath
+                    Error StorageIoFailure
+                else
+                    let renRc = c_rename tmpPath finalPath
+                    if renRc <> 0 then
+                        let _ = c_unlink tmpPath
+                        Error StorageIoFailure
+                    else
+                        syncDirectory dirPath
+
+    let readFileInto (dirPath: string) (fileName: string) (outBuf: View<int>) (maxLen: int) : Result<int, DurableStorageError> =
+        if String.length dirPath = 0 || String.length fileName = 0 || maxLen < 0 || maxLen > View.length outBuf then
+            Error StorageInvalidArgument
+        else
+            let path = joinPath dirPath fileName
+            match c_fopen path "rb" with
+            | None ->
+                let err = readErrno ()
+                if err = ENOENT then Error StorageNotFound
+                else Error StorageIoFailure
+            | Some fp ->
+                let fd = c_fileno fp
+                if fd < 0 then
+                    let _ = c_fclose fp
+                    Error StorageIoFailure
+                else
+                    let mutable total = 0
+                    let mutable eof = false
+                    let mutable ioErr = false
+                    let mutable tooBig = false
+                    let bufCap = ioChunkBuf.Length
+                    while (not eof) && (not ioErr) && (not tooBig) do
+                        let rem = maxLen - total
+                        let want0 =
+                            if rem = 0 then 1
+                            elif rem > IO_CHUNK then IO_CHUNK
+                            else rem
+                        let want = if want0 > bufCap then bufCap else want0
+                        if want <= 0 then
+                            ioErr <- true
+                        else
+                            let nr = c_read fd ioChunkBuf want
+                            if nr = 0 then
+                                eof <- true
+                            elif nr < 0 then
+                                if readErrno () <> EINTR then
+                                    ioErr <- true
+                            else
+                                if total + nr > maxLen then
+                                    tooBig <- true
+                                else
+                                    let mutable i = 0
+                                    while i < nr do
+                                        outBuf.[total + i] <- ioChunkBuf.[i] &&& 255
+                                        i <- i + 1
+                                    total <- total + nr
+                    let _ = c_fclose fp
+                    let mutable k = 0
+                    while k < bufCap do
+                        ioChunkBuf.[k] <- 0
+                        k <- k + 1
+                    if tooBig then
+                        Error StorageCapacityExceeded
+                    elif ioErr then
+                        Error StorageIoFailure
+                    else
+                        Ok total
+
+    let removeFileIfExists (dirPath: string) (fileName: string) : Result<unit, DurableStorageError> =
+        if String.length dirPath = 0 || String.length fileName = 0 then
+            Error StorageInvalidArgument
+        else
+            let path = joinPath dirPath fileName
+            let rc = c_unlink path
+            if rc = 0 then
+                syncDirectory dirPath
+            else
+                let err = readErrno ()
+                if err = ENOENT then Ok ()
+                else Error StorageIoFailure
