@@ -1,0 +1,25 @@
+module WebAssembly.Tests
+
+open Fidelity.Platform.AbstractMachines.WebAssembly.Machine
+open Fidelity.Platform.Environments.Browser.Wasm32
+
+[<EntryPoint>]
+let main (args: string array) : int =
+    // Independent target-machine fixture, LLVM 23 wasm32-unknown-unknown.
+    let triple = "wasm32-unknown-unknown"
+    let layout = "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-i128:128-n32:64-S128-ni:1:10:20"
+    let changed = "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-i128:128-n32:64-S256-ni:1:10:20"
+    let wrongMachine : WasmMachine =
+        { AddressBits = 64; ByteBits = 8; LittleEndian = true; PageBytes = 65536
+          I32Bits = 32; I64Bits = 64; F32Bits = 32; F64Bits = 64 }
+    if not (wasmReady ()) then 1
+    elif not (wasmAccepts 32 triple layout "memory") then 2
+    elif wasm32Valid wrongMachine then 3
+    elif wasmAccepts 64 triple layout "memory" then 4
+    elif wasmAccepts 32 triple changed "memory" then 5
+    elif wasmAccepts 32 "wasm64-unknown-unknown" layout "memory" then 6
+    elif wasmAccepts 32 triple layout "Memory" then 7
+    elif wasmSimdBits false <> 0 then 8
+    elif wasmSimdBits true <> 128 then 9
+    elif (wasmBrowser ()).SharedMemory || wasmWidth () <> 32 then 10
+    else 0

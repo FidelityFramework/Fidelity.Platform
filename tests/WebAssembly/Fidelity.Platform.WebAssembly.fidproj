@@ -1,0 +1,13 @@
+[package]
+name = "Fidelity.Platform.WebAssembly"
+version = "0.1.0"
+
+[compilation]
+target = "cpu"
+
+[build]
+output_kind = "executable"
+sources = ["Main.clef"]
+
+[dependencies]
+browser = { path = "../../Environments/Browser/wasm32/Fidelity.Platform.fidproj" }

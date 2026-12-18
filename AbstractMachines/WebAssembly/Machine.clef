@@ -1,0 +1,29 @@
+module Fidelity.Platform.AbstractMachines.WebAssembly.Machine
+
+// WebAssembly Core, numeric types and linear memory. Addresses are byte
+// offsets within a memory, independent of the embedding process's pointers.
+type WasmMachine = {
+    AddressBits: int
+    ByteBits: int
+    LittleEndian: bool
+    PageBytes: int
+    I32Bits: int
+    I64Bits: int
+    F32Bits: int
+    F64Bits: int
+}
+
+let wasm32Machine () : WasmMachine =
+    { AddressBits = 32; ByteBits = 8; LittleEndian = true; PageBytes = 65536
+      I32Bits = 32; I64Bits = 64; F32Bits = 32; F64Bits = 64 }
+
+let wasm32Valid (machine: WasmMachine) : bool =
+    machine.AddressBits = 32 && machine.ByteBits = 8 &&
+    machine.LittleEndian && machine.PageBytes = 65536 &&
+    machine.I32Bits = machine.AddressBits && machine.I64Bits = 64 &&
+    machine.F32Bits = machine.I32Bits && machine.F64Bits = machine.I64Bits
+
+// simd128 enables v128 instructions independently of the threads extension.
+// The scalar baseline has no enabled vector width.
+let simd128Bits (enabled: bool) : int =
+    if enabled then 128 else 0
