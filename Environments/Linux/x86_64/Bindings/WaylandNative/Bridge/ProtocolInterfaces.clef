@@ -103,7 +103,7 @@ let initialize () : bool =
         let mutable wl_displayMethodsCursor = wl_displayMethods
         let wl_displayMethods_syncTypes: option<CHandle<unit>> = block 8
         let mutable wl_displayMethods_syncTypesCursor = wl_displayMethods_syncTypes
-        let wl_displayMethods_syncTypesCell0: option<CHandle<unit>> array = [| wl_callback |]
+        let wl_displayMethods_syncTypesCell0: option<CHandle<unit>> array = [ wl_callback ]
         match wl_displayMethods_syncTypesCursor with
         | Some destination -> wl_displayMethods_syncTypesCursor <- copyInterfacePointer destination wl_displayMethods_syncTypesCell0
         | None -> failed <- true
@@ -113,7 +113,7 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_displayMethods_get_registryTypes: option<CHandle<unit>> = block 8
         let mutable wl_displayMethods_get_registryTypesCursor = wl_displayMethods_get_registryTypes
-        let wl_displayMethods_get_registryTypesCell0: option<CHandle<unit>> array = [| wl_registry |]
+        let wl_displayMethods_get_registryTypesCell0: option<CHandle<unit>> array = [ wl_registry ]
         match wl_displayMethods_get_registryTypesCursor with
         | Some destination -> wl_displayMethods_get_registryTypesCursor <- copyInterfacePointer destination wl_displayMethods_get_registryTypesCell0
         | None -> failed <- true
@@ -125,15 +125,15 @@ let initialize () : bool =
         let mutable wl_displayEventsCursor = wl_displayEvents
         let wl_displayEvents_errorTypes: option<CHandle<unit>> = block 24
         let mutable wl_displayEvents_errorTypesCursor = wl_displayEvents_errorTypes
-        let wl_displayEvents_errorTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_displayEvents_errorTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_displayEvents_errorTypesCursor with
         | Some destination -> wl_displayEvents_errorTypesCursor <- copyInterfacePointer destination wl_displayEvents_errorTypesCell0
         | None -> failed <- true
-        let wl_displayEvents_errorTypesCell1: option<CHandle<unit>> array = [| None |]
+        let wl_displayEvents_errorTypesCell1: option<CHandle<unit>> array = [ None ]
         match wl_displayEvents_errorTypesCursor with
         | Some destination -> wl_displayEvents_errorTypesCursor <- copyInterfacePointer destination wl_displayEvents_errorTypesCell1
         | None -> failed <- true
-        let wl_displayEvents_errorTypesCell2: option<CHandle<unit>> array = [| None |]
+        let wl_displayEvents_errorTypesCell2: option<CHandle<unit>> array = [ None ]
         match wl_displayEvents_errorTypesCursor with
         | Some destination -> wl_displayEvents_errorTypesCursor <- copyInterfacePointer destination wl_displayEvents_errorTypesCell2
         | None -> failed <- true
@@ -143,7 +143,7 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_displayEvents_delete_idTypes: option<CHandle<unit>> = block 8
         let mutable wl_displayEvents_delete_idTypesCursor = wl_displayEvents_delete_idTypes
-        let wl_displayEvents_delete_idTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_displayEvents_delete_idTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_displayEvents_delete_idTypesCursor with
         | Some destination -> wl_displayEvents_delete_idTypesCursor <- copyInterfacePointer destination wl_displayEvents_delete_idTypesCell0
         | None -> failed <- true
@@ -159,19 +159,19 @@ let initialize () : bool =
         let mutable wl_registryMethodsCursor = wl_registryMethods
         let wl_registryMethods_bindTypes: option<CHandle<unit>> = block 32
         let mutable wl_registryMethods_bindTypesCursor = wl_registryMethods_bindTypes
-        let wl_registryMethods_bindTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_registryMethods_bindTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_registryMethods_bindTypesCursor with
         | Some destination -> wl_registryMethods_bindTypesCursor <- copyInterfacePointer destination wl_registryMethods_bindTypesCell0
         | None -> failed <- true
-        let wl_registryMethods_bindTypesCell1: option<CHandle<unit>> array = [| None |]
+        let wl_registryMethods_bindTypesCell1: option<CHandle<unit>> array = [ None ]
         match wl_registryMethods_bindTypesCursor with
         | Some destination -> wl_registryMethods_bindTypesCursor <- copyInterfacePointer destination wl_registryMethods_bindTypesCell1
         | None -> failed <- true
-        let wl_registryMethods_bindTypesCell2: option<CHandle<unit>> array = [| None |]
+        let wl_registryMethods_bindTypesCell2: option<CHandle<unit>> array = [ None ]
         match wl_registryMethods_bindTypesCursor with
         | Some destination -> wl_registryMethods_bindTypesCursor <- copyInterfacePointer destination wl_registryMethods_bindTypesCell2
         | None -> failed <- true
-        let wl_registryMethods_bindTypesCell3: option<CHandle<unit>> array = [| None |]
+        let wl_registryMethods_bindTypesCell3: option<CHandle<unit>> array = [ None ]
         match wl_registryMethods_bindTypesCursor with
         | Some destination -> wl_registryMethods_bindTypesCursor <- copyInterfacePointer destination wl_registryMethods_bindTypesCell3
         | None -> failed <- true
@@ -183,15 +183,15 @@ let initialize () : bool =
         let mutable wl_registryEventsCursor = wl_registryEvents
         let wl_registryEvents_globalTypes: option<CHandle<unit>> = block 24
         let mutable wl_registryEvents_globalTypesCursor = wl_registryEvents_globalTypes
-        let wl_registryEvents_globalTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_registryEvents_globalTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_registryEvents_globalTypesCursor with
         | Some destination -> wl_registryEvents_globalTypesCursor <- copyInterfacePointer destination wl_registryEvents_globalTypesCell0
         | None -> failed <- true
-        let wl_registryEvents_globalTypesCell1: option<CHandle<unit>> array = [| None |]
+        let wl_registryEvents_globalTypesCell1: option<CHandle<unit>> array = [ None ]
         match wl_registryEvents_globalTypesCursor with
         | Some destination -> wl_registryEvents_globalTypesCursor <- copyInterfacePointer destination wl_registryEvents_globalTypesCell1
         | None -> failed <- true
-        let wl_registryEvents_globalTypesCell2: option<CHandle<unit>> array = [| None |]
+        let wl_registryEvents_globalTypesCell2: option<CHandle<unit>> array = [ None ]
         match wl_registryEvents_globalTypesCursor with
         | Some destination -> wl_registryEvents_globalTypesCursor <- copyInterfacePointer destination wl_registryEvents_globalTypesCell2
         | None -> failed <- true
@@ -201,7 +201,7 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_registryEvents_global_removeTypes: option<CHandle<unit>> = block 8
         let mutable wl_registryEvents_global_removeTypesCursor = wl_registryEvents_global_removeTypes
-        let wl_registryEvents_global_removeTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_registryEvents_global_removeTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_registryEvents_global_removeTypesCursor with
         | Some destination -> wl_registryEvents_global_removeTypesCursor <- copyInterfacePointer destination wl_registryEvents_global_removeTypesCell0
         | None -> failed <- true
@@ -218,7 +218,7 @@ let initialize () : bool =
         let mutable wl_callbackEventsCursor = wl_callbackEvents
         let wl_callbackEvents_doneTypes: option<CHandle<unit>> = block 8
         let mutable wl_callbackEvents_doneTypesCursor = wl_callbackEvents_doneTypes
-        let wl_callbackEvents_doneTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_callbackEvents_doneTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_callbackEvents_doneTypesCursor with
         | Some destination -> wl_callbackEvents_doneTypesCursor <- copyInterfacePointer destination wl_callbackEvents_doneTypesCell0
         | None -> failed <- true
@@ -234,7 +234,7 @@ let initialize () : bool =
         let mutable wl_compositorMethodsCursor = wl_compositorMethods
         let wl_compositorMethods_create_surfaceTypes: option<CHandle<unit>> = block 8
         let mutable wl_compositorMethods_create_surfaceTypesCursor = wl_compositorMethods_create_surfaceTypes
-        let wl_compositorMethods_create_surfaceTypesCell0: option<CHandle<unit>> array = [| wl_surface |]
+        let wl_compositorMethods_create_surfaceTypesCell0: option<CHandle<unit>> array = [ wl_surface ]
         match wl_compositorMethods_create_surfaceTypesCursor with
         | Some destination -> wl_compositorMethods_create_surfaceTypesCursor <- copyInterfacePointer destination wl_compositorMethods_create_surfaceTypesCell0
         | None -> failed <- true
@@ -244,7 +244,7 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_compositorMethods_create_regionTypes: option<CHandle<unit>> = block 8
         let mutable wl_compositorMethods_create_regionTypesCursor = wl_compositorMethods_create_regionTypes
-        let wl_compositorMethods_create_regionTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_compositorMethods_create_regionTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_compositorMethods_create_regionTypesCursor with
         | Some destination -> wl_compositorMethods_create_regionTypesCursor <- copyInterfacePointer destination wl_compositorMethods_create_regionTypesCell0
         | None -> failed <- true
@@ -289,15 +289,15 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_surfaceMethods_attachTypes: option<CHandle<unit>> = block 24
         let mutable wl_surfaceMethods_attachTypesCursor = wl_surfaceMethods_attachTypes
-        let wl_surfaceMethods_attachTypesCell0: option<CHandle<unit>> array = [| wl_buffer |]
+        let wl_surfaceMethods_attachTypesCell0: option<CHandle<unit>> array = [ wl_buffer ]
         match wl_surfaceMethods_attachTypesCursor with
         | Some destination -> wl_surfaceMethods_attachTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_attachTypesCell0
         | None -> failed <- true
-        let wl_surfaceMethods_attachTypesCell1: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceMethods_attachTypesCell1: option<CHandle<unit>> array = [ None ]
         match wl_surfaceMethods_attachTypesCursor with
         | Some destination -> wl_surfaceMethods_attachTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_attachTypesCell1
         | None -> failed <- true
-        let wl_surfaceMethods_attachTypesCell2: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceMethods_attachTypesCell2: option<CHandle<unit>> array = [ None ]
         match wl_surfaceMethods_attachTypesCursor with
         | Some destination -> wl_surfaceMethods_attachTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_attachTypesCell2
         | None -> failed <- true
@@ -307,19 +307,19 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_surfaceMethods_damageTypes: option<CHandle<unit>> = block 32
         let mutable wl_surfaceMethods_damageTypesCursor = wl_surfaceMethods_damageTypes
-        let wl_surfaceMethods_damageTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceMethods_damageTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_surfaceMethods_damageTypesCursor with
         | Some destination -> wl_surfaceMethods_damageTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_damageTypesCell0
         | None -> failed <- true
-        let wl_surfaceMethods_damageTypesCell1: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceMethods_damageTypesCell1: option<CHandle<unit>> array = [ None ]
         match wl_surfaceMethods_damageTypesCursor with
         | Some destination -> wl_surfaceMethods_damageTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_damageTypesCell1
         | None -> failed <- true
-        let wl_surfaceMethods_damageTypesCell2: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceMethods_damageTypesCell2: option<CHandle<unit>> array = [ None ]
         match wl_surfaceMethods_damageTypesCursor with
         | Some destination -> wl_surfaceMethods_damageTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_damageTypesCell2
         | None -> failed <- true
-        let wl_surfaceMethods_damageTypesCell3: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceMethods_damageTypesCell3: option<CHandle<unit>> array = [ None ]
         match wl_surfaceMethods_damageTypesCursor with
         | Some destination -> wl_surfaceMethods_damageTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_damageTypesCell3
         | None -> failed <- true
@@ -329,7 +329,7 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_surfaceMethods_frameTypes: option<CHandle<unit>> = block 8
         let mutable wl_surfaceMethods_frameTypesCursor = wl_surfaceMethods_frameTypes
-        let wl_surfaceMethods_frameTypesCell0: option<CHandle<unit>> array = [| wl_callback |]
+        let wl_surfaceMethods_frameTypesCell0: option<CHandle<unit>> array = [ wl_callback ]
         match wl_surfaceMethods_frameTypesCursor with
         | Some destination -> wl_surfaceMethods_frameTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_frameTypesCell0
         | None -> failed <- true
@@ -339,7 +339,7 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_surfaceMethods_set_opaque_regionTypes: option<CHandle<unit>> = block 8
         let mutable wl_surfaceMethods_set_opaque_regionTypesCursor = wl_surfaceMethods_set_opaque_regionTypes
-        let wl_surfaceMethods_set_opaque_regionTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceMethods_set_opaque_regionTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_surfaceMethods_set_opaque_regionTypesCursor with
         | Some destination -> wl_surfaceMethods_set_opaque_regionTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_set_opaque_regionTypesCell0
         | None -> failed <- true
@@ -349,7 +349,7 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_surfaceMethods_set_input_regionTypes: option<CHandle<unit>> = block 8
         let mutable wl_surfaceMethods_set_input_regionTypesCursor = wl_surfaceMethods_set_input_regionTypes
-        let wl_surfaceMethods_set_input_regionTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceMethods_set_input_regionTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_surfaceMethods_set_input_regionTypesCursor with
         | Some destination -> wl_surfaceMethods_set_input_regionTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_set_input_regionTypesCell0
         | None -> failed <- true
@@ -364,7 +364,7 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_surfaceMethods_set_buffer_transformTypes: option<CHandle<unit>> = block 8
         let mutable wl_surfaceMethods_set_buffer_transformTypesCursor = wl_surfaceMethods_set_buffer_transformTypes
-        let wl_surfaceMethods_set_buffer_transformTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceMethods_set_buffer_transformTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_surfaceMethods_set_buffer_transformTypesCursor with
         | Some destination -> wl_surfaceMethods_set_buffer_transformTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_set_buffer_transformTypesCell0
         | None -> failed <- true
@@ -374,7 +374,7 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_surfaceMethods_set_buffer_scaleTypes: option<CHandle<unit>> = block 8
         let mutable wl_surfaceMethods_set_buffer_scaleTypesCursor = wl_surfaceMethods_set_buffer_scaleTypes
-        let wl_surfaceMethods_set_buffer_scaleTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceMethods_set_buffer_scaleTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_surfaceMethods_set_buffer_scaleTypesCursor with
         | Some destination -> wl_surfaceMethods_set_buffer_scaleTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_set_buffer_scaleTypesCell0
         | None -> failed <- true
@@ -384,19 +384,19 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_surfaceMethods_damage_bufferTypes: option<CHandle<unit>> = block 32
         let mutable wl_surfaceMethods_damage_bufferTypesCursor = wl_surfaceMethods_damage_bufferTypes
-        let wl_surfaceMethods_damage_bufferTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceMethods_damage_bufferTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_surfaceMethods_damage_bufferTypesCursor with
         | Some destination -> wl_surfaceMethods_damage_bufferTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_damage_bufferTypesCell0
         | None -> failed <- true
-        let wl_surfaceMethods_damage_bufferTypesCell1: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceMethods_damage_bufferTypesCell1: option<CHandle<unit>> array = [ None ]
         match wl_surfaceMethods_damage_bufferTypesCursor with
         | Some destination -> wl_surfaceMethods_damage_bufferTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_damage_bufferTypesCell1
         | None -> failed <- true
-        let wl_surfaceMethods_damage_bufferTypesCell2: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceMethods_damage_bufferTypesCell2: option<CHandle<unit>> array = [ None ]
         match wl_surfaceMethods_damage_bufferTypesCursor with
         | Some destination -> wl_surfaceMethods_damage_bufferTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_damage_bufferTypesCell2
         | None -> failed <- true
-        let wl_surfaceMethods_damage_bufferTypesCell3: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceMethods_damage_bufferTypesCell3: option<CHandle<unit>> array = [ None ]
         match wl_surfaceMethods_damage_bufferTypesCursor with
         | Some destination -> wl_surfaceMethods_damage_bufferTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_damage_bufferTypesCell3
         | None -> failed <- true
@@ -406,11 +406,11 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_surfaceMethods_offsetTypes: option<CHandle<unit>> = block 16
         let mutable wl_surfaceMethods_offsetTypesCursor = wl_surfaceMethods_offsetTypes
-        let wl_surfaceMethods_offsetTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceMethods_offsetTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_surfaceMethods_offsetTypesCursor with
         | Some destination -> wl_surfaceMethods_offsetTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_offsetTypesCell0
         | None -> failed <- true
-        let wl_surfaceMethods_offsetTypesCell1: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceMethods_offsetTypesCell1: option<CHandle<unit>> array = [ None ]
         match wl_surfaceMethods_offsetTypesCursor with
         | Some destination -> wl_surfaceMethods_offsetTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_offsetTypesCell1
         | None -> failed <- true
@@ -420,7 +420,7 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_surfaceMethods_get_releaseTypes: option<CHandle<unit>> = block 8
         let mutable wl_surfaceMethods_get_releaseTypesCursor = wl_surfaceMethods_get_releaseTypes
-        let wl_surfaceMethods_get_releaseTypesCell0: option<CHandle<unit>> array = [| wl_callback |]
+        let wl_surfaceMethods_get_releaseTypesCell0: option<CHandle<unit>> array = [ wl_callback ]
         match wl_surfaceMethods_get_releaseTypesCursor with
         | Some destination -> wl_surfaceMethods_get_releaseTypesCursor <- copyInterfacePointer destination wl_surfaceMethods_get_releaseTypesCell0
         | None -> failed <- true
@@ -432,7 +432,7 @@ let initialize () : bool =
         let mutable wl_surfaceEventsCursor = wl_surfaceEvents
         let wl_surfaceEvents_enterTypes: option<CHandle<unit>> = block 8
         let mutable wl_surfaceEvents_enterTypesCursor = wl_surfaceEvents_enterTypes
-        let wl_surfaceEvents_enterTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceEvents_enterTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_surfaceEvents_enterTypesCursor with
         | Some destination -> wl_surfaceEvents_enterTypesCursor <- copyInterfacePointer destination wl_surfaceEvents_enterTypesCell0
         | None -> failed <- true
@@ -442,7 +442,7 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_surfaceEvents_leaveTypes: option<CHandle<unit>> = block 8
         let mutable wl_surfaceEvents_leaveTypesCursor = wl_surfaceEvents_leaveTypes
-        let wl_surfaceEvents_leaveTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceEvents_leaveTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_surfaceEvents_leaveTypesCursor with
         | Some destination -> wl_surfaceEvents_leaveTypesCursor <- copyInterfacePointer destination wl_surfaceEvents_leaveTypesCell0
         | None -> failed <- true
@@ -452,7 +452,7 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_surfaceEvents_preferred_buffer_scaleTypes: option<CHandle<unit>> = block 8
         let mutable wl_surfaceEvents_preferred_buffer_scaleTypesCursor = wl_surfaceEvents_preferred_buffer_scaleTypes
-        let wl_surfaceEvents_preferred_buffer_scaleTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceEvents_preferred_buffer_scaleTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_surfaceEvents_preferred_buffer_scaleTypesCursor with
         | Some destination -> wl_surfaceEvents_preferred_buffer_scaleTypesCursor <- copyInterfacePointer destination wl_surfaceEvents_preferred_buffer_scaleTypesCell0
         | None -> failed <- true
@@ -462,7 +462,7 @@ let initialize () : bool =
         | None -> failed <- true
         let wl_surfaceEvents_preferred_buffer_transformTypes: option<CHandle<unit>> = block 8
         let mutable wl_surfaceEvents_preferred_buffer_transformTypesCursor = wl_surfaceEvents_preferred_buffer_transformTypes
-        let wl_surfaceEvents_preferred_buffer_transformTypesCell0: option<CHandle<unit>> array = [| None |]
+        let wl_surfaceEvents_preferred_buffer_transformTypesCell0: option<CHandle<unit>> array = [ None ]
         match wl_surfaceEvents_preferred_buffer_transformTypesCursor with
         | Some destination -> wl_surfaceEvents_preferred_buffer_transformTypesCursor <- copyInterfacePointer destination wl_surfaceEvents_preferred_buffer_transformTypesCell0
         | None -> failed <- true
@@ -483,7 +483,7 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_wm_baseMethods_create_positionerTypes: option<CHandle<unit>> = block 8
         let mutable xdg_wm_baseMethods_create_positionerTypesCursor = xdg_wm_baseMethods_create_positionerTypes
-        let xdg_wm_baseMethods_create_positionerTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_wm_baseMethods_create_positionerTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_wm_baseMethods_create_positionerTypesCursor with
         | Some destination -> xdg_wm_baseMethods_create_positionerTypesCursor <- copyInterfacePointer destination xdg_wm_baseMethods_create_positionerTypesCell0
         | None -> failed <- true
@@ -493,11 +493,11 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_wm_baseMethods_get_xdg_surfaceTypes: option<CHandle<unit>> = block 16
         let mutable xdg_wm_baseMethods_get_xdg_surfaceTypesCursor = xdg_wm_baseMethods_get_xdg_surfaceTypes
-        let xdg_wm_baseMethods_get_xdg_surfaceTypesCell0: option<CHandle<unit>> array = [| xdg_surface |]
+        let xdg_wm_baseMethods_get_xdg_surfaceTypesCell0: option<CHandle<unit>> array = [ xdg_surface ]
         match xdg_wm_baseMethods_get_xdg_surfaceTypesCursor with
         | Some destination -> xdg_wm_baseMethods_get_xdg_surfaceTypesCursor <- copyInterfacePointer destination xdg_wm_baseMethods_get_xdg_surfaceTypesCell0
         | None -> failed <- true
-        let xdg_wm_baseMethods_get_xdg_surfaceTypesCell1: option<CHandle<unit>> array = [| wl_surface |]
+        let xdg_wm_baseMethods_get_xdg_surfaceTypesCell1: option<CHandle<unit>> array = [ wl_surface ]
         match xdg_wm_baseMethods_get_xdg_surfaceTypesCursor with
         | Some destination -> xdg_wm_baseMethods_get_xdg_surfaceTypesCursor <- copyInterfacePointer destination xdg_wm_baseMethods_get_xdg_surfaceTypesCell1
         | None -> failed <- true
@@ -507,7 +507,7 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_wm_baseMethods_pongTypes: option<CHandle<unit>> = block 8
         let mutable xdg_wm_baseMethods_pongTypesCursor = xdg_wm_baseMethods_pongTypes
-        let xdg_wm_baseMethods_pongTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_wm_baseMethods_pongTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_wm_baseMethods_pongTypesCursor with
         | Some destination -> xdg_wm_baseMethods_pongTypesCursor <- copyInterfacePointer destination xdg_wm_baseMethods_pongTypesCell0
         | None -> failed <- true
@@ -519,7 +519,7 @@ let initialize () : bool =
         let mutable xdg_wm_baseEventsCursor = xdg_wm_baseEvents
         let xdg_wm_baseEvents_pingTypes: option<CHandle<unit>> = block 8
         let mutable xdg_wm_baseEvents_pingTypesCursor = xdg_wm_baseEvents_pingTypes
-        let xdg_wm_baseEvents_pingTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_wm_baseEvents_pingTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_wm_baseEvents_pingTypesCursor with
         | Some destination -> xdg_wm_baseEvents_pingTypesCursor <- copyInterfacePointer destination xdg_wm_baseEvents_pingTypesCell0
         | None -> failed <- true
@@ -540,7 +540,7 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_surfaceMethods_get_toplevelTypes: option<CHandle<unit>> = block 8
         let mutable xdg_surfaceMethods_get_toplevelTypesCursor = xdg_surfaceMethods_get_toplevelTypes
-        let xdg_surfaceMethods_get_toplevelTypesCell0: option<CHandle<unit>> array = [| xdg_toplevel |]
+        let xdg_surfaceMethods_get_toplevelTypesCell0: option<CHandle<unit>> array = [ xdg_toplevel ]
         match xdg_surfaceMethods_get_toplevelTypesCursor with
         | Some destination -> xdg_surfaceMethods_get_toplevelTypesCursor <- copyInterfacePointer destination xdg_surfaceMethods_get_toplevelTypesCell0
         | None -> failed <- true
@@ -550,15 +550,15 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_surfaceMethods_get_popupTypes: option<CHandle<unit>> = block 24
         let mutable xdg_surfaceMethods_get_popupTypesCursor = xdg_surfaceMethods_get_popupTypes
-        let xdg_surfaceMethods_get_popupTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_surfaceMethods_get_popupTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_surfaceMethods_get_popupTypesCursor with
         | Some destination -> xdg_surfaceMethods_get_popupTypesCursor <- copyInterfacePointer destination xdg_surfaceMethods_get_popupTypesCell0
         | None -> failed <- true
-        let xdg_surfaceMethods_get_popupTypesCell1: option<CHandle<unit>> array = [| xdg_surface |]
+        let xdg_surfaceMethods_get_popupTypesCell1: option<CHandle<unit>> array = [ xdg_surface ]
         match xdg_surfaceMethods_get_popupTypesCursor with
         | Some destination -> xdg_surfaceMethods_get_popupTypesCursor <- copyInterfacePointer destination xdg_surfaceMethods_get_popupTypesCell1
         | None -> failed <- true
-        let xdg_surfaceMethods_get_popupTypesCell2: option<CHandle<unit>> array = [| None |]
+        let xdg_surfaceMethods_get_popupTypesCell2: option<CHandle<unit>> array = [ None ]
         match xdg_surfaceMethods_get_popupTypesCursor with
         | Some destination -> xdg_surfaceMethods_get_popupTypesCursor <- copyInterfacePointer destination xdg_surfaceMethods_get_popupTypesCell2
         | None -> failed <- true
@@ -568,19 +568,19 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_surfaceMethods_set_window_geometryTypes: option<CHandle<unit>> = block 32
         let mutable xdg_surfaceMethods_set_window_geometryTypesCursor = xdg_surfaceMethods_set_window_geometryTypes
-        let xdg_surfaceMethods_set_window_geometryTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_surfaceMethods_set_window_geometryTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_surfaceMethods_set_window_geometryTypesCursor with
         | Some destination -> xdg_surfaceMethods_set_window_geometryTypesCursor <- copyInterfacePointer destination xdg_surfaceMethods_set_window_geometryTypesCell0
         | None -> failed <- true
-        let xdg_surfaceMethods_set_window_geometryTypesCell1: option<CHandle<unit>> array = [| None |]
+        let xdg_surfaceMethods_set_window_geometryTypesCell1: option<CHandle<unit>> array = [ None ]
         match xdg_surfaceMethods_set_window_geometryTypesCursor with
         | Some destination -> xdg_surfaceMethods_set_window_geometryTypesCursor <- copyInterfacePointer destination xdg_surfaceMethods_set_window_geometryTypesCell1
         | None -> failed <- true
-        let xdg_surfaceMethods_set_window_geometryTypesCell2: option<CHandle<unit>> array = [| None |]
+        let xdg_surfaceMethods_set_window_geometryTypesCell2: option<CHandle<unit>> array = [ None ]
         match xdg_surfaceMethods_set_window_geometryTypesCursor with
         | Some destination -> xdg_surfaceMethods_set_window_geometryTypesCursor <- copyInterfacePointer destination xdg_surfaceMethods_set_window_geometryTypesCell2
         | None -> failed <- true
-        let xdg_surfaceMethods_set_window_geometryTypesCell3: option<CHandle<unit>> array = [| None |]
+        let xdg_surfaceMethods_set_window_geometryTypesCell3: option<CHandle<unit>> array = [ None ]
         match xdg_surfaceMethods_set_window_geometryTypesCursor with
         | Some destination -> xdg_surfaceMethods_set_window_geometryTypesCursor <- copyInterfacePointer destination xdg_surfaceMethods_set_window_geometryTypesCell3
         | None -> failed <- true
@@ -590,7 +590,7 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_surfaceMethods_ack_configureTypes: option<CHandle<unit>> = block 8
         let mutable xdg_surfaceMethods_ack_configureTypesCursor = xdg_surfaceMethods_ack_configureTypes
-        let xdg_surfaceMethods_ack_configureTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_surfaceMethods_ack_configureTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_surfaceMethods_ack_configureTypesCursor with
         | Some destination -> xdg_surfaceMethods_ack_configureTypesCursor <- copyInterfacePointer destination xdg_surfaceMethods_ack_configureTypesCell0
         | None -> failed <- true
@@ -602,7 +602,7 @@ let initialize () : bool =
         let mutable xdg_surfaceEventsCursor = xdg_surfaceEvents
         let xdg_surfaceEvents_configureTypes: option<CHandle<unit>> = block 8
         let mutable xdg_surfaceEvents_configureTypesCursor = xdg_surfaceEvents_configureTypes
-        let xdg_surfaceEvents_configureTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_surfaceEvents_configureTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_surfaceEvents_configureTypesCursor with
         | Some destination -> xdg_surfaceEvents_configureTypesCursor <- copyInterfacePointer destination xdg_surfaceEvents_configureTypesCell0
         | None -> failed <- true
@@ -623,7 +623,7 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_toplevelMethods_set_parentTypes: option<CHandle<unit>> = block 8
         let mutable xdg_toplevelMethods_set_parentTypesCursor = xdg_toplevelMethods_set_parentTypes
-        let xdg_toplevelMethods_set_parentTypesCell0: option<CHandle<unit>> array = [| xdg_toplevel |]
+        let xdg_toplevelMethods_set_parentTypesCell0: option<CHandle<unit>> array = [ xdg_toplevel ]
         match xdg_toplevelMethods_set_parentTypesCursor with
         | Some destination -> xdg_toplevelMethods_set_parentTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_set_parentTypesCell0
         | None -> failed <- true
@@ -633,7 +633,7 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_toplevelMethods_set_titleTypes: option<CHandle<unit>> = block 8
         let mutable xdg_toplevelMethods_set_titleTypesCursor = xdg_toplevelMethods_set_titleTypes
-        let xdg_toplevelMethods_set_titleTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelMethods_set_titleTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelMethods_set_titleTypesCursor with
         | Some destination -> xdg_toplevelMethods_set_titleTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_set_titleTypesCell0
         | None -> failed <- true
@@ -643,7 +643,7 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_toplevelMethods_set_app_idTypes: option<CHandle<unit>> = block 8
         let mutable xdg_toplevelMethods_set_app_idTypesCursor = xdg_toplevelMethods_set_app_idTypes
-        let xdg_toplevelMethods_set_app_idTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelMethods_set_app_idTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelMethods_set_app_idTypesCursor with
         | Some destination -> xdg_toplevelMethods_set_app_idTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_set_app_idTypesCell0
         | None -> failed <- true
@@ -653,19 +653,19 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_toplevelMethods_show_window_menuTypes: option<CHandle<unit>> = block 32
         let mutable xdg_toplevelMethods_show_window_menuTypesCursor = xdg_toplevelMethods_show_window_menuTypes
-        let xdg_toplevelMethods_show_window_menuTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelMethods_show_window_menuTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelMethods_show_window_menuTypesCursor with
         | Some destination -> xdg_toplevelMethods_show_window_menuTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_show_window_menuTypesCell0
         | None -> failed <- true
-        let xdg_toplevelMethods_show_window_menuTypesCell1: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelMethods_show_window_menuTypesCell1: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelMethods_show_window_menuTypesCursor with
         | Some destination -> xdg_toplevelMethods_show_window_menuTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_show_window_menuTypesCell1
         | None -> failed <- true
-        let xdg_toplevelMethods_show_window_menuTypesCell2: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelMethods_show_window_menuTypesCell2: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelMethods_show_window_menuTypesCursor with
         | Some destination -> xdg_toplevelMethods_show_window_menuTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_show_window_menuTypesCell2
         | None -> failed <- true
-        let xdg_toplevelMethods_show_window_menuTypesCell3: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelMethods_show_window_menuTypesCell3: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelMethods_show_window_menuTypesCursor with
         | Some destination -> xdg_toplevelMethods_show_window_menuTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_show_window_menuTypesCell3
         | None -> failed <- true
@@ -675,11 +675,11 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_toplevelMethods_moveTypes: option<CHandle<unit>> = block 16
         let mutable xdg_toplevelMethods_moveTypesCursor = xdg_toplevelMethods_moveTypes
-        let xdg_toplevelMethods_moveTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelMethods_moveTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelMethods_moveTypesCursor with
         | Some destination -> xdg_toplevelMethods_moveTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_moveTypesCell0
         | None -> failed <- true
-        let xdg_toplevelMethods_moveTypesCell1: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelMethods_moveTypesCell1: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelMethods_moveTypesCursor with
         | Some destination -> xdg_toplevelMethods_moveTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_moveTypesCell1
         | None -> failed <- true
@@ -689,15 +689,15 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_toplevelMethods_resizeTypes: option<CHandle<unit>> = block 24
         let mutable xdg_toplevelMethods_resizeTypesCursor = xdg_toplevelMethods_resizeTypes
-        let xdg_toplevelMethods_resizeTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelMethods_resizeTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelMethods_resizeTypesCursor with
         | Some destination -> xdg_toplevelMethods_resizeTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_resizeTypesCell0
         | None -> failed <- true
-        let xdg_toplevelMethods_resizeTypesCell1: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelMethods_resizeTypesCell1: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelMethods_resizeTypesCursor with
         | Some destination -> xdg_toplevelMethods_resizeTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_resizeTypesCell1
         | None -> failed <- true
-        let xdg_toplevelMethods_resizeTypesCell2: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelMethods_resizeTypesCell2: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelMethods_resizeTypesCursor with
         | Some destination -> xdg_toplevelMethods_resizeTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_resizeTypesCell2
         | None -> failed <- true
@@ -707,11 +707,11 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_toplevelMethods_set_max_sizeTypes: option<CHandle<unit>> = block 16
         let mutable xdg_toplevelMethods_set_max_sizeTypesCursor = xdg_toplevelMethods_set_max_sizeTypes
-        let xdg_toplevelMethods_set_max_sizeTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelMethods_set_max_sizeTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelMethods_set_max_sizeTypesCursor with
         | Some destination -> xdg_toplevelMethods_set_max_sizeTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_set_max_sizeTypesCell0
         | None -> failed <- true
-        let xdg_toplevelMethods_set_max_sizeTypesCell1: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelMethods_set_max_sizeTypesCell1: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelMethods_set_max_sizeTypesCursor with
         | Some destination -> xdg_toplevelMethods_set_max_sizeTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_set_max_sizeTypesCell1
         | None -> failed <- true
@@ -721,11 +721,11 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_toplevelMethods_set_min_sizeTypes: option<CHandle<unit>> = block 16
         let mutable xdg_toplevelMethods_set_min_sizeTypesCursor = xdg_toplevelMethods_set_min_sizeTypes
-        let xdg_toplevelMethods_set_min_sizeTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelMethods_set_min_sizeTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelMethods_set_min_sizeTypesCursor with
         | Some destination -> xdg_toplevelMethods_set_min_sizeTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_set_min_sizeTypesCell0
         | None -> failed <- true
-        let xdg_toplevelMethods_set_min_sizeTypesCell1: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelMethods_set_min_sizeTypesCell1: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelMethods_set_min_sizeTypesCursor with
         | Some destination -> xdg_toplevelMethods_set_min_sizeTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_set_min_sizeTypesCell1
         | None -> failed <- true
@@ -745,7 +745,7 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_toplevelMethods_set_fullscreenTypes: option<CHandle<unit>> = block 8
         let mutable xdg_toplevelMethods_set_fullscreenTypesCursor = xdg_toplevelMethods_set_fullscreenTypes
-        let xdg_toplevelMethods_set_fullscreenTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelMethods_set_fullscreenTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelMethods_set_fullscreenTypesCursor with
         | Some destination -> xdg_toplevelMethods_set_fullscreenTypesCursor <- copyInterfacePointer destination xdg_toplevelMethods_set_fullscreenTypesCell0
         | None -> failed <- true
@@ -767,15 +767,15 @@ let initialize () : bool =
         let mutable xdg_toplevelEventsCursor = xdg_toplevelEvents
         let xdg_toplevelEvents_configureTypes: option<CHandle<unit>> = block 24
         let mutable xdg_toplevelEvents_configureTypesCursor = xdg_toplevelEvents_configureTypes
-        let xdg_toplevelEvents_configureTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelEvents_configureTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelEvents_configureTypesCursor with
         | Some destination -> xdg_toplevelEvents_configureTypesCursor <- copyInterfacePointer destination xdg_toplevelEvents_configureTypesCell0
         | None -> failed <- true
-        let xdg_toplevelEvents_configureTypesCell1: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelEvents_configureTypesCell1: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelEvents_configureTypesCursor with
         | Some destination -> xdg_toplevelEvents_configureTypesCursor <- copyInterfacePointer destination xdg_toplevelEvents_configureTypesCell1
         | None -> failed <- true
-        let xdg_toplevelEvents_configureTypesCell2: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelEvents_configureTypesCell2: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelEvents_configureTypesCursor with
         | Some destination -> xdg_toplevelEvents_configureTypesCursor <- copyInterfacePointer destination xdg_toplevelEvents_configureTypesCell2
         | None -> failed <- true
@@ -790,11 +790,11 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_toplevelEvents_configure_boundsTypes: option<CHandle<unit>> = block 16
         let mutable xdg_toplevelEvents_configure_boundsTypesCursor = xdg_toplevelEvents_configure_boundsTypes
-        let xdg_toplevelEvents_configure_boundsTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelEvents_configure_boundsTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelEvents_configure_boundsTypesCursor with
         | Some destination -> xdg_toplevelEvents_configure_boundsTypesCursor <- copyInterfacePointer destination xdg_toplevelEvents_configure_boundsTypesCell0
         | None -> failed <- true
-        let xdg_toplevelEvents_configure_boundsTypesCell1: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelEvents_configure_boundsTypesCell1: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelEvents_configure_boundsTypesCursor with
         | Some destination -> xdg_toplevelEvents_configure_boundsTypesCursor <- copyInterfacePointer destination xdg_toplevelEvents_configure_boundsTypesCell1
         | None -> failed <- true
@@ -804,7 +804,7 @@ let initialize () : bool =
         | None -> failed <- true
         let xdg_toplevelEvents_wm_capabilitiesTypes: option<CHandle<unit>> = block 8
         let mutable xdg_toplevelEvents_wm_capabilitiesTypesCursor = xdg_toplevelEvents_wm_capabilitiesTypes
-        let xdg_toplevelEvents_wm_capabilitiesTypesCell0: option<CHandle<unit>> array = [| None |]
+        let xdg_toplevelEvents_wm_capabilitiesTypesCell0: option<CHandle<unit>> array = [ None ]
         match xdg_toplevelEvents_wm_capabilitiesTypesCursor with
         | Some destination -> xdg_toplevelEvents_wm_capabilitiesTypesCursor <- copyInterfacePointer destination xdg_toplevelEvents_wm_capabilitiesTypesCell0
         | None -> failed <- true
@@ -825,7 +825,7 @@ let initialize () : bool =
         | None -> failed <- true
         let zwp_linux_dmabuf_v1Methods_create_paramsTypes: option<CHandle<unit>> = block 8
         let mutable zwp_linux_dmabuf_v1Methods_create_paramsTypesCursor = zwp_linux_dmabuf_v1Methods_create_paramsTypes
-        let zwp_linux_dmabuf_v1Methods_create_paramsTypesCell0: option<CHandle<unit>> array = [| zwp_linux_buffer_params_v1 |]
+        let zwp_linux_dmabuf_v1Methods_create_paramsTypesCell0: option<CHandle<unit>> array = [ zwp_linux_buffer_params_v1 ]
         match zwp_linux_dmabuf_v1Methods_create_paramsTypesCursor with
         | Some destination -> zwp_linux_dmabuf_v1Methods_create_paramsTypesCursor <- copyInterfacePointer destination zwp_linux_dmabuf_v1Methods_create_paramsTypesCell0
         | None -> failed <- true
@@ -835,7 +835,7 @@ let initialize () : bool =
         | None -> failed <- true
         let zwp_linux_dmabuf_v1Methods_get_default_feedbackTypes: option<CHandle<unit>> = block 8
         let mutable zwp_linux_dmabuf_v1Methods_get_default_feedbackTypesCursor = zwp_linux_dmabuf_v1Methods_get_default_feedbackTypes
-        let zwp_linux_dmabuf_v1Methods_get_default_feedbackTypesCell0: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_dmabuf_v1Methods_get_default_feedbackTypesCell0: option<CHandle<unit>> array = [ None ]
         match zwp_linux_dmabuf_v1Methods_get_default_feedbackTypesCursor with
         | Some destination -> zwp_linux_dmabuf_v1Methods_get_default_feedbackTypesCursor <- copyInterfacePointer destination zwp_linux_dmabuf_v1Methods_get_default_feedbackTypesCell0
         | None -> failed <- true
@@ -845,11 +845,11 @@ let initialize () : bool =
         | None -> failed <- true
         let zwp_linux_dmabuf_v1Methods_get_surface_feedbackTypes: option<CHandle<unit>> = block 16
         let mutable zwp_linux_dmabuf_v1Methods_get_surface_feedbackTypesCursor = zwp_linux_dmabuf_v1Methods_get_surface_feedbackTypes
-        let zwp_linux_dmabuf_v1Methods_get_surface_feedbackTypesCell0: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_dmabuf_v1Methods_get_surface_feedbackTypesCell0: option<CHandle<unit>> array = [ None ]
         match zwp_linux_dmabuf_v1Methods_get_surface_feedbackTypesCursor with
         | Some destination -> zwp_linux_dmabuf_v1Methods_get_surface_feedbackTypesCursor <- copyInterfacePointer destination zwp_linux_dmabuf_v1Methods_get_surface_feedbackTypesCell0
         | None -> failed <- true
-        let zwp_linux_dmabuf_v1Methods_get_surface_feedbackTypesCell1: option<CHandle<unit>> array = [| wl_surface |]
+        let zwp_linux_dmabuf_v1Methods_get_surface_feedbackTypesCell1: option<CHandle<unit>> array = [ wl_surface ]
         match zwp_linux_dmabuf_v1Methods_get_surface_feedbackTypesCursor with
         | Some destination -> zwp_linux_dmabuf_v1Methods_get_surface_feedbackTypesCursor <- copyInterfacePointer destination zwp_linux_dmabuf_v1Methods_get_surface_feedbackTypesCell1
         | None -> failed <- true
@@ -861,7 +861,7 @@ let initialize () : bool =
         let mutable zwp_linux_dmabuf_v1EventsCursor = zwp_linux_dmabuf_v1Events
         let zwp_linux_dmabuf_v1Events_formatTypes: option<CHandle<unit>> = block 8
         let mutable zwp_linux_dmabuf_v1Events_formatTypesCursor = zwp_linux_dmabuf_v1Events_formatTypes
-        let zwp_linux_dmabuf_v1Events_formatTypesCell0: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_dmabuf_v1Events_formatTypesCell0: option<CHandle<unit>> array = [ None ]
         match zwp_linux_dmabuf_v1Events_formatTypesCursor with
         | Some destination -> zwp_linux_dmabuf_v1Events_formatTypesCursor <- copyInterfacePointer destination zwp_linux_dmabuf_v1Events_formatTypesCell0
         | None -> failed <- true
@@ -871,15 +871,15 @@ let initialize () : bool =
         | None -> failed <- true
         let zwp_linux_dmabuf_v1Events_modifierTypes: option<CHandle<unit>> = block 24
         let mutable zwp_linux_dmabuf_v1Events_modifierTypesCursor = zwp_linux_dmabuf_v1Events_modifierTypes
-        let zwp_linux_dmabuf_v1Events_modifierTypesCell0: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_dmabuf_v1Events_modifierTypesCell0: option<CHandle<unit>> array = [ None ]
         match zwp_linux_dmabuf_v1Events_modifierTypesCursor with
         | Some destination -> zwp_linux_dmabuf_v1Events_modifierTypesCursor <- copyInterfacePointer destination zwp_linux_dmabuf_v1Events_modifierTypesCell0
         | None -> failed <- true
-        let zwp_linux_dmabuf_v1Events_modifierTypesCell1: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_dmabuf_v1Events_modifierTypesCell1: option<CHandle<unit>> array = [ None ]
         match zwp_linux_dmabuf_v1Events_modifierTypesCursor with
         | Some destination -> zwp_linux_dmabuf_v1Events_modifierTypesCursor <- copyInterfacePointer destination zwp_linux_dmabuf_v1Events_modifierTypesCell1
         | None -> failed <- true
-        let zwp_linux_dmabuf_v1Events_modifierTypesCell2: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_dmabuf_v1Events_modifierTypesCell2: option<CHandle<unit>> array = [ None ]
         match zwp_linux_dmabuf_v1Events_modifierTypesCursor with
         | Some destination -> zwp_linux_dmabuf_v1Events_modifierTypesCursor <- copyInterfacePointer destination zwp_linux_dmabuf_v1Events_modifierTypesCell2
         | None -> failed <- true
@@ -900,27 +900,27 @@ let initialize () : bool =
         | None -> failed <- true
         let zwp_linux_buffer_params_v1Methods_addTypes: option<CHandle<unit>> = block 48
         let mutable zwp_linux_buffer_params_v1Methods_addTypesCursor = zwp_linux_buffer_params_v1Methods_addTypes
-        let zwp_linux_buffer_params_v1Methods_addTypesCell0: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_buffer_params_v1Methods_addTypesCell0: option<CHandle<unit>> array = [ None ]
         match zwp_linux_buffer_params_v1Methods_addTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Methods_addTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Methods_addTypesCell0
         | None -> failed <- true
-        let zwp_linux_buffer_params_v1Methods_addTypesCell1: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_buffer_params_v1Methods_addTypesCell1: option<CHandle<unit>> array = [ None ]
         match zwp_linux_buffer_params_v1Methods_addTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Methods_addTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Methods_addTypesCell1
         | None -> failed <- true
-        let zwp_linux_buffer_params_v1Methods_addTypesCell2: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_buffer_params_v1Methods_addTypesCell2: option<CHandle<unit>> array = [ None ]
         match zwp_linux_buffer_params_v1Methods_addTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Methods_addTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Methods_addTypesCell2
         | None -> failed <- true
-        let zwp_linux_buffer_params_v1Methods_addTypesCell3: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_buffer_params_v1Methods_addTypesCell3: option<CHandle<unit>> array = [ None ]
         match zwp_linux_buffer_params_v1Methods_addTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Methods_addTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Methods_addTypesCell3
         | None -> failed <- true
-        let zwp_linux_buffer_params_v1Methods_addTypesCell4: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_buffer_params_v1Methods_addTypesCell4: option<CHandle<unit>> array = [ None ]
         match zwp_linux_buffer_params_v1Methods_addTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Methods_addTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Methods_addTypesCell4
         | None -> failed <- true
-        let zwp_linux_buffer_params_v1Methods_addTypesCell5: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_buffer_params_v1Methods_addTypesCell5: option<CHandle<unit>> array = [ None ]
         match zwp_linux_buffer_params_v1Methods_addTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Methods_addTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Methods_addTypesCell5
         | None -> failed <- true
@@ -930,19 +930,19 @@ let initialize () : bool =
         | None -> failed <- true
         let zwp_linux_buffer_params_v1Methods_createTypes: option<CHandle<unit>> = block 32
         let mutable zwp_linux_buffer_params_v1Methods_createTypesCursor = zwp_linux_buffer_params_v1Methods_createTypes
-        let zwp_linux_buffer_params_v1Methods_createTypesCell0: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_buffer_params_v1Methods_createTypesCell0: option<CHandle<unit>> array = [ None ]
         match zwp_linux_buffer_params_v1Methods_createTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Methods_createTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Methods_createTypesCell0
         | None -> failed <- true
-        let zwp_linux_buffer_params_v1Methods_createTypesCell1: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_buffer_params_v1Methods_createTypesCell1: option<CHandle<unit>> array = [ None ]
         match zwp_linux_buffer_params_v1Methods_createTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Methods_createTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Methods_createTypesCell1
         | None -> failed <- true
-        let zwp_linux_buffer_params_v1Methods_createTypesCell2: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_buffer_params_v1Methods_createTypesCell2: option<CHandle<unit>> array = [ None ]
         match zwp_linux_buffer_params_v1Methods_createTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Methods_createTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Methods_createTypesCell2
         | None -> failed <- true
-        let zwp_linux_buffer_params_v1Methods_createTypesCell3: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_buffer_params_v1Methods_createTypesCell3: option<CHandle<unit>> array = [ None ]
         match zwp_linux_buffer_params_v1Methods_createTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Methods_createTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Methods_createTypesCell3
         | None -> failed <- true
@@ -952,23 +952,23 @@ let initialize () : bool =
         | None -> failed <- true
         let zwp_linux_buffer_params_v1Methods_create_immedTypes: option<CHandle<unit>> = block 40
         let mutable zwp_linux_buffer_params_v1Methods_create_immedTypesCursor = zwp_linux_buffer_params_v1Methods_create_immedTypes
-        let zwp_linux_buffer_params_v1Methods_create_immedTypesCell0: option<CHandle<unit>> array = [| wl_buffer |]
+        let zwp_linux_buffer_params_v1Methods_create_immedTypesCell0: option<CHandle<unit>> array = [ wl_buffer ]
         match zwp_linux_buffer_params_v1Methods_create_immedTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Methods_create_immedTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Methods_create_immedTypesCell0
         | None -> failed <- true
-        let zwp_linux_buffer_params_v1Methods_create_immedTypesCell1: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_buffer_params_v1Methods_create_immedTypesCell1: option<CHandle<unit>> array = [ None ]
         match zwp_linux_buffer_params_v1Methods_create_immedTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Methods_create_immedTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Methods_create_immedTypesCell1
         | None -> failed <- true
-        let zwp_linux_buffer_params_v1Methods_create_immedTypesCell2: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_buffer_params_v1Methods_create_immedTypesCell2: option<CHandle<unit>> array = [ None ]
         match zwp_linux_buffer_params_v1Methods_create_immedTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Methods_create_immedTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Methods_create_immedTypesCell2
         | None -> failed <- true
-        let zwp_linux_buffer_params_v1Methods_create_immedTypesCell3: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_buffer_params_v1Methods_create_immedTypesCell3: option<CHandle<unit>> array = [ None ]
         match zwp_linux_buffer_params_v1Methods_create_immedTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Methods_create_immedTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Methods_create_immedTypesCell3
         | None -> failed <- true
-        let zwp_linux_buffer_params_v1Methods_create_immedTypesCell4: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_buffer_params_v1Methods_create_immedTypesCell4: option<CHandle<unit>> array = [ None ]
         match zwp_linux_buffer_params_v1Methods_create_immedTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Methods_create_immedTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Methods_create_immedTypesCell4
         | None -> failed <- true
@@ -978,7 +978,7 @@ let initialize () : bool =
         | None -> failed <- true
         let zwp_linux_buffer_params_v1Methods_set_sampling_deviceTypes: option<CHandle<unit>> = block 8
         let mutable zwp_linux_buffer_params_v1Methods_set_sampling_deviceTypesCursor = zwp_linux_buffer_params_v1Methods_set_sampling_deviceTypes
-        let zwp_linux_buffer_params_v1Methods_set_sampling_deviceTypesCell0: option<CHandle<unit>> array = [| None |]
+        let zwp_linux_buffer_params_v1Methods_set_sampling_deviceTypesCell0: option<CHandle<unit>> array = [ None ]
         match zwp_linux_buffer_params_v1Methods_set_sampling_deviceTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Methods_set_sampling_deviceTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Methods_set_sampling_deviceTypesCell0
         | None -> failed <- true
@@ -990,7 +990,7 @@ let initialize () : bool =
         let mutable zwp_linux_buffer_params_v1EventsCursor = zwp_linux_buffer_params_v1Events
         let zwp_linux_buffer_params_v1Events_createdTypes: option<CHandle<unit>> = block 8
         let mutable zwp_linux_buffer_params_v1Events_createdTypesCursor = zwp_linux_buffer_params_v1Events_createdTypes
-        let zwp_linux_buffer_params_v1Events_createdTypesCell0: option<CHandle<unit>> array = [| wl_buffer |]
+        let zwp_linux_buffer_params_v1Events_createdTypesCell0: option<CHandle<unit>> array = [ wl_buffer ]
         match zwp_linux_buffer_params_v1Events_createdTypesCursor with
         | Some destination -> zwp_linux_buffer_params_v1Events_createdTypesCursor <- copyInterfacePointer destination zwp_linux_buffer_params_v1Events_createdTypesCell0
         | None -> failed <- true

@@ -16,9 +16,9 @@ let usleepDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "usleep"
           Parameters =
-            [|
+            [
               { Name = "useconds"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: __useconds_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -35,9 +35,9 @@ let mallocMutexDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "malloc"
           Parameters =
-            [|
+            [
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -64,9 +64,9 @@ let mallocCondDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "malloc"
           Parameters =
-            [|
+            [
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -93,9 +93,9 @@ let mallocContextDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "malloc"
           Parameters =
-            [|
+            [
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -122,9 +122,9 @@ let freeMutexDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "free"
           Parameters =
-            [|
+            [
               { Name = "ptr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
@@ -141,9 +141,9 @@ let freeCondDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "free"
           Parameters =
-            [|
+            [
               { Name = "ptr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
@@ -160,9 +160,9 @@ let freeContextDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "free"
           Parameters =
-            [|
+            [
               { Name = "ptr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
@@ -179,9 +179,9 @@ let exitProcessDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "_exit"
           Parameters =
-            [|
+            [
               { Name = "status"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -198,9 +198,9 @@ let mallocAffinityDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "malloc"
           Parameters =
-            [|
+            [
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -227,9 +227,9 @@ let freeAffinityDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "free"
           Parameters =
-            [|
+            [
               { Name = "ptr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }

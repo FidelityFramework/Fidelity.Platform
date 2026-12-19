@@ -37,9 +37,9 @@ module cpu_set_t =
             { Size = 128
               Alignment = 8
               Fields =
-                [|
-                  { Name = "__bits"; Offset = 0; Repr = Repr.U64; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned long under LP64" }
-                |] }
+                [
+                  { Name = "__bits"; Offset = 0; Repr = Repr.U64; Count = 16; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: unsigned long under LP64" }
+                ] }
           MayAlias = false
           FlexibleArray = None
           Documentation = None }
@@ -67,9 +67,9 @@ module pthread_mutex_t =
             { Size = 40
               Alignment = 8
               Fields =
-                [|
-                  { Name = "Storage"; Offset = 0; Repr = Repr.U8; Count = 40; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned char under LP64" }
-                |] }
+                [
+                  { Name = "Storage"; Offset = 0; Repr = Repr.U8; Count = 40; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: unsigned char under LP64" }
+                ] }
           MayAlias = false
           FlexibleArray = None
           Documentation = None }
@@ -91,9 +91,9 @@ module pthread_cond_t =
             { Size = 48
               Alignment = 8
               Fields =
-                [|
-                  { Name = "Storage"; Offset = 0; Repr = Repr.U8; Count = 48; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned char under LP64" }
-                |] }
+                [
+                  { Name = "Storage"; Offset = 0; Repr = Repr.U8; Count = 48; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: unsigned char under LP64" }
+                ] }
           MayAlias = false
           FlexibleArray = None
           Documentation = None }

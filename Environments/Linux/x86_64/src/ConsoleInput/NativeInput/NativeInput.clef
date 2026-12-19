@@ -16,11 +16,11 @@ let readDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "read"
           Parameters =
-            [|
+            [
               { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
               { Name = "buf"; Type = Integer (Unsigned, 8); PassBy = Reference } // width declared: unsigned char under LP64
               { Name = "nbytes"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 64) // width declared: ssize_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }

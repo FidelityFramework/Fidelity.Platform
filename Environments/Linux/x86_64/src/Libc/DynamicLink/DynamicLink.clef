@@ -16,10 +16,10 @@ let dlopenDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "dlopen"
           Parameters =
-            [|
+            [
               { Name = "file"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "mode"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -36,9 +36,9 @@ let dlcloseDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "dlclose"
           Parameters =
-            [|
+            [
               { Name = "handle"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -55,10 +55,10 @@ let dlsymDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "dlsym"
           Parameters =
-            [|
+            [
               { Name = "handle"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "name"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -76,7 +76,7 @@ let dlerrorDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "dlerror"
           Parameters =
-            [||]
+            []
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }

@@ -16,9 +16,9 @@ let xrtAIEDeviceOpenDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtAIEDeviceOpen"
           Parameters =
-            [|
+            [
               { Name = "index"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: unsigned int under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -35,9 +35,9 @@ let xrtAIEDeviceOpenExclusiveDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtAIEDeviceOpenExclusive"
           Parameters =
-            [|
+            [
               { Name = "index"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: unsigned int under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -54,9 +54,9 @@ let xrtAIEDeviceOpenSharedDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtAIEDeviceOpenShared"
           Parameters =
-            [|
+            [
               { Name = "index"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: unsigned int under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -73,14 +73,14 @@ let xrtAIESyncBODescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtAIESyncBO"
           Parameters =
-            [|
+            [
               { Name = "handle"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "bohdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "gmioName"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "dir"; Type = Integer (Unsigned, 32); PassBy = Value } // width measured: enum xclBOSyncDirection under LP64
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
               { Name = "offset"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -97,9 +97,9 @@ let xrtAIEResetArrayDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtAIEResetArray"
           Parameters =
-            [|
+            [
               { Name = "handle"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }

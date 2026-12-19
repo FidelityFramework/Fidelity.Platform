@@ -14,9 +14,9 @@ let gbm_device_destroyDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "gbm_device_destroy"
           Parameters =
-            [|
+            [
               { Name = "gbm"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
@@ -31,9 +31,9 @@ let gbm_create_deviceDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "gbm_create_device"
           Parameters =
-            [|
+            [
               { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -48,13 +48,13 @@ let gbm_bo_createDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "gbm_bo_create"
           Parameters =
-            [|
+            [
               { Name = "gbm"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "width"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: uint32_t under LP64
               { Name = "height"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: uint32_t under LP64
               { Name = "format"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: uint32_t under LP64
               { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: uint32_t under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -69,7 +69,7 @@ let gbm_bo_mapDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "gbm_bo_map"
           Parameters =
-            [|
+            [
               { Name = "bo"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "x"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: uint32_t under LP64
               { Name = "y"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: uint32_t under LP64
@@ -78,7 +78,7 @@ let gbm_bo_mapDescriptor : Expr<FunctionDescriptor> =
               { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: uint32_t under LP64
               { Name = "stride"; Type = Integer (Unsigned, 32); PassBy = Reference } // width declared: uint32_t under LP64
               { Name = "map_data"; Type = Pointer 64; PassBy = Reference } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Borrowed }
@@ -93,10 +93,10 @@ let gbm_bo_unmapDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "gbm_bo_unmap"
           Parameters =
-            [|
+            [
               { Name = "bo"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "map_data"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Borrowed }
@@ -111,9 +111,9 @@ let gbm_bo_get_strideDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "gbm_bo_get_stride"
           Parameters =
-            [|
+            [
               { Name = "bo"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Unsigned, 32) // width declared: uint32_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Borrowed }
@@ -128,9 +128,9 @@ let gbm_bo_get_formatDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "gbm_bo_get_format"
           Parameters =
-            [|
+            [
               { Name = "bo"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Unsigned, 32) // width declared: uint32_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Borrowed }
@@ -145,9 +145,9 @@ let gbm_bo_get_fdDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "gbm_bo_get_fd"
           Parameters =
-            [|
+            [
               { Name = "bo"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Borrowed }
@@ -162,9 +162,9 @@ let gbm_bo_destroyDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "gbm_bo_destroy"
           Parameters =
-            [|
+            [
               { Name = "bo"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
@@ -197,10 +197,10 @@ let withMappedPixelsMappedReturnDescriptor : Expr<MappedReturnDescriptor> =
           RowCount = Input "height"
           RowWidth = Input "width"
           ReleaseArguments =
-            [|
+            [
               Input "bo"
               Output "map_data"
-            |]
+            ]
           FailureStatus = -1 }
     @>
 

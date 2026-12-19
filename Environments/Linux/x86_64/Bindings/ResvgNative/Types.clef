@@ -46,14 +46,14 @@ module resvg_transform =
             { Size = 24
               Alignment = 4
               Fields =
-                [|
-                  { Name = "a"; Offset = 0; Repr = Repr.F32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: float under LP64" }
-                  { Name = "b"; Offset = 4; Repr = Repr.F32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: float under LP64" }
-                  { Name = "c"; Offset = 8; Repr = Repr.F32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: float under LP64" }
-                  { Name = "d"; Offset = 12; Repr = Repr.F32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: float under LP64" }
-                  { Name = "e"; Offset = 16; Repr = Repr.F32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: float under LP64" }
-                  { Name = "f"; Offset = 20; Repr = Repr.F32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: float under LP64" }
-                |] }
+                [
+                  { Name = "a"; Offset = 0; Repr = Repr.F32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: float under LP64" }
+                  { Name = "b"; Offset = 4; Repr = Repr.F32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: float under LP64" }
+                  { Name = "c"; Offset = 8; Repr = Repr.F32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: float under LP64" }
+                  { Name = "d"; Offset = 12; Repr = Repr.F32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: float under LP64" }
+                  { Name = "e"; Offset = 16; Repr = Repr.F32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: float under LP64" }
+                  { Name = "f"; Offset = 20; Repr = Repr.F32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: float under LP64" }
+                ] }
           MayAlias = false
           FlexibleArray = None
           Documentation = Some "A 2D transform representation." }

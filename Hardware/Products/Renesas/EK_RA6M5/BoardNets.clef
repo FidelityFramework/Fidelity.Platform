@@ -10,8 +10,8 @@ module BoardNets =
     let source = "SCHEMATIC-3.0 / NETLIST-3.0, D017572_04, MP release 2021-01-22"
     // BOM DNF footprints. Trace links are copper features: their separate DNF
     // BOM entries do not mean that shipped trace-cut bridges are electrically open.
-    let notFittedComponents = [| "J14"; "R11"; "R79" |]
-    let terminals: BoardTerminal array = [|
+    let notFittedComponents = [ "J14"; "R11"; "R79" ]
+    let terminals: BoardTerminal array = [
         { Component = "C1"; Contact = "1"; Net = "+3V3_USB" }
         { Component = "C1"; Contact = "2"; Net = "GROUND_POWER" }
         { Component = "C2"; Contact = "1"; Net = "+3V3_USB" }
@@ -1161,10 +1161,10 @@ module BoardNets =
         { Component = "Y1"; Contact = "4"; Net = "GROUND_POWER" }
         { Component = "Y2"; Contact = "1"; Net = "XCIN_MCU" }
         { Component = "Y2"; Contact = "2"; Net = "XCOUT_MCU" }
-    |]
+    ]
 
     // BOARD-1.01 Table 1. These describe the shipped design, not measured straps.
-    let traceLinks: TraceLink array = [|
+    let traceLinks: TraceLink array = [
         { Reference = "E1"; ClosedByDefault = true; Purpose = "VREFL0 to ground" }
         { Reference = "E2"; ClosedByDefault = true; Purpose = "VREFH to 3.3 V" }
         { Reference = "E3"; ClosedByDefault = true; Purpose = "AVCC0 to 3.3 V" }
@@ -1203,4 +1203,4 @@ module BoardNets =
         { Reference = "E36"; ClosedByDefault = false; Purpose = "Pmod1 5 V" }
         { Reference = "E37"; ClosedByDefault = false; Purpose = "Pmod1 SCL2 alternative" }
         { Reference = "E38"; ClosedByDefault = false; Purpose = "Pmod1 SDA2 alternative" }
-    |]
+    ]

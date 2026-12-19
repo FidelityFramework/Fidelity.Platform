@@ -48,16 +48,16 @@ module Description =
     }
 
     let lifecycle: LifecycleFacts = {
-        Clocks = [|
+        Clocks = [
             // Nominal reset-HSI premise; an application must check actual
             // clock state before deriving a timebase or peripheral divisor.
             { Name = "reset-HSI"; FrequencyHz = Part.resetSysclkHz }
             // X2, 25 MHz, feeds HSE and the Ethernet PHY (UM-7 §6.3). Not
             // enabled by this historical library; available for later selection.
             { Name = "HSE"; FrequencyHz = 25000000 }
-        |]
+        ]
         // NRST on CN13/CN16 and the B1 RESET button; active low (UM-7 §6.11).
-        Resets = [| { Name = "NRST"; External = true; ActiveHigh = false } |]
+        Resets = [ { Name = "NRST"; External = true; ActiveHigh = false } ]
         Entry = "Reset_Handler"
         Teardown = "Fault_Handler"
         Persistence = Persistence.Volatile
@@ -69,7 +69,7 @@ module Description =
         Substrate = "mcu"
         Core = Some Execution.core
         ProgramLifetime = Some { Immutable = "flash-bank1"; Mutable = Some "dtcm" }
-        Spaces = [|
+        Spaces = [
             // Memory. Every RAM region is listed so the inventory tells the
             // truth about the part; the image itself lives in flash-bank1 and
             // DTCM only. Bank2 is inventory, not an assigned CM4 image.
@@ -87,10 +87,10 @@ module Description =
             Part.gpioa; Part.gpioc; Part.gpioi
             Part.usart1; Part.dbgmcu
             Core.ppb
-        |]
-        Surfaces = [||]; Buffers = [||]; Transports = [||]
+        ]
+        Surfaces = []; Buffers = []; Transports = []
         Lifecycle = lifecycle
-        Notes = [|
+        Notes = [
             "Historical workload proposal: LED, SysTick, B2 wake-up button through EXTI15_10 and USART1 VCP. No companion HelloH7 application implements these operations. HelloDISCO is the active GPIO/display bring-up path."
             "Silicon owns register requirements; the DISCO product owns wiring; HelloH7 owns mappings, grants and timing."
             "Cortex-M7 is selected. Actual M4 boot options and ownership remain application premises. No BCM4 or other option-byte mutation is part of this historical selection; active HelloDISCO preserves the recorded options."
@@ -98,9 +98,9 @@ module Description =
             "Reset HSI64 is a proposed clock premise for this selection, not a measured peripheral clock or implemented USART driver. The application must validate divisors before deriving BRR."
             "This descriptor performs no PWR access or supply-mode change. Any later clock/power driver must reconcile the physical board supply wiring and retained state with its own source and hardware acceptance."
             "Vectors: 16 core + 150 external = 166 words (664 bytes) at flash-bank1 base, VTOR alignment 1024 [verify: RM0399 Table 143 and the SVD interrupt elements agree by script]."
-        |]
-        Limits = [|
+        ]
+        Limits = [
             { Name = "external-vectors"; Value = Part.externalVectors }
             { Name = "cpu-cores"; Value = Part.cpuCores }
-        |]
+        ]
     }

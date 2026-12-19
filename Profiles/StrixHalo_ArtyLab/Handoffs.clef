@@ -12,11 +12,11 @@ module Handoffs =
         Space = "strix-halo-shared-allocation-pending"; Lifetime = "request"; Access = "rw"; Slot = 0
     }
     let shared: Transport = {
-        Name = "strix-cpu-gpu"; Kind = "shared-memory"; Endpoints = [| "strix-cpu"; "strix-gpu" |]
+        Name = "strix-cpu-gpu"; Kind = "shared-memory"; Endpoints = [ "strix-cpu"; "strix-gpu" ]
         RateHz = 0L; MaxUnit = 0L; Ordered = false; Schema = payload.Schema; Since = ""; Until = ""
     }
     let ethernet: Transport = {
-        Name = "strix-arty-l2"; Kind = "ethernet"; Endpoints = [| "host-af-xdp"; "arty-ethernet-mac" |]
+        Name = "strix-arty-l2"; Kind = "ethernet"; Endpoints = [ "host-af-xdp"; "arty-ethernet-mac" ]
         RateHz = 0L; MaxUnit = 0L; Ordered = false; Schema = payload.Schema; Since = ""; Until = ""
     }
     let cpuToGpu: Handoff = {
@@ -35,11 +35,11 @@ module Handoffs =
         ProducerCompletion = "gpu-result-complete-before-af-xdp-tx"
         ConsumerRelease = "correlated-fpga-reply-or-explicit-cancellation"
     }
-    let requiredFacts = [|
+    let requiredFacts = [
         "exact-strix-halo-system-and-installed-memory"; "single-shared-pool-accounting"
         "gpuvm-gtt-ttm-and-bios-reservations"; "hip-driver-version-and-allocation-flags"
         "host-device-mapping-and-coherence"; "npu-allocation-import-contract-if-selected"
         "arty-board-revision-and-ethernet-mac-phy-image"; "host-nic-driver-xdp-mode"
         "af-xdp-umem-registration-and-ring-ownership"; "wire-schema-and-framing-budget"
         "reply-correlation-loss-reorder-duplicate-timeout-policy"; "latency-measurement-conditions"
-    |]
+    ]

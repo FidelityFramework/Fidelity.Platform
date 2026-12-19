@@ -23,21 +23,21 @@ type Handoff = {
 module Check =
     /// Structural findings only. Completion names do not prove synchronization.
     let run (handoff: Handoff) : string array =
-        Array.concat [|
+        Array.concat [
             if handoff.Source.Schema = "" || handoff.Source.Schema <> handoff.Destination.Schema
                 || handoff.Source.Schema <> handoff.Transport.Schema then
-                [| "BAREWire payload schema identities must agree." |] else [||]
+                [ "BAREWire payload schema identities must agree." ] else []
             if handoff.Source.Capacity <= 0L || handoff.Destination.Capacity < handoff.Source.Capacity then
-                [| "Destination must accommodate the positive source payload capacity." |] else [||]
+                [ "Destination must accommodate the positive source payload capacity." ] else []
             if handoff.ProducerCompletion = "" || handoff.ConsumerRelease = "" then
-                [| "Both completion and release obligations are required." |] else [||]
+                [ "Both completion and release obligations are required." ] else []
             if handoff.Mechanism <> "shared-backing" && handoff.Mechanism <> "copy" && handoff.Mechanism <> "dma" then
-                [| "Unknown handoff mechanism." |] else [||]
+                [ "Unknown handoff mechanism." ] else []
             if handoff.Mechanism = "shared-backing" && handoff.Transport.Kind <> TransportKind.SharedMemory then
-                [| "Shared backing requires a shared-memory transport." |] else [||]
+                [ "Shared backing requires a shared-memory transport." ] else []
             if handoff.Mechanism = "shared-backing" || handoff.Mechanism = "dma" then
                 match handoff.MappingEvidence with
-                | Some evidence when evidence <> "" -> [||]
-                | _ -> [| "Aliasing or DMA mapping evidence is unresolved." |]
-            else [||]
-        |]
+                | Some evidence when evidence <> "" -> []
+                | _ -> [ "Aliasing or DMA mapping evidence is unresolved." ]
+            else []
+        ]

@@ -17,11 +17,11 @@ let Callback_Fidelity_002E_XRT_002E_Kernel_003A__003A_xrtRunSetCallback_003A__00
           Signature =
             { CName = "Fidelity.XRT.Kernel::xrtRunSetCallback::callback"
               Parameters =
-                [|
+                [
                   { Name = "arg0"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
                   { Name = "arg1"; Type = Integer (Unsigned, 32); PassBy = Value } // width measured: enum ert_cmd_state under LP64
                   { Name = "arg2"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-                |]
+                ]
               ReturnType = Void // width declared: void under LP64
               CallingConvention = CDecl
               OwnershipTransfer = Undeclared } }
@@ -38,11 +38,11 @@ let xrtPLKernelOpenDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtPLKernelOpen"
           Parameters =
-            [|
+            [
               { Name = "deviceHandle"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "xclbinId"; Type = Integer (Unsigned, 8); PassBy = ReadOnlyReference } // width declared: unsigned char under LP64
               { Name = "name"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -59,11 +59,11 @@ let xrtPLKernelOpenExclusiveDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtPLKernelOpenExclusive"
           Parameters =
-            [|
+            [
               { Name = "deviceHandle"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "xclbinId"; Type = Integer (Unsigned, 8); PassBy = ReadOnlyReference } // width declared: unsigned char under LP64
               { Name = "name"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -80,9 +80,9 @@ let xrtKernelCloseDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtKernelClose"
           Parameters =
-            [|
+            [
               { Name = "kernelHandle"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
@@ -99,10 +99,10 @@ let xrtKernelArgGroupIdDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtKernelArgGroupId"
           Parameters =
-            [|
+            [
               { Name = "kernelHandle"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "argno"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -119,10 +119,10 @@ let xrtKernelArgOffsetDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtKernelArgOffset"
           Parameters =
-            [|
+            [
               { Name = "khdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "argno"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Unsigned, 32) // width declared: uint32_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -139,11 +139,11 @@ let xrtKernelReadRegisterDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtKernelReadRegister"
           Parameters =
-            [|
+            [
               { Name = "kernelHandle"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "offset"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: uint32_t under LP64
               { Name = "datap"; Type = Integer (Unsigned, 32); PassBy = Reference } // width declared: uint32_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -160,11 +160,11 @@ let xrtKernelWriteRegisterDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtKernelWriteRegister"
           Parameters =
-            [|
+            [
               { Name = "kernelHandle"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "offset"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: uint32_t under LP64
               { Name = "data"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: uint32_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -181,9 +181,9 @@ let xrtKernelRunDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtKernelRun"
           Parameters =
-            [|
+            [
               { Name = "kernelHandle"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -200,9 +200,9 @@ let xrtRunOpenDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtRunOpen"
           Parameters =
-            [|
+            [
               { Name = "kernelHandle"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -219,10 +219,10 @@ let xrtRunSetArgDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtRunSetArg"
           Parameters =
-            [|
+            [
               { Name = "rhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "index"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -239,10 +239,10 @@ let xrtRunUpdateArgDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtRunUpdateArg"
           Parameters =
-            [|
+            [
               { Name = "rhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "index"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -259,9 +259,9 @@ let xrtRunStartDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtRunStart"
           Parameters =
-            [|
+            [
               { Name = "rhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -278,9 +278,9 @@ let xrtRunWaitDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtRunWait"
           Parameters =
-            [|
+            [
               { Name = "rhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Unsigned, 32) // width measured: enum ert_cmd_state under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -297,10 +297,10 @@ let xrtRunWaitForDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtRunWaitFor"
           Parameters =
-            [|
+            [
               { Name = "rhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "timeout_ms"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: unsigned int under LP64
-            |]
+            ]
           ReturnType = Integer (Unsigned, 32) // width measured: enum ert_cmd_state under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -317,9 +317,9 @@ let xrtRunStateDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtRunState"
           Parameters =
-            [|
+            [
               { Name = "rhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Unsigned, 32) // width measured: enum ert_cmd_state under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -337,12 +337,12 @@ let xrtRunSetCallbackNativeDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtRunSetCallback"
           Parameters =
-            [|
+            [
               { Name = "rhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "state"; Type = Integer (Unsigned, 32); PassBy = Value } // width measured: enum ert_cmd_state under LP64
               { Name = "callback"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "data"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -362,9 +362,9 @@ let xrtRunCloseDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtRunClose"
           Parameters =
-            [|
+            [
               { Name = "rhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }

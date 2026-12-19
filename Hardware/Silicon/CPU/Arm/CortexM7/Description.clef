@@ -86,4 +86,4 @@ module Description =
     /// Entries the architecture reserves in the first 16. An image verifier
     /// requires these to be zero. ARMv8-M's list differs (its entry 7 is
     /// SecureFault), which is one reason a v7-M image is a sibling path.
-    let reservedVectorSlots = [| 7; 8; 9; 10; 13 |]
+    let reservedVectorSlots = [ 7; 8; 9; 10; 13 ]

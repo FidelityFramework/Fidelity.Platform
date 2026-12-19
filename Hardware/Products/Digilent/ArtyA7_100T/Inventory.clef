@@ -45,7 +45,7 @@ let uartTxPin: Endpoint = {
     Name = "uart_tx"
     Location = EndpointKind.PackagePin
     Address = "D10"
-    Contracts = [||]
+    Contracts = []
     Signature = ""
     Since = ""
     Until = ""
@@ -57,7 +57,7 @@ let uartRxPin: Endpoint = {
     Name = "uart_rx"
     Location = EndpointKind.PackagePin
     Address = "A9"
-    Contracts = [||]
+    Contracts = []
     Signature = ""
     Since = ""
     Until = ""
@@ -70,7 +70,7 @@ let sysClkPin: Endpoint = {
     Name = "sys_clk"
     Location = EndpointKind.PackagePin
     Address = "E3"
-    Contracts = [||]
+    Contracts = []
     Signature = ""
     Since = ""
     Until = ""
@@ -82,9 +82,9 @@ let sysClkPin: Endpoint = {
 let pins: BoundarySurface = {
     Name = "pins"
     Kind = SurfaceKind.Pins
-    Endpoints = [| uartTxPin; uartRxPin; sysClkPin |]
-    Defaults = [| ioStandard |]
-    Contracts = [||]
+    Endpoints = [ uartTxPin; uartRxPin; sysClkPin ]
+    Defaults = [ ioStandard ]
+    Contracts = []
 }
 
 // ---------------------------------------------------------------------------
@@ -111,8 +111,8 @@ let por: Reset = {
 /// A device lifecycle: one clock, one reset, no entry or teardown symbol,
 /// volatile state (configuration is reloaded from flash at power-on).
 let lifecycle: LifecycleFacts = {
-    Clocks = [| sysClk |]
-    Resets = [| por |]
+    Clocks = [ sysClk ]
+    Resets = [ por ]
     Entry = ""
     Teardown = ""
     Persistence = Persistence.Volatile

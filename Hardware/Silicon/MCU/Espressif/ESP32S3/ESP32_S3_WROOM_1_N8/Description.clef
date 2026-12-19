@@ -275,12 +275,12 @@ module Description =
     /// because VECBASE's low 10 bits are not writable.
     let vectorLayout: StructDescriptor = {
         Name = "XtensaLX7Vectors"
-        Layout = { Size = 1024; Alignment = 4; Fields = [|
+        Layout = { Size = 1024; Alignment = 4; Fields = [
             { Name = "entries"; Offset = 0; Repr = Repr.U8; Count = 1024
               Access = AccessKind.ReadOnly
-              BitFields = [||]
+              BitFields = []
               Documentation = Some "Vector code, not an address table: window overflow/underflow at 0x000, interrupt levels 2..7 at 0x180..0x2C0, kernel/user/double exceptions at 0x300/0x340/0x3C0" }
-        |] }
+        ] }
         Documentation = Some "ESP32-S3 core configuration; VECBASE is relocatable and must be 1024-byte aligned."
     }
 

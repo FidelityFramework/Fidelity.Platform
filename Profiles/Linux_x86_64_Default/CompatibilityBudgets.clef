@@ -374,36 +374,36 @@ let sharedTensorTileHostStruct : Expr<StructDescriptor> =
             { Size = SharedTileElementSizeBytes
               Alignment = SharedTileAlignmentBytes
               Fields =
-                [|
+                [
                   { Name = "Seq"
                     Offset = SharedTileSeqOffsetBytes
                     Repr = Repr.I64
                     Count = SharedTileScalarFieldCount
                     Access = AccessKind.ReadWrite
-                    BitFields = [||]
+                    BitFields = []
                     Documentation = Some "offset measured; 64-bit sequence number under LP64" }
                   { Name = "Extent"
                     Offset = SharedTileExtentOffsetBytes
                     Repr = Repr.I64
                     Count = SharedTileScalarFieldCount
                     Access = AccessKind.ReadWrite
-                    BitFields = [||]
+                    BitFields = []
                     Documentation = Some "offset measured; 64-bit byte extent under LP64" }
                   { Name = "Checksum"
                     Offset = SharedTileChecksumOffsetBytes
                     Repr = Repr.I64
                     Count = SharedTileScalarFieldCount
                     Access = AccessKind.ReadWrite
-                    BitFields = [||]
+                    BitFields = []
                     Documentation = Some "offset measured; 64-bit integrity checksum under LP64" }
                   { Name = "Flags"
                     Offset = SharedTileFlagsOffsetBytes
                     Repr = Repr.I64
                     Count = SharedTileScalarFieldCount
                     Access = AccessKind.ReadWrite
-                    BitFields = [||]
+                    BitFields = []
                     Documentation = Some "offset measured; 64-bit status flags under LP64" }
-                |] }
+                ] }
           MayAlias = false
           FlexibleArray = None
           Documentation = Some "Pointer-free 32-byte host shared tensor tile record (System V AMD64 ABI aligned)" }
@@ -418,36 +418,36 @@ let sharedTensorTileDeviceStruct : Expr<StructDescriptor> =
             { Size = SharedTileElementSizeBytes
               Alignment = SharedTileAlignmentBytes
               Fields =
-                [|
+                [
                   { Name = "Seq"
                     Offset = SharedTileSeqOffsetBytes
                     Repr = Repr.I64
                     Count = SharedTileScalarFieldCount
                     Access = AccessKind.ReadWrite
-                    BitFields = [||]
+                    BitFields = []
                     Documentation = Some "offset measured; 64-bit sequence number under LP64" }
                   { Name = "Extent"
                     Offset = SharedTileExtentOffsetBytes
                     Repr = Repr.I64
                     Count = SharedTileScalarFieldCount
                     Access = AccessKind.ReadWrite
-                    BitFields = [||]
+                    BitFields = []
                     Documentation = Some "offset measured; 64-bit byte extent under LP64" }
                   { Name = "Checksum"
                     Offset = SharedTileChecksumOffsetBytes
                     Repr = Repr.I64
                     Count = SharedTileScalarFieldCount
                     Access = AccessKind.ReadWrite
-                    BitFields = [||]
+                    BitFields = []
                     Documentation = Some "offset measured; 64-bit integrity checksum under LP64" }
                   { Name = "Flags"
                     Offset = SharedTileFlagsOffsetBytes
                     Repr = Repr.I64
                     Count = SharedTileScalarFieldCount
                     Access = AccessKind.ReadWrite
-                    BitFields = [||]
+                    BitFields = []
                     Documentation = Some "offset measured; 64-bit status flags under LP64" }
-                |] }
+                ] }
           MayAlias = false
           FlexibleArray = None
           Documentation = Some "Pointer-free 32-byte unified shared tensor tile record (System V AMD64 ABI aligned)" }
@@ -462,36 +462,36 @@ let sharedTensorTileFileStruct : Expr<StructDescriptor> =
             { Size = SharedTileElementSizeBytes
               Alignment = SharedTileAlignmentBytes
               Fields =
-                [|
+                [
                   { Name = "Seq"
                     Offset = SharedTileSeqOffsetBytes
                     Repr = Repr.I64
                     Count = SharedTileScalarFieldCount
                     Access = AccessKind.ReadOnly
-                    BitFields = [||]
+                    BitFields = []
                     Documentation = Some "offset measured; read-only 64-bit sequence number under LP64" }
                   { Name = "Extent"
                     Offset = SharedTileExtentOffsetBytes
                     Repr = Repr.I64
                     Count = SharedTileScalarFieldCount
                     Access = AccessKind.ReadOnly
-                    BitFields = [||]
+                    BitFields = []
                     Documentation = Some "offset measured; read-only 64-bit byte extent under LP64" }
                   { Name = "Checksum"
                     Offset = SharedTileChecksumOffsetBytes
                     Repr = Repr.I64
                     Count = SharedTileScalarFieldCount
                     Access = AccessKind.ReadOnly
-                    BitFields = [||]
+                    BitFields = []
                     Documentation = Some "offset measured; read-only 64-bit integrity checksum under LP64" }
                   { Name = "Flags"
                     Offset = SharedTileFlagsOffsetBytes
                     Repr = Repr.I64
                     Count = SharedTileScalarFieldCount
                     Access = AccessKind.ReadOnly
-                    BitFields = [||]
+                    BitFields = []
                     Documentation = Some "offset measured; read-only 64-bit status flags under LP64" }
-                |] }
+                ] }
           MayAlias = false
           FlexibleArray = None
           Documentation = Some "Pointer-free read-only 32-byte file-mapped shared tensor tile record (System V AMD64 ABI aligned)" }
@@ -519,36 +519,36 @@ let hostSharedTilePlacement : Expr<SharedBufferPlacement> =
                 { Size = SharedTileElementSizeBytes
                   Alignment = SharedTileAlignmentBytes
                   Fields =
-                    [|
+                    [
                       { Name = "Seq"
                         Offset = SharedTileSeqOffsetBytes
                         Repr = Repr.I64
                         Count = SharedTileScalarFieldCount
                         Access = AccessKind.ReadWrite
-                        BitFields = [||]
+                        BitFields = []
                         Documentation = Some "offset measured; 64-bit sequence number under LP64" }
                       { Name = "Extent"
                         Offset = SharedTileExtentOffsetBytes
                         Repr = Repr.I64
                         Count = SharedTileScalarFieldCount
                         Access = AccessKind.ReadWrite
-                        BitFields = [||]
+                        BitFields = []
                         Documentation = Some "offset measured; 64-bit byte extent under LP64" }
                       { Name = "Checksum"
                         Offset = SharedTileChecksumOffsetBytes
                         Repr = Repr.I64
                         Count = SharedTileScalarFieldCount
                         Access = AccessKind.ReadWrite
-                        BitFields = [||]
+                        BitFields = []
                         Documentation = Some "offset measured; 64-bit integrity checksum under LP64" }
                       { Name = "Flags"
                         Offset = SharedTileFlagsOffsetBytes
                         Repr = Repr.I64
                         Count = SharedTileScalarFieldCount
                         Access = AccessKind.ReadWrite
-                        BitFields = [||]
+                        BitFields = []
                         Documentation = Some "offset measured; 64-bit status flags under LP64" }
-                    |] }
+                    ] }
               MayAlias = false
               FlexibleArray = None
               Documentation = Some "Pointer-free 32-byte host shared tensor tile record (System V AMD64 ABI aligned)" }
@@ -596,36 +596,36 @@ let deviceUnifiedTilePlacement : Expr<SharedBufferPlacement> =
                 { Size = SharedTileElementSizeBytes
                   Alignment = SharedTileAlignmentBytes
                   Fields =
-                    [|
+                    [
                       { Name = "Seq"
                         Offset = SharedTileSeqOffsetBytes
                         Repr = Repr.I64
                         Count = SharedTileScalarFieldCount
                         Access = AccessKind.ReadWrite
-                        BitFields = [||]
+                        BitFields = []
                         Documentation = Some "offset measured; 64-bit sequence number under LP64" }
                       { Name = "Extent"
                         Offset = SharedTileExtentOffsetBytes
                         Repr = Repr.I64
                         Count = SharedTileScalarFieldCount
                         Access = AccessKind.ReadWrite
-                        BitFields = [||]
+                        BitFields = []
                         Documentation = Some "offset measured; 64-bit byte extent under LP64" }
                       { Name = "Checksum"
                         Offset = SharedTileChecksumOffsetBytes
                         Repr = Repr.I64
                         Count = SharedTileScalarFieldCount
                         Access = AccessKind.ReadWrite
-                        BitFields = [||]
+                        BitFields = []
                         Documentation = Some "offset measured; 64-bit integrity checksum under LP64" }
                       { Name = "Flags"
                         Offset = SharedTileFlagsOffsetBytes
                         Repr = Repr.I64
                         Count = SharedTileScalarFieldCount
                         Access = AccessKind.ReadWrite
-                        BitFields = [||]
+                        BitFields = []
                         Documentation = Some "offset measured; 64-bit status flags under LP64" }
-                    |] }
+                    ] }
               MayAlias = false
               FlexibleArray = None
               Documentation = Some "Pointer-free 32-byte unified shared tensor tile record (System V AMD64 ABI aligned)" }
@@ -673,36 +673,36 @@ let fileMappedTilePlacement : Expr<SharedBufferPlacement> =
                 { Size = SharedTileElementSizeBytes
                   Alignment = SharedTileAlignmentBytes
                   Fields =
-                    [|
+                    [
                       { Name = "Seq"
                         Offset = SharedTileSeqOffsetBytes
                         Repr = Repr.I64
                         Count = SharedTileScalarFieldCount
                         Access = AccessKind.ReadOnly
-                        BitFields = [||]
+                        BitFields = []
                         Documentation = Some "offset measured; read-only 64-bit sequence number under LP64" }
                       { Name = "Extent"
                         Offset = SharedTileExtentOffsetBytes
                         Repr = Repr.I64
                         Count = SharedTileScalarFieldCount
                         Access = AccessKind.ReadOnly
-                        BitFields = [||]
+                        BitFields = []
                         Documentation = Some "offset measured; read-only 64-bit byte extent under LP64" }
                       { Name = "Checksum"
                         Offset = SharedTileChecksumOffsetBytes
                         Repr = Repr.I64
                         Count = SharedTileScalarFieldCount
                         Access = AccessKind.ReadOnly
-                        BitFields = [||]
+                        BitFields = []
                         Documentation = Some "offset measured; read-only 64-bit integrity checksum under LP64" }
                       { Name = "Flags"
                         Offset = SharedTileFlagsOffsetBytes
                         Repr = Repr.I64
                         Count = SharedTileScalarFieldCount
                         Access = AccessKind.ReadOnly
-                        BitFields = [||]
+                        BitFields = []
                         Documentation = Some "offset measured; read-only 64-bit status flags under LP64" }
-                    |] }
+                    ] }
               MayAlias = false
               FlexibleArray = None
               Documentation = Some "Pointer-free read-only 32-byte file-mapped shared tensor tile record (System V AMD64 ABI aligned)" }
@@ -735,12 +735,12 @@ let hostSharedRegionDescriptor : Expr<SharedBufferRegionDescriptor> =
         { Placement = "hostSharedTilePlacement"
           Acquire = "Fidelity.Libc.Memory.mmap"
           Release = Some "Fidelity.Libc.Memory.munmap"
-          Sync = [| "Fidelity.Libc.Memory.msync" |]
+          Sync = [ "Fidelity.Libc.Memory.msync" ]
           ForeignUses =
-            [|
+            [
               "Fidelity.Libc.Memory.mlock"
               "Fidelity.Libc.Memory.munlock"
-            |] }
+            ] }
     @>
 
 /// Declared foreign call-role bindings (`Acquire`, `Release`, `Sync`, `ForeignUses`)
@@ -750,12 +750,12 @@ let deviceUnifiedRegionDescriptor : Expr<SharedBufferRegionDescriptor> =
         { Placement = "deviceUnifiedTilePlacement"
           Acquire = "Fidelity.Libc.Memory.mmapDeviceUnified"
           Release = Some "Fidelity.Libc.Memory.munmapDeviceUnified"
-          Sync = [| "Fidelity.Libc.Memory.msyncDeviceUnified" |]
+          Sync = [ "Fidelity.Libc.Memory.msyncDeviceUnified" ]
           ForeignUses =
-            [|
+            [
               "Fidelity.Libc.Memory.mprotect"
               "Fidelity.Libc.Memory.mincore"
-            |] }
+            ] }
     @>
 
 /// Declared foreign call-role bindings (`Acquire`, `Release`, `Sync`, `ForeignUses`)
@@ -765,9 +765,9 @@ let fileMappedRegionDescriptor : Expr<SharedBufferRegionDescriptor> =
         { Placement = "fileMappedTilePlacement"
           Acquire = "Fidelity.Libc.Memory.mmapFileMapped"
           Release = Some "Fidelity.Libc.Memory.munmapFileMapped"
-          Sync = [||]
+          Sync = []
           ForeignUses =
-            [|
+            [
               "Fidelity.Libc.Memory.madvise"
-            |] }
+            ] }
     @>

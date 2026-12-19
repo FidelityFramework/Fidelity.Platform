@@ -14,11 +14,11 @@ let lseekDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "lseek"
           Parameters =
-            [|
+            [
               { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
               { Name = "offset"; Type = Integer (Signed, 64); PassBy = Value } // width declared: __off_t under LP64
               { Name = "whence"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 64) // width declared: __off_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -35,9 +35,9 @@ let closeDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "close"
           Parameters =
-            [|
+            [
               { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
@@ -67,11 +67,11 @@ let readDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "read"
           Parameters =
-            [|
+            [
               { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
               { Name = "buf"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "nbytes"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 64) // width declared: ssize_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -88,11 +88,11 @@ let writeDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "write"
           Parameters =
-            [|
+            [
               { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
               { Name = "buf"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "n"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 64) // width declared: ssize_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -136,12 +136,12 @@ let preadDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pread"
           Parameters =
-            [|
+            [
               { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
               { Name = "buf"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "nbytes"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
               { Name = "offset"; Type = Integer (Signed, 64); PassBy = Value } // width declared: __off_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 64) // width declared: ssize_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -171,12 +171,12 @@ let pwriteDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pwrite"
           Parameters =
-            [|
+            [
               { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
               { Name = "buf"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "n"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
               { Name = "offset"; Type = Integer (Signed, 64); PassBy = Value } // width declared: __off_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 64) // width declared: ssize_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -220,9 +220,9 @@ let pipeDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pipe"
           Parameters =
-            [|
+            [
               { Name = "pipedes"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -239,9 +239,9 @@ let dupDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "dup"
           Parameters =
-            [|
+            [
               { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -258,10 +258,10 @@ let dup2Descriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "dup2"
           Parameters =
-            [|
+            [
               { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
               { Name = "fd2"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -278,9 +278,9 @@ let fsyncDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "fsync"
           Parameters =
-            [|
+            [
               { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -310,7 +310,7 @@ let syncDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "sync"
           Parameters =
-            [||]
+            []
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -325,10 +325,10 @@ let ftruncateDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "ftruncate"
           Parameters =
-            [|
+            [
               { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
               { Name = "length"; Type = Integer (Signed, 64); PassBy = Value } // width declared: __off_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -345,9 +345,9 @@ let fdatasyncDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "fdatasync"
           Parameters =
-            [|
+            [
               { Name = "fildes"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -362,10 +362,10 @@ let fcntlDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "fcntl"
           Parameters =
-            [|
+            [
               { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
               { Name = "cmd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -381,10 +381,10 @@ let openDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "open"
           Parameters =
-            [|
+            [
               { Name = "file"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "oflag"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -412,11 +412,11 @@ let openatDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "openat"
           Parameters =
-            [|
+            [
               { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
               { Name = "file"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "oflag"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -431,10 +431,10 @@ let ioctlDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "ioctl"
           Parameters =
-            [|
+            [
               { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
               { Name = "request"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: unsigned long under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -451,9 +451,9 @@ let fcloseDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "fclose"
           Parameters =
-            [|
+            [
               { Name = "stream"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
@@ -483,10 +483,10 @@ let fopenDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "fopen"
           Parameters =
-            [|
+            [
               { Name = "filename"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "modes"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }

@@ -14,11 +14,11 @@ let xrtGraphOpenDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtGraphOpen"
           Parameters =
-            [|
+            [
               { Name = "handle"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "xclbinUUID"; Type = Integer (Unsigned, 8); PassBy = ReadOnlyReference } // width declared: unsigned char under LP64
               { Name = "graphName"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -33,11 +33,11 @@ let xrtGraphOpenExclusiveDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtGraphOpenExclusive"
           Parameters =
-            [|
+            [
               { Name = "handle"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "xclbinUUID"; Type = Integer (Unsigned, 8); PassBy = ReadOnlyReference } // width declared: unsigned char under LP64
               { Name = "graphName"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -52,11 +52,11 @@ let xrtGraphOpenSharedDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtGraphOpenShared"
           Parameters =
-            [|
+            [
               { Name = "handle"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "xclbinUUID"; Type = Integer (Unsigned, 8); PassBy = ReadOnlyReference } // width declared: unsigned char under LP64
               { Name = "graphName"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -71,9 +71,9 @@ let xrtGraphCloseDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtGraphClose"
           Parameters =
-            [|
+            [
               { Name = "gh"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
@@ -88,9 +88,9 @@ let xrtGraphResetDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtGraphReset"
           Parameters =
-            [|
+            [
               { Name = "gh"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -105,9 +105,9 @@ let xrtGraphTimeStampDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtGraphTimeStamp"
           Parameters =
-            [|
+            [
               { Name = "gh"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Unsigned, 64) // width declared: uint64_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -122,10 +122,10 @@ let xrtGraphRunDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtGraphRun"
           Parameters =
-            [|
+            [
               { Name = "gh"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "iterations"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -140,10 +140,10 @@ let xrtGraphWaitDoneDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtGraphWaitDone"
           Parameters =
-            [|
+            [
               { Name = "gh"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "timeoutMilliSec"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -158,10 +158,10 @@ let xrtGraphWaitDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtGraphWait"
           Parameters =
-            [|
+            [
               { Name = "gh"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "cycle"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: uint64_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -176,9 +176,9 @@ let xrtGraphSuspendDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtGraphSuspend"
           Parameters =
-            [|
+            [
               { Name = "gh"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -193,9 +193,9 @@ let xrtGraphResumeDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtGraphResume"
           Parameters =
-            [|
+            [
               { Name = "gh"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -210,10 +210,10 @@ let xrtGraphEndDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtGraphEnd"
           Parameters =
-            [|
+            [
               { Name = "gh"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "cycle"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: uint64_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -228,12 +228,12 @@ let xrtGraphUpdateRTPDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtGraphUpdateRTP"
           Parameters =
-            [|
+            [
               { Name = "gh"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "hierPathPort"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "buffer"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -248,12 +248,12 @@ let xrtGraphReadRTPDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtGraphReadRTP"
           Parameters =
-            [|
+            [
               { Name = "gh"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "hierPathPort"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "buffer"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }

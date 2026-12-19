@@ -66,10 +66,10 @@ module Description =
         // The ROM bootloader has already configured the CPU clock by the time
         // an image runs. 40 MHz is the crystal this board carries, read from
         // the part on 2026-09-11.
-        Clocks = [| { Name = "xtal"; FrequencyHz = 40000000 } |]
+        Clocks = [ { Name = "xtal"; FrequencyHz = 40000000 } ]
         // RESET (silkscreen SW2) drives CHIP_PU, which is active high: the
         // button pulls it low to reset.
-        Resets = [| { Name = "CHIP_PU"; External = true; ActiveHigh = false } |]
+        Resets = [ { Name = "CHIP_PU"; External = true; ActiveHigh = false } ]
         Entry = "_start"
         Teardown = "PanicHandler"
         Persistence = Persistence.Volatile
@@ -85,26 +85,26 @@ module Description =
         // the flash store as a download target. No flash window is selected --
         // this image lives entirely in SRAM and establishes no cache mapping.
         ProgramLifetime = None
-        Spaces = [| Part.sram0; Part.sram1; Part.sram2
+        Spaces = [ Part.sram0; Part.sram1; Part.sram2
                     Part.flashStore
                     // Peripherals this workload's registers live in. Inventory
                     // here; the grants are HelloESP's own.
                     Part.rtcCntl; Part.timg0; Part.timg1; Part.system
                     Part.ioMux; Part.gpio; Part.spi2; Part.ledc; Part.rmt
-                    Part.systimer; Part.usbSerialJtag; Part.interruptCore0 |]
-        Surfaces = [||]; Buffers = [||]; Transports = [||]
+                    Part.systimer; Part.usbSerialJtag; Part.interruptCore0 ]
+        Surfaces = []; Buffers = []; Transports = []
         Lifecycle = lifecycle
-        Notes = [|
+        Notes = [
             "First Xtensa slice: watchdog disarm, peripheral clock ungate, IO MUX, SPI2 to the ST7735S panel, RMT to five WS2812s, SYSTIMER tick and three buttons. No RTOS, no ESP-IDF, no heap, no DMA, no WiFi, no BLE."
             "Silicon owns register requirements; the badge product owns wiring; HelloESP owns mappings, grants and timing."
             "The image is loaded into SRAM by the mask ROM from flash offset 0. No second-stage bootloader, no partition table, and no flash MMU or cache configuration."
             "SRAM1 is dual-mapped on both CPU buses. Sram1InstructionBytes partitions it; the generated linker script asserts the two sides do not meet."
             "The data window and the stack stop at the silicon's romHandoverDataLimit: above it are the ROM's own buffers and stacks and the SRAM2 half the ROM leaves to the data cache. Nothing of this image lives in SRAM2."
             "LVGL is not linked into this image. HelloESP draws its own framebuffer so that the hardware path can be proven before a foreign archive joins the link."
-        |]
-        Limits = [|
+        ]
+        Limits = [
             { Name = "cpu-interrupts"; Value = Part.cpuInterrupts }
             { Name = "interrupt-levels"; Value = Part.interruptLevels }
             { Name = "vector-bytes"; Value = 1024 }
-        |]
+        ]
     }

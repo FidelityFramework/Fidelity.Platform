@@ -44,12 +44,12 @@ let description: PlatformDescription = {
     Substrate = "CPU"
     Core = Some core
     ProgramLifetime = Some { Immutable = "rodata"; Mutable = Some "data" }
-    Spaces = [| rodata; data; stack |]; Surfaces = [||]; Buffers = [||]; Transports = [||]
+    Spaces = [ rodata; data; stack ]; Surfaces = []; Buffers = []; Transports = []
     Lifecycle = lifecycle
-    Notes = [|
+    Notes = [
         "Entry ABI: no arguments, signed 32-bit exit status; startup calls main then Kernel32 ExitProcess."
         "Target baseline is x86_64-pc-windows-msvc; no CPU override, CRT, allocator or foreign C aggregate ABI is declared."
         "Source storage requires exact PE section correspondence; argument/environment access and heap allocation remain unadmitted."
-    |]
-    Limits = [||]
+    ]
+    Limits = []
 }
