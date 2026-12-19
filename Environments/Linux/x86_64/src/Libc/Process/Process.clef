@@ -17,7 +17,7 @@ let Callback_Fidelity_002E_Libc_002E_Process_003A__003A_atexit_003A__003A__005F_
           Signature =
             { CName = "Fidelity.Libc.Process::atexit::__func"
               Parameters =
-                [||]
+                []
               ReturnType = Void // width declared: void under LP64
               CallingConvention = CDecl
               OwnershipTransfer = Undeclared } }
@@ -34,9 +34,9 @@ let sleepDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "sleep"
           Parameters =
-            [|
+            [
               { Name = "seconds"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: unsigned int under LP64
-            |]
+            ]
           ReturnType = Integer (Unsigned, 32) // width declared: unsigned int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -53,9 +53,9 @@ let usleepDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "usleep"
           Parameters =
-            [|
+            [
               { Name = "useconds"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: __useconds_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -72,9 +72,9 @@ let chdirDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "chdir"
           Parameters =
-            [|
+            [
               { Name = "path"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -91,9 +91,9 @@ let fchdirDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "fchdir"
           Parameters =
-            [|
+            [
               { Name = "fd"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -111,10 +111,10 @@ let getcwdDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "getcwd"
           Parameters =
-            [|
+            [
               { Name = "buf"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -131,11 +131,11 @@ let execveDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "execve"
           Parameters =
-            [|
+            [
               { Name = "path"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "argv"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "envp"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -152,9 +152,9 @@ let _exitDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "_exit"
           Parameters =
-            [|
+            [
               { Name = "status"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -171,7 +171,7 @@ let getpidDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "getpid"
           Parameters =
-            [||]
+            []
           ReturnType = Integer (Signed, 32) // width declared: __pid_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -188,7 +188,7 @@ let getppidDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "getppid"
           Parameters =
-            [||]
+            []
           ReturnType = Integer (Signed, 32) // width declared: __pid_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -205,7 +205,7 @@ let getuidDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "getuid"
           Parameters =
-            [||]
+            []
           ReturnType = Integer (Unsigned, 32) // width declared: __uid_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -222,7 +222,7 @@ let getgidDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "getgid"
           Parameters =
-            [||]
+            []
           ReturnType = Integer (Unsigned, 32) // width declared: __gid_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -239,7 +239,7 @@ let forkDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "fork"
           Parameters =
-            [||]
+            []
           ReturnType = Integer (Signed, 32) // width declared: __pid_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -256,7 +256,7 @@ let abortDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "abort"
           Parameters =
-            [||]
+            []
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -274,9 +274,9 @@ let atexitNativeDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "atexit"
           Parameters =
-            [|
+            [
               { Name = "func"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -296,9 +296,9 @@ let exitDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "exit"
           Parameters =
-            [|
+            [
               { Name = "status"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -316,9 +316,9 @@ let getenvDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "getenv"
           Parameters =
-            [|
+            [
               { Name = "name"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -335,11 +335,11 @@ let setenvDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "setenv"
           Parameters =
-            [|
+            [
               { Name = "name"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "value"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "replace"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -356,9 +356,9 @@ let unsetenvDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "unsetenv"
           Parameters =
-            [|
+            [
               { Name = "name"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }

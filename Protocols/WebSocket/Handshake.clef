@@ -73,7 +73,7 @@ module SHA1 =
 
     /// Compute SHA-1 hash of byte array, returns 20-byte hash
     let hash (data: byte[]) : byte[] =
-        let h = [| h0Init; h1Init; h2Init; h3Init; h4Init |]
+        let h = [ h0Init; h1Init; h2Init; h3Init; h4Init ]
         let dataLen = data.Length
 
         // Pad message: append 1 bit, zeros, then 64-bit length (big-endian)
@@ -177,7 +177,7 @@ module Handshake =
     /// Returns None if not found or invalid
     let parseWebSocketKey (request: string) : string option =
         // Simple line-by-line parsing
-        let lines = request.Split([| "\r\n"; "\n" |], System.StringSplitOptions.RemoveEmptyEntries)
+        let lines = request.Split([ "\r\n"; "\n" ], System.StringSplitOptions.RemoveEmptyEntries)
         lines
         |> Array.tryFind (fun line ->
             line.StartsWith("Sec-WebSocket-Key:", System.StringComparison.OrdinalIgnoreCase))

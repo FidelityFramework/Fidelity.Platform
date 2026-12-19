@@ -140,16 +140,16 @@ module Description =
     // -----------------------------------------------------------------------
 
     /// Pads with no reset-time role and no on-board function. Safe to claim.
-    let freePads = [| 8; 13; 14; 15; 16; 17; 18; 21; 38; 47; 48 |]
+    let freePads = [ 8; 13; 14; 15; 16; 17; 18; 21; 38; 47; 48 ]
 
     /// Free only because this is an -N8 module with no PSRAM. On an octal-PSRAM
     /// part these same pins carry SPIIO6/SPIIO7/SPIDQS and cannot be used.
-    let padsFreeOnlyWithoutPsram = [| 35; 36; 37 |]
+    let padsFreeOnlyWithoutPsram = [ 35; 36; 37 ]
 
     /// The complete JTAG TAP, on adjacent pads: MTCK, MTDO, MTDI, MTMS.
     /// With no eFuse burned the default JTAG source is the USB Serial/JTAG
     /// controller, so these pads are needed only for an external probe.
-    let jtagPads = [| 39; 40; 41; 42 |]
+    let jtagPads = [ 39; 40; 41; 42 ]
     let jtagTckPin = 39
     let jtagTdoPin = 40
     let jtagTdiPin = 41
@@ -159,7 +159,7 @@ module Description =
     /// Strapping pins that reach a pad. Their level is latched at every reset,
     /// so anything attached to them is a boot-time input whether or not the
     /// application treats it as one.
-    let strappingPads = [| 3; 45; 46 |]
+    let strappingPads = [ 3; 45; 46 ]
 
     /// GPIO45 selects the VDD_SPI rail voltage at reset, and VDD_SPI powers
     /// the module's flash die. Its internal weak pull-down is what selects
@@ -189,7 +189,7 @@ module Description =
     // the LED data line can emit a spurious WS2812 symbol, so the LEDs need an
     // explicit clear rather than an assumption that they start dark.
     // -----------------------------------------------------------------------
-    let powerUpGlitchPins = [| 1; 2; 3; 4; 5; 6; 7; 8; 9; 10; 11; 12; 13; 14; 17; 18; 19 |]
+    let powerUpGlitchPins = [ 1; 2; 3; 4; 5; 6; 7; 8; 9; 10; 11; 12; 13; 14; 17; 18; 19 ]
     let powerUpGlitchMicroseconds = 60
 
     /// Drive the backlight low before anything else, then raise it once the

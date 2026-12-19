@@ -5,15 +5,15 @@ module Profile =
     let linux: AdmissionProfile = {
         Id = "linux-xdp-unresolved"
         Host = Fidelity.Platform.Environments.Linux.EBPF.Contract.description
-        Facts = [||]; Digest = None
+        Facts = []; Digest = None
     }
     let windows: AdmissionProfile = {
         Id = "windows-xdp-unresolved"
         Host = Fidelity.Platform.Environments.Windows.EBPF.Contract.description
-        Facts = [||]; Digest = None
+        Facts = []; Digest = None
     }
     let macos: AdmissionProfile = {
         Id = "macos-capture-unresolved"
         Host = Fidelity.Platform.Environments.macOS.BPF.Contract.description
-        Facts = [||]; Digest = None
+        Facts = []; Digest = None
     }

@@ -87,12 +87,12 @@ let description: PlatformDescription = {
     Substrate = "CPU"
     Core = Some core
     ProgramLifetime = Some { Immutable = "rodata"; Mutable = Some "data" }
-    Spaces = [| text; rodata; data; bss; stack; arena; region; heap; hostShared; deviceUnified; fileMapped |]
-    Surfaces = [| syscalls |]
-    Buffers = [| consoleReadln; consoleWrite; sharedTensorTileHost; sharedTensorTileDevice; sharedTensorTileFile |]
-    Transports = [| websocket; wayland; posixSharedMemory; posixSharedMemoryDevice; posixSharedMemoryFile |]
+    Spaces = [ text; rodata; data; bss; stack; arena; region; heap; hostShared; deviceUnified; fileMapped ]
+    Surfaces = [ syscalls ]
+    Buffers = [ consoleReadln; consoleWrite; sharedTensorTileHost; sharedTensorTileDevice; sharedTensorTileFile ]
+    Transports = [ websocket; wayland; posixSharedMemory; posixSharedMemoryDevice; posixSharedMemoryFile ]
     Lifecycle = lifecycle
-    Notes = [|
+    Notes = [
         "syscall numbers: arch/x86/entry/syscalls/syscall_64.tbl"
         "stack: RLIMIT_STACK default soft limit 8 MiB (setrlimit(2)); 16-byte alignment, System V AMD64 ABI 3.2.2"
         "arena: BAREWire docs/Arena_Design.md, the caller-provided 4096-byte scope arena"
@@ -101,6 +101,6 @@ let description: PlatformDescription = {
         "section budgets: one page each except 64 KiB rodata; HelloProof sizes confirmed with readelf -SW"
         "websocket unit: WebSocket/Server.clef MaxFrameSize"
         "shared buffers: POSIX mmap/munmap/msync/shm_open zero-copy regions in HostShared, DeviceUnified, and FileMapped (Farscape #122, #123)"
-    |]
-    Limits = [||]
+    ]
+    Limits = []
 }

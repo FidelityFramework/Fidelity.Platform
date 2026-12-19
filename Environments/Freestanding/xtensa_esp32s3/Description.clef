@@ -65,10 +65,10 @@ module Description =
         // fork.
         Triple = "xtensa-esp-elf"
         CpuModel = "esp32s3"
-        Widths = [| pointerWidth; { Name = "Register"; Bits = 32 } |]
-        Representations = [| repInt8; repInt16; repInt32; repInt64
+        Widths = [ pointerWidth; { Name = "Register"; Bits = 32 } ]
+        Representations = [ repInt8; repInt16; repInt32; repInt64
                              repUInt8; repUInt16; repUInt32; repUInt64
-                             repIeee32; repIeee64 |]
+                             repIeee32; repIeee64 ]
     }
 
     // -----------------------------------------------------------------------

@@ -51,10 +51,10 @@ module Description =
     // Natural vector storage is U32[112]; placement requires 512 alignment.
     let vectorLayout: StructDescriptor = {
         Name = "ArmV8MVectors"
-        Layout = { Size = 448; Alignment = 4; Fields = [|
+        Layout = { Size = 448; Alignment = 4; Fields = [
             { Name = "entries"; Offset = 0; Repr = Repr.U32; Count = 112
-              Access = AccessKind.ReadOnly; BitFields = [||]; Documentation = Some "16 core + 96 ICU entries" }
-        |] }
+              Access = AccessKind.ReadOnly; BitFields = []; Documentation = Some "16 core + 96 ICU entries" }
+        ] }
         Documentation = Some "Renesas HW 13.3; Arm VTOR placement alignment is a separate requirement."
     }
 

@@ -1,0 +1,38 @@
+module Fidelity.Platform.Environments.Browser.Wasm32
+
+open Fidelity.Platform.AbstractMachines.WebAssembly.Machine
+
+// LLVM WebAssembly target, freestanding browser embedding. Export the
+// module's own linear memory. Shared memory would require a different ABI.
+type WasmBrowserAbi = {
+    Triple: string
+    Layout: string
+    MemoryExport: string
+    WordBits: int
+    SharedMemory: bool
+}
+
+let wasmBrowser () : WasmBrowserAbi =
+    let machine = wasm32Machine ()
+    { Triple = "wasm32-unknown-unknown"
+      Layout = "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-i128:128-n32:64-S128-ni:1:10:20"
+      MemoryExport = "memory"
+      WordBits = machine.AddressBits
+      SharedMemory = false }
+
+let wasmTriple () : string = (wasmBrowser ()).Triple
+let wasmLayout () : string = (wasmBrowser ()).Layout
+let wasmMemory () : string = (wasmBrowser ()).MemoryExport
+let wasmWidth () : int = (wasmBrowser ()).WordBits
+let wasmSimdBits (enabled: bool) : int = simd128Bits enabled
+
+
+let wasmAccepts (width: int) (triple: string) (layout: string) (memory: string) : bool =
+    let machine = wasm32Machine ()
+    let abi = wasmBrowser ()
+    wasm32Valid machine && width = machine.AddressBits && width = abi.WordBits &&
+    not abi.SharedMemory && triple = abi.Triple &&
+    layout = abi.Layout && memory = abi.MemoryExport
+
+let wasmReady () : bool =
+    wasmAccepts (wasmWidth ()) (wasmTriple ()) (wasmLayout ()) (wasmMemory ())

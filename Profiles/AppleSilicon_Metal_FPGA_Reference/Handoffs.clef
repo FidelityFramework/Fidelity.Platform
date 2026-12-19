@@ -10,11 +10,11 @@ module Handoffs =
         Space = "metal-shared-allocation-pending"; Lifetime = "request"; Access = "rw"; Slot = 0
     }
     let shared: Transport = {
-        Name = "cpu-gpu"; Kind = "shared-memory"; Endpoints = [| "cpu"; "metal-gpu" |]
+        Name = "cpu-gpu"; Kind = "shared-memory"; Endpoints = [ "cpu"; "metal-gpu" ]
         RateHz = 0L; MaxUnit = 0L; Ordered = false; Schema = payload.Schema; Since = ""; Until = ""
     }
     let ethernet: Transport = {
-        Name = "host-fpga"; Kind = "ethernet"; Endpoints = [| "host-bpf"; "fpga-mac" |]
+        Name = "host-fpga"; Kind = "ethernet"; Endpoints = [ "host-bpf"; "fpga-mac" ]
         RateHz = 0L; MaxUnit = 0L; Ordered = false; Schema = payload.Schema; Since = ""; Until = ""
     }
     let cpuToGpu: Handoff = {
@@ -31,9 +31,9 @@ module Handoffs =
         ProducerCompletion = "gpu-completion-before-host-transmit"
         ConsumerRelease = "protocol-acknowledgment-before-request-buffer-reuse"
     }
-    let requiredFacts = [|
+    let requiredFacts = [
         "exact-mac-and-metal-device"; "macos-build-and-abi"; "fpga-product-and-image"
         "ethernet-interface-and-driver"; "wire-schema-and-byte-order"; "frame-budget-and-vlan-policy"
         "capture-length-and-truncation-policy"; "buffer-allocation-and-alignment"
         "completion-and-release-implementation"; "loss-duplicate-reorder-timeout-policy"
-    |]
+    ]

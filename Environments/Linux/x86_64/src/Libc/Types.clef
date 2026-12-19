@@ -70,13 +70,13 @@ module flock =
                 { Size = 32
                   Alignment = 8
                   Fields =
-                    [|
-                      { Name = "l_type"; Offset = 0; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: short under LP64" }
-                      { Name = "l_whence"; Offset = 2; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: short under LP64" }
-                      { Name = "l_start"; Offset = 8; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __off_t under LP64" }
-                      { Name = "l_len"; Offset = 16; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __off_t under LP64" }
-                      { Name = "l_pid"; Offset = 24; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __pid_t under LP64" }
-                    |] }
+                    [
+                      { Name = "l_type"; Offset = 0; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: short under LP64" }
+                      { Name = "l_whence"; Offset = 2; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: short under LP64" }
+                      { Name = "l_start"; Offset = 8; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: __off_t under LP64" }
+                      { Name = "l_len"; Offset = 16; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: __off_t under LP64" }
+                      { Name = "l_pid"; Offset = 24; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: __pid_t under LP64" }
+                    ] }
               MayAlias = false
               FlexibleArray = None
               Documentation = None }
@@ -102,10 +102,10 @@ module timespec =
                 { Size = 16
                   Alignment = 8
                   Fields =
-                    [|
-                      { Name = "tv_sec"; Offset = 0; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __time_t under LP64" }
-                      { Name = "tv_nsec"; Offset = 8; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: long under LP64" }
-                    |] }
+                    [
+                      { Name = "tv_sec"; Offset = 0; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: __time_t under LP64" }
+                      { Name = "tv_nsec"; Offset = 8; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: long under LP64" }
+                    ] }
               MayAlias = false
               FlexibleArray = None
               Documentation = None }
@@ -157,23 +157,23 @@ module stat =
                 { Size = 144
                   Alignment = 8
                   Fields =
-                    [|
-                      { Name = "st_dev"; Offset = 0; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __dev_t under LP64" }
-                      { Name = "st_ino"; Offset = 8; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __ino_t under LP64" }
-                      { Name = "st_nlink"; Offset = 16; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __nlink_t under LP64" }
-                      { Name = "st_mode"; Offset = 24; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __mode_t under LP64" }
-                      { Name = "st_uid"; Offset = 28; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __uid_t under LP64" }
-                      { Name = "st_gid"; Offset = 32; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __gid_t under LP64" }
-                      { Name = "__pad0"; Offset = 36; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
-                      { Name = "st_rdev"; Offset = 40; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __dev_t under LP64" }
-                      { Name = "st_size"; Offset = 48; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __off_t under LP64" }
-                      { Name = "st_blksize"; Offset = 56; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __blksize_t under LP64" }
-                      { Name = "st_blocks"; Offset = 64; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: __blkcnt_t under LP64" }
-                      { Name = "st_atim"; Offset = 72; Repr = Repr.U8; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; nested struct timespec by value, as bytes; see timespec.Descriptor" }
-                      { Name = "st_mtim"; Offset = 88; Repr = Repr.U8; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; nested struct timespec by value, as bytes; see timespec.Descriptor" }
-                      { Name = "st_ctim"; Offset = 104; Repr = Repr.U8; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; nested struct timespec by value, as bytes; see timespec.Descriptor" }
-                      { Name = "__glibc_reserved"; Offset = 120; Repr = Repr.I64; Count = 3; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: long under LP64" }
-                    |] }
+                    [
+                      { Name = "st_dev"; Offset = 0; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: __dev_t under LP64" }
+                      { Name = "st_ino"; Offset = 8; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: __ino_t under LP64" }
+                      { Name = "st_nlink"; Offset = 16; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: __nlink_t under LP64" }
+                      { Name = "st_mode"; Offset = 24; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: __mode_t under LP64" }
+                      { Name = "st_uid"; Offset = 28; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: __uid_t under LP64" }
+                      { Name = "st_gid"; Offset = 32; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: __gid_t under LP64" }
+                      { Name = "__pad0"; Offset = 36; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: int under LP64" }
+                      { Name = "st_rdev"; Offset = 40; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: __dev_t under LP64" }
+                      { Name = "st_size"; Offset = 48; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: __off_t under LP64" }
+                      { Name = "st_blksize"; Offset = 56; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: __blksize_t under LP64" }
+                      { Name = "st_blocks"; Offset = 64; Repr = Repr.I64; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: __blkcnt_t under LP64" }
+                      { Name = "st_atim"; Offset = 72; Repr = Repr.U8; Count = 16; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; nested struct timespec by value, as bytes; see timespec.Descriptor" }
+                      { Name = "st_mtim"; Offset = 88; Repr = Repr.U8; Count = 16; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; nested struct timespec by value, as bytes; see timespec.Descriptor" }
+                      { Name = "st_ctim"; Offset = 104; Repr = Repr.U8; Count = 16; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; nested struct timespec by value, as bytes; see timespec.Descriptor" }
+                      { Name = "__glibc_reserved"; Offset = 120; Repr = Repr.I64; Count = 3; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: long under LP64" }
+                    ] }
               MayAlias = false
               FlexibleArray = None
               Documentation = None }
@@ -199,10 +199,10 @@ module iovec =
                 { Size = 16
                   Alignment = 8
                   Fields =
-                    [|
-                      { Name = "iov_base"; Offset = 0; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: void * under LP64" }
-                      { Name = "iov_len"; Offset = 8; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: size_t under LP64" }
-                    |] }
+                    [
+                      { Name = "iov_base"; Offset = 0; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: void * under LP64" }
+                      { Name = "iov_len"; Offset = 8; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: size_t under LP64" }
+                    ] }
               MayAlias = false
               FlexibleArray = None
               Documentation = None }
@@ -229,10 +229,10 @@ module sockaddr =
                 { Size = 16
                   Alignment = 2
                   Fields =
-                    [|
-                      { Name = "sa_family"; Offset = 0; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
-                      { Name = "sa_data"; Offset = 2; Repr = Repr.I8; Count = 14; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: char under LP64" }
-                    |] }
+                    [
+                      { Name = "sa_family"; Offset = 0; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
+                      { Name = "sa_data"; Offset = 2; Repr = Repr.I8; Count = 14; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: char under LP64" }
+                    ] }
               MayAlias = true
               FlexibleArray = None
               Documentation = Some "MayAliasAttr: no layout effect, confirmed by clang measuring this record and its copy without the attribute, in the same unit, at the same size, alignment and field offsets; aliasing: may_alias (clang MayAliasAttr); access through this type is exempt from type-based alias analysis and may alias an object of any type, so Layer 2 may reinterpret another record's storage through it." }
@@ -268,15 +268,15 @@ module msghdr =
                 { Size = 56
                   Alignment = 8
                   Fields =
-                    [|
-                      { Name = "msg_name"; Offset = 0; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: void * under LP64" }
-                      { Name = "msg_namelen"; Offset = 8; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: socklen_t under LP64" }
-                      { Name = "msg_iov"; Offset = 16; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: struct iovec * under LP64" }
-                      { Name = "msg_iovlen"; Offset = 24; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: size_t under LP64" }
-                      { Name = "msg_control"; Offset = 32; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: void * under LP64" }
-                      { Name = "msg_controllen"; Offset = 40; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: size_t under LP64" }
-                      { Name = "msg_flags"; Offset = 48; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
-                    |] }
+                    [
+                      { Name = "msg_name"; Offset = 0; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: void * under LP64" }
+                      { Name = "msg_namelen"; Offset = 8; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: socklen_t under LP64" }
+                      { Name = "msg_iov"; Offset = 16; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: struct iovec * under LP64" }
+                      { Name = "msg_iovlen"; Offset = 24; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: size_t under LP64" }
+                      { Name = "msg_control"; Offset = 32; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: void * under LP64" }
+                      { Name = "msg_controllen"; Offset = 40; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: size_t under LP64" }
+                      { Name = "msg_flags"; Offset = 48; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: int under LP64" }
+                    ] }
               MayAlias = false
               FlexibleArray = None
               Documentation = None }
@@ -306,11 +306,11 @@ module cmsghdr =
                 { Size = 16
                   Alignment = 8
                   Fields =
-                    [|
-                      { Name = "cmsg_len"; Offset = 0; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: size_t under LP64" }
-                      { Name = "cmsg_level"; Offset = 8; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
-                      { Name = "cmsg_type"; Offset = 12; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
-                    |] }
+                    [
+                      { Name = "cmsg_len"; Offset = 0; Repr = Repr.U64; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: size_t under LP64" }
+                      { Name = "cmsg_level"; Offset = 8; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: int under LP64" }
+                      { Name = "cmsg_type"; Offset = 12; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: int under LP64" }
+                    ] }
               MayAlias = false
               FlexibleArray = Some ({ Name = "__cmsg_data"; Offset = 16; Repr = Repr.U8; Access = AccessKind.ReadWrite; CountField = "cmsg_len"; CountRule = CountRule.RecordBytes; Documentation = Some "offset measured; repr declared: unsigned char under LP64; flexible array member, count from 'cmsg_len' (record bytes through the array's last element), declared by options.flexible_arrays: glibc bits/socket.h:285 cmsg_len: Length of data in cmsg_data plus length of cmsghdr structure; bits/socket.h:311 CMSG_LEN(len) = CMSG_ALIGN (sizeof (struct cmsghdr)) + (len)" })
               Documentation = None }
@@ -336,10 +336,10 @@ module linger =
                 { Size = 8
                   Alignment = 4
                   Fields =
-                    [|
-                      { Name = "l_onoff"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
-                      { Name = "l_linger"; Offset = 4; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
-                    |] }
+                    [
+                      { Name = "l_onoff"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: int under LP64" }
+                      { Name = "l_linger"; Offset = 4; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: int under LP64" }
+                    ] }
               MayAlias = false
               FlexibleArray = None
               Documentation = None }
@@ -367,10 +367,10 @@ module sockaddr_un =
                 { Size = 110
                   Alignment = 2
                   Fields =
-                    [|
-                      { Name = "sun_family"; Offset = 0; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
-                      { Name = "sun_path"; Offset = 2; Repr = Repr.I8; Count = 108; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: char under LP64" }
-                    |] }
+                    [
+                      { Name = "sun_family"; Offset = 0; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
+                      { Name = "sun_path"; Offset = 2; Repr = Repr.I8; Count = 108; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: char under LP64" }
+                    ] }
               MayAlias = true
               FlexibleArray = None
               Documentation = Some "MayAliasAttr: no layout effect, confirmed by clang measuring this record and its copy without the attribute, in the same unit, at the same size, alignment and field offsets; aliasing: may_alias (clang MayAliasAttr); access through this type is exempt from type-based alias analysis and may alias an object of any type, so Layer 2 may reinterpret another record's storage through it. Structure describing the address of an AF_LOCAL (aka AF_UNIX) socket." }
@@ -402,12 +402,12 @@ module sockaddr_in =
                 { Size = 16
                   Alignment = 4
                   Fields =
-                    [|
-                      { Name = "sin_family"; Offset = 0; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
-                      { Name = "sin_port"; Offset = 2; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
-                      { Name = "sin_addr"; Offset = 4; Repr = Repr.U8; Count = 4; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; nested struct in_addr by value, as bytes; see in_addr.Descriptor" }
-                      { Name = "sin_zero"; Offset = 8; Repr = Repr.U8; Count = 8; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned char under LP64" }
-                    |] }
+                    [
+                      { Name = "sin_family"; Offset = 0; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
+                      { Name = "sin_port"; Offset = 2; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
+                      { Name = "sin_addr"; Offset = 4; Repr = Repr.U8; Count = 4; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; nested struct in_addr by value, as bytes; see in_addr.Descriptor" }
+                      { Name = "sin_zero"; Offset = 8; Repr = Repr.U8; Count = 8; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: unsigned char under LP64" }
+                    ] }
               MayAlias = true
               FlexibleArray = None
               Documentation = Some "MayAliasAttr: no layout effect, confirmed by clang measuring this record and its copy without the attribute, in the same unit, at the same size, alignment and field offsets; aliasing: may_alias (clang MayAliasAttr); access through this type is exempt from type-based alias analysis and may alias an object of any type, so Layer 2 may reinterpret another record's storage through it. Structure describing an Internet socket address." }
@@ -441,13 +441,13 @@ module sockaddr_in6 =
                 { Size = 28
                   Alignment = 4
                   Fields =
-                    [|
-                      { Name = "sin6_family"; Offset = 0; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
-                      { Name = "sin6_port"; Offset = 2; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
-                      { Name = "sin6_flowinfo"; Offset = 4; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: uint32_t under LP64" }
-                      { Name = "sin6_addr"; Offset = 8; Repr = Repr.U8; Count = 16; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; nested struct in6_addr by value, as bytes; see in6_addr.Descriptor" }
-                      { Name = "sin6_scope_id"; Offset = 24; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: uint32_t under LP64" }
-                    |] }
+                    [
+                      { Name = "sin6_family"; Offset = 0; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
+                      { Name = "sin6_port"; Offset = 2; Repr = Repr.U16; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: unsigned short under LP64" }
+                      { Name = "sin6_flowinfo"; Offset = 4; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: uint32_t under LP64" }
+                      { Name = "sin6_addr"; Offset = 8; Repr = Repr.U8; Count = 16; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; nested struct in6_addr by value, as bytes; see in6_addr.Descriptor" }
+                      { Name = "sin6_scope_id"; Offset = 24; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: uint32_t under LP64" }
+                    ] }
               MayAlias = true
               FlexibleArray = None
               Documentation = Some "MayAliasAttr: no layout effect, confirmed by clang measuring this record and its copy without the attribute, in the same unit, at the same size, alignment and field offsets; aliasing: may_alias (clang MayAliasAttr); access through this type is exempt from type-based alias analysis and may alias an object of any type, so Layer 2 may reinterpret another record's storage through it. Ditto, for IPv6." }
@@ -486,16 +486,16 @@ module addrinfo =
                 { Size = 48
                   Alignment = 8
                   Fields =
-                    [|
-                      { Name = "ai_flags"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
-                      { Name = "ai_family"; Offset = 4; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
-                      { Name = "ai_socktype"; Offset = 8; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
-                      { Name = "ai_protocol"; Offset = 12; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
-                      { Name = "ai_addrlen"; Offset = 16; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: socklen_t under LP64" }
-                      { Name = "ai_addr"; Offset = 24; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: struct sockaddr * under LP64" }
-                      { Name = "ai_canonname"; Offset = 32; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: char * under LP64" }
-                      { Name = "ai_next"; Offset = 40; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: struct addrinfo * under LP64" }
-                    |] }
+                    [
+                      { Name = "ai_flags"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: int under LP64" }
+                      { Name = "ai_family"; Offset = 4; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: int under LP64" }
+                      { Name = "ai_socktype"; Offset = 8; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: int under LP64" }
+                      { Name = "ai_protocol"; Offset = 12; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: int under LP64" }
+                      { Name = "ai_addrlen"; Offset = 16; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: socklen_t under LP64" }
+                      { Name = "ai_addr"; Offset = 24; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: struct sockaddr * under LP64" }
+                      { Name = "ai_canonname"; Offset = 32; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: char * under LP64" }
+                      { Name = "ai_next"; Offset = 40; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: struct addrinfo * under LP64" }
+                    ] }
               MayAlias = false
               FlexibleArray = None
               Documentation = Some "Structure to contain information about address of a service provider." }
@@ -523,11 +523,11 @@ module pollfd =
                 { Size = 8
                   Alignment = 4
                   Fields =
-                    [|
-                      { Name = "fd"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: int under LP64" }
-                      { Name = "events"; Offset = 4; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: short under LP64" }
-                      { Name = "revents"; Offset = 6; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: short under LP64" }
-                    |] }
+                    [
+                      { Name = "fd"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: int under LP64" }
+                      { Name = "events"; Offset = 4; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: short under LP64" }
+                      { Name = "revents"; Offset = 6; Repr = Repr.I16; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: short under LP64" }
+                    ] }
               MayAlias = false
               FlexibleArray = None
               Documentation = None }

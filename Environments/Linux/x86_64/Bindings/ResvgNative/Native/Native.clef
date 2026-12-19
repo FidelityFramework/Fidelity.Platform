@@ -16,7 +16,7 @@ let resvg_options_createDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "resvg_options_create"
           Parameters =
-            [||]
+            []
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -33,10 +33,10 @@ let resvg_options_set_stylesheetDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "resvg_options_set_stylesheet"
           Parameters =
-            [|
+            [
               { Name = "opt"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "content"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Borrowed }
@@ -53,9 +53,9 @@ let resvg_options_load_system_fontsDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "resvg_options_load_system_fonts"
           Parameters =
-            [|
+            [
               { Name = "opt"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Borrowed }
@@ -72,9 +72,9 @@ let resvg_options_destroyDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "resvg_options_destroy"
           Parameters =
-            [|
+            [
               { Name = "opt"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
@@ -91,11 +91,11 @@ let resvg_parse_tree_from_fileDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "resvg_parse_tree_from_file"
           Parameters =
-            [|
+            [
               { Name = "file_path"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "opt"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "tree"; Type = Pointer 64; PassBy = Reference } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int32_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Borrowed }
@@ -112,9 +112,9 @@ let resvg_tree_destroyDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "resvg_tree_destroy"
           Parameters =
-            [|
+            [
               { Name = "tree"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
@@ -131,13 +131,13 @@ let resvg_renderDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "resvg_render"
           Parameters =
-            [|
+            [
               { Name = "tree"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "transform"; Type = Named "resvg_transform"; PassBy = Value } // width unknown: no representation for resvg_transform
               { Name = "width"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: uint32_t under LP64
               { Name = "height"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: uint32_t under LP64
               { Name = "pixmap"; Type = Integer (Unsigned, 8); PassBy = Reference } // width declared: uint8_t under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Borrowed }

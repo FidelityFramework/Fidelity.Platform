@@ -16,7 +16,7 @@ type PackagePin = {
 
 module PackagePins =
     let source = "DS-1.50 Table 1.16, LQFP176 column"
-    let pins: PackagePin array = [|
+    let pins: PackagePin array = [
         { Number = 1; Port = "P400"; System = ""; ExternalBus = ""; Interrupt = "IRQ0"; Serial = "SCK4/SCK7/SCL0_A/AUDIO_CLK/ET0_WOL/ET0_WOL"; Timer = "GTIOC6A/AGTIO1"; Analog = "ADTRG1"; Touch = "" }
         { Number = 2; Port = "P401"; System = ""; ExternalBus = ""; Interrupt = "IRQ5-DS"; Serial = "CTS4_RTS4/TXD7/SDA0_A/CTX0/ET0_MDC/ET0_MDC"; Timer = "GTETRGA/GTIOC6B"; Analog = ""; Touch = "" }
         { Number = 3; Port = "P402"; System = "CACREF"; ExternalBus = ""; Interrupt = "IRQ4-DS"; Serial = "CTS4/RXD7/CRX0/AUDIO_CLK/ET0_MDIO/ET0_MDIO"; Timer = "AGTIO0/AGTIO1/AGTIO2/AGTIO3/RTCIC0"; Analog = ""; Touch = "" }
@@ -193,5 +193,5 @@ module PackagePins =
         { Number = 174; Port = "P513"; System = ""; ExternalBus = ""; Interrupt = ""; Serial = "RXD5_B"; Timer = ""; Analog = ""; Touch = "" }
         { Number = 175; Port = "P512"; System = ""; ExternalBus = ""; Interrupt = "IRQ14"; Serial = "TXD4/SCL1_A/CTX1"; Timer = "GTIOC0A"; Analog = ""; Touch = "" }
         { Number = 176; Port = "P511"; System = ""; ExternalBus = ""; Interrupt = "IRQ15"; Serial = "RXD4/SDA1_A/CRX1"; Timer = "GTIOC0B"; Analog = ""; Touch = "" }
-    |]
+    ]
 

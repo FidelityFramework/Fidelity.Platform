@@ -16,10 +16,10 @@ let pthread_cond_initDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_cond_init"
           Parameters =
-            [|
+            [
               { Name = "cond"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "cond_attr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -36,9 +36,9 @@ let pthread_cond_destroyDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_cond_destroy"
           Parameters =
-            [|
+            [
               { Name = "cond"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -55,9 +55,9 @@ let pthread_cond_signalDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_cond_signal"
           Parameters =
-            [|
+            [
               { Name = "cond"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -74,9 +74,9 @@ let pthread_cond_broadcastDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_cond_broadcast"
           Parameters =
-            [|
+            [
               { Name = "cond"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -93,10 +93,10 @@ let pthread_cond_waitDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "pthread_cond_wait"
           Parameters =
-            [|
+            [
               { Name = "cond"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "mutex"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }

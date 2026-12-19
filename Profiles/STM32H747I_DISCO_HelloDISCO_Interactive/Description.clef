@@ -23,21 +23,21 @@ module Description =
         DisplayName = "STM32H747I-DISCO HelloDISCO interactive banner"
         Substrate = "mcu"; Core = Some Execution.core
         ProgramLifetime = Some { Immutable = "flash-bank1"; Mutable = Some "axi-sram" }
-        Spaces = [| Part.flashBank1; Part.axiSram; Part.rcc; Part.gpioi; Part.gpiok
-                    Display.gpiog; Display.gpioj; Display.dsi; Display.ltdc; Core.ppb |]
-        Surfaces = [||]; Buffers = [||]; Transports = [||]
+        Spaces = [ Part.flashBank1; Part.axiSram; Part.rcc; Part.gpioi; Part.gpiok
+                    Display.gpiog; Display.gpioj; Display.dsi; Display.ltdc; Core.ppb ]
+        Surfaces = []; Buffers = []; Transports = []
         Lifecycle = {
-            Clocks = [| { Name = "reset-HSI"; FrequencyHz = Part.resetSysclkHz } |]
-            Resets = [| { Name = "NRST"; External = true; ActiveHigh = false } |]
+            Clocks = [ { Name = "reset-HSI"; FrequencyHz = Part.resetSysclkHz } ]
+            Resets = [ { Name = "NRST"; External = true; ActiveHigh = false } ]
             Entry = "Reset_Handler"; Teardown = "Fault_Handler"
             Persistence = Persistence.Volatile
         }
-        Notes = [|
+        Notes = [
             "One immutable L8 banner in AXI SRAM; LTDC CLUT updates occur only while the layer is disabled, with vertical-blank reloads."
             "Requires hardware reset, M7 boot ownership, HSI64 and disabled caches. Display PLLs do not change the CPU clock or core power supply."
             "Foreground owns joystick, LED model and palette transactions; SysTick only increments an assembly-owned 16-bit nominal millisecond counter."
             "Fixed assembly adapters bound ROM reads and framebuffer stores. Evidence covers the selected image; general DMA/cache and whole-program proofs remain separate."
             "No touch, audio, SDRAM or general reactive runtime. Future driver APIs remain documentary until Clef language readiness."
-        |]
-        Limits = [| { Name = "external-vectors"; Value = Part.externalVectors } |]
+        ]
+        Limits = [ { Name = "external-vectors"; Value = Part.externalVectors } ]
     }

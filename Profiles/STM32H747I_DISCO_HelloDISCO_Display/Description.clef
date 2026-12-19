@@ -23,20 +23,20 @@ module Description =
         DisplayName = "STM32H747I-DISCO HelloDISCO static logo"
         Substrate = "mcu"; Core = Some Execution.core
         ProgramLifetime = Some { Immutable = "flash-bank1"; Mutable = Some "axi-sram" }
-        Spaces = [| Part.flashBank1; Part.axiSram; Part.rcc
-                    Display.gpiog; Display.gpioj; Display.dsi; Display.ltdc; Core.ppb |]
-        Surfaces = [||]; Buffers = [||]; Transports = [||]
+        Spaces = [ Part.flashBank1; Part.axiSram; Part.rcc
+                    Display.gpiog; Display.gpioj; Display.dsi; Display.ltdc; Core.ppb ]
+        Surfaces = []; Buffers = []; Transports = []
         Lifecycle = {
-            Clocks = [| { Name = "reset-HSI"; FrequencyHz = Part.resetSysclkHz } |]
-            Resets = [| { Name = "NRST"; External = true; ActiveHigh = false } |]
+            Clocks = [ { Name = "reset-HSI"; FrequencyHz = Part.resetSysclkHz } ]
+            Resets = [ { Name = "NRST"; External = true; ActiveHigh = false } ]
             Entry = "Reset_Handler"; Teardown = "Fault_Handler"
             Persistence = Persistence.Volatile
         }
-        Notes = [|
+        Notes = [
             "Separate experimental selection: one packed RGB565 layer in AXI SRAM; rendered once before scanout starts, never modified after publication."
             "Requires hardware reset, M7 boot ownership, HSI64 and disabled caches. Enables HSE, DSI PLL and PLL3 without changing the CPU clock or core power supply."
             "Assembly storage adapter bounds every halfword store. Image/link checks establish placement; physical LCD operation and general DMA/cache proofs remain separate."
             "No touch, audio, SDRAM, animation or general reactive runtime. The existing DTCM LED/joystick selection remains independent."
-        |]
-        Limits = [| { Name = "external-vectors"; Value = Part.externalVectors } |]
+        ]
+        Limits = [ { Name = "external-vectors"; Value = Part.externalVectors } ]
     }

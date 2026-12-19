@@ -8,7 +8,7 @@ open Fidelity.Wayland.Bridge
 
 [<FidelityExtern("wayland-client", "wl_proxy_marshal_array_flags")>]
 val private zwp_linux_dmabuf_v1_destroyNative (proxy: CHandle<unit>) (opcode: int) (interfaceType: option<CHandle<unit>>) (version: int) (flags: int) (args: option<CHandle<unit>>) : option<CHandle<unit>>
-let zwp_linux_dmabuf_v1_destroyNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_marshal_array_flags"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "opcode"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "interfaceType"; Type = Pointer 64; PassBy = Value }; { Name = "version"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "args"; Type = Pointer 64; PassBy = Value } |]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = CalleeOwns } @>
+let zwp_linux_dmabuf_v1_destroyNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_marshal_array_flags"; Parameters = [ { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "opcode"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "interfaceType"; Type = Pointer 64; PassBy = Value }; { Name = "version"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "args"; Type = Pointer 64; PassBy = Value } ]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = CalleeOwns } @>
 
 let zwp_linux_dmabuf_v1_destroy (proxy: CHandle<unit>) : unit =
     zwp_linux_dmabuf_v1_destroyNative proxy 0 None (Fidelity.Wayland.Core.wl_proxy_get_version proxy) 1 None |> ignore
@@ -19,17 +19,17 @@ module ZwpLinuxDmabufV1CreateParamsArgs =
     let Alignment = 8
     let Descriptor: StructDescriptor =
         { Name = "ZwpLinuxDmabufV1CreateParamsArgs"
-          Layout = { Size = 8; Alignment = 8; Fields = [|
-              { Name = "ParamsId"; Offset = 0; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "ParamsIdPadding"; Offset = 4; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-          |] }
+          Layout = { Size = 8; Alignment = 8; Fields = [
+              { Name = "ParamsId"; Offset = 0; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "ParamsIdPadding"; Offset = 4; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+          ] }
           MayAlias = false
           FlexibleArray = None
           Documentation = Some "Generated from installed Wayland XML and measured header layouts" }
 
 [<FidelityExtern("wayland-client", "wl_proxy_marshal_array_flags")>]
 val private zwp_linux_dmabuf_v1_create_paramsNative (proxy: CHandle<unit>) (opcode: int) (interfaceType: option<CHandle<unit>>) (version: int) (flags: int) (args: ZwpLinuxDmabufV1CreateParamsArgs) : option<CHandle<unit>>
-let zwp_linux_dmabuf_v1_create_paramsNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_marshal_array_flags"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "opcode"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "interfaceType"; Type = Pointer 64; PassBy = Value }; { Name = "version"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "args"; Type = Named "ZwpLinuxDmabufV1CreateParamsArgs"; PassBy = ReadOnlyReference } |]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = CallerOwns } @>
+let zwp_linux_dmabuf_v1_create_paramsNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_marshal_array_flags"; Parameters = [ { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "opcode"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "interfaceType"; Type = Pointer 64; PassBy = Value }; { Name = "version"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "args"; Type = Named "ZwpLinuxDmabufV1CreateParamsArgs"; PassBy = ReadOnlyReference } ]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = CallerOwns } @>
 
 let zwp_linux_dmabuf_v1_create_params (proxy: CHandle<unit>) : option<CHandle<unit>> =
     let args: ZwpLinuxDmabufV1CreateParamsArgs = { ParamsId = 0; ParamsIdPadding = 0 }
@@ -37,7 +37,7 @@ let zwp_linux_dmabuf_v1_create_params (proxy: CHandle<unit>) : option<CHandle<un
 
 [<FidelityExtern("wayland-client", "wl_proxy_marshal_array_flags")>]
 val private zwp_linux_buffer_params_v1_destroyNative (proxy: CHandle<unit>) (opcode: int) (interfaceType: option<CHandle<unit>>) (version: int) (flags: int) (args: option<CHandle<unit>>) : option<CHandle<unit>>
-let zwp_linux_buffer_params_v1_destroyNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_marshal_array_flags"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "opcode"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "interfaceType"; Type = Pointer 64; PassBy = Value }; { Name = "version"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "args"; Type = Pointer 64; PassBy = Value } |]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = CalleeOwns } @>
+let zwp_linux_buffer_params_v1_destroyNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_marshal_array_flags"; Parameters = [ { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "opcode"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "interfaceType"; Type = Pointer 64; PassBy = Value }; { Name = "version"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "args"; Type = Pointer 64; PassBy = Value } ]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = CalleeOwns } @>
 
 let zwp_linux_buffer_params_v1_destroy (proxy: CHandle<unit>) : unit =
     zwp_linux_buffer_params_v1_destroyNative proxy 0 None (Fidelity.Wayland.Core.wl_proxy_get_version proxy) 1 None |> ignore
@@ -48,27 +48,27 @@ module ZwpLinuxBufferParamsV1AddArgs =
     let Alignment = 8
     let Descriptor: StructDescriptor =
         { Name = "ZwpLinuxBufferParamsV1AddArgs"
-          Layout = { Size = 48; Alignment = 8; Fields = [|
-              { Name = "Fd"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "FdPadding"; Offset = 4; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "PlaneIdx"; Offset = 8; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "PlaneIdxPadding"; Offset = 12; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "Offset"; Offset = 16; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "OffsetPadding"; Offset = 20; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "Stride"; Offset = 24; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "StridePadding"; Offset = 28; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "ModifierHi"; Offset = 32; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "ModifierHiPadding"; Offset = 36; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "ModifierLo"; Offset = 40; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "ModifierLoPadding"; Offset = 44; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-          |] }
+          Layout = { Size = 48; Alignment = 8; Fields = [
+              { Name = "Fd"; Offset = 0; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "FdPadding"; Offset = 4; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "PlaneIdx"; Offset = 8; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "PlaneIdxPadding"; Offset = 12; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "Offset"; Offset = 16; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "OffsetPadding"; Offset = 20; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "Stride"; Offset = 24; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "StridePadding"; Offset = 28; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "ModifierHi"; Offset = 32; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "ModifierHiPadding"; Offset = 36; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "ModifierLo"; Offset = 40; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "ModifierLoPadding"; Offset = 44; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+          ] }
           MayAlias = false
           FlexibleArray = None
           Documentation = Some "Generated from installed Wayland XML and measured header layouts" }
 
 [<FidelityExtern("wayland-client", "wl_proxy_marshal_array_flags")>]
 val private zwp_linux_buffer_params_v1_addNative (proxy: CHandle<unit>) (opcode: int) (interfaceType: option<CHandle<unit>>) (version: int) (flags: int) (args: ZwpLinuxBufferParamsV1AddArgs) : option<CHandle<unit>>
-let zwp_linux_buffer_params_v1_addNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_marshal_array_flags"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "opcode"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "interfaceType"; Type = Pointer 64; PassBy = Value }; { Name = "version"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "args"; Type = Named "ZwpLinuxBufferParamsV1AddArgs"; PassBy = ReadOnlyReference } |]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = Borrowed } @>
+let zwp_linux_buffer_params_v1_addNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_marshal_array_flags"; Parameters = [ { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "opcode"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "interfaceType"; Type = Pointer 64; PassBy = Value }; { Name = "version"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "args"; Type = Named "ZwpLinuxBufferParamsV1AddArgs"; PassBy = ReadOnlyReference } ]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = Borrowed } @>
 
 let zwp_linux_buffer_params_v1_add (proxy: CHandle<unit>) (fd: int) (plane_idx: int) (offset: int) (stride: int) (modifier_hi: int) (modifier_lo: int) : unit =
     let args: ZwpLinuxBufferParamsV1AddArgs = { Fd = fd; FdPadding = 0; PlaneIdx = plane_idx; PlaneIdxPadding = 0; Offset = offset; OffsetPadding = 0; Stride = stride; StridePadding = 0; ModifierHi = modifier_hi; ModifierHiPadding = 0; ModifierLo = modifier_lo; ModifierLoPadding = 0 }
@@ -80,25 +80,25 @@ module ZwpLinuxBufferParamsV1CreateImmedArgs =
     let Alignment = 8
     let Descriptor: StructDescriptor =
         { Name = "ZwpLinuxBufferParamsV1CreateImmedArgs"
-          Layout = { Size = 40; Alignment = 8; Fields = [|
-              { Name = "BufferId"; Offset = 0; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "BufferIdPadding"; Offset = 4; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "Width"; Offset = 8; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "WidthPadding"; Offset = 12; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "Height"; Offset = 16; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "HeightPadding"; Offset = 20; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "Format"; Offset = 24; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "FormatPadding"; Offset = 28; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "Flags"; Offset = 32; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "FlagsPadding"; Offset = 36; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-          |] }
+          Layout = { Size = 40; Alignment = 8; Fields = [
+              { Name = "BufferId"; Offset = 0; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "BufferIdPadding"; Offset = 4; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "Width"; Offset = 8; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "WidthPadding"; Offset = 12; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "Height"; Offset = 16; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "HeightPadding"; Offset = 20; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "Format"; Offset = 24; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "FormatPadding"; Offset = 28; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "Flags"; Offset = 32; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "FlagsPadding"; Offset = 36; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+          ] }
           MayAlias = false
           FlexibleArray = None
           Documentation = Some "Generated from installed Wayland XML and measured header layouts" }
 
 [<FidelityExtern("wayland-client", "wl_proxy_marshal_array_flags")>]
 val private zwp_linux_buffer_params_v1_create_immedNative (proxy: CHandle<unit>) (opcode: int) (interfaceType: option<CHandle<unit>>) (version: int) (flags: int) (args: ZwpLinuxBufferParamsV1CreateImmedArgs) : option<CHandle<unit>>
-let zwp_linux_buffer_params_v1_create_immedNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_marshal_array_flags"; Parameters = [| { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "opcode"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "interfaceType"; Type = Pointer 64; PassBy = Value }; { Name = "version"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "args"; Type = Named "ZwpLinuxBufferParamsV1CreateImmedArgs"; PassBy = ReadOnlyReference } |]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = CallerOwns } @>
+let zwp_linux_buffer_params_v1_create_immedNativeDescriptor: Expr<FunctionDescriptor> = <@ { CName = "wl_proxy_marshal_array_flags"; Parameters = [ { Name = "proxy"; Type = Pointer 64; PassBy = Value }; { Name = "opcode"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "interfaceType"; Type = Pointer 64; PassBy = Value }; { Name = "version"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "flags"; Type = Integer (Unsigned, 32); PassBy = Value }; { Name = "args"; Type = Named "ZwpLinuxBufferParamsV1CreateImmedArgs"; PassBy = ReadOnlyReference } ]; ReturnType = Pointer 64; CallingConvention = CDecl; OwnershipTransfer = CallerOwns } @>
 
 let zwp_linux_buffer_params_v1_create_immed (proxy: CHandle<unit>) (width: int) (height: int) (format: int) (flags: int) : option<CHandle<unit>> =
     let args: ZwpLinuxBufferParamsV1CreateImmedArgs = { BufferId = 0; BufferIdPadding = 0; Width = width; WidthPadding = 0; Height = height; HeightPadding = 0; Format = format; FormatPadding = 0; Flags = flags; FlagsPadding = 0 }

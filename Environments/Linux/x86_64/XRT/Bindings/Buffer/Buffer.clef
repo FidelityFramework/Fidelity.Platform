@@ -16,13 +16,13 @@ let xrtBOAllocUserPtrDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtBOAllocUserPtr"
           Parameters =
-            [|
+            [
               { Name = "dhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "userptr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
               { Name = "flags"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: unsigned long under LP64
               { Name = "grp"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: unsigned int under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -39,12 +39,12 @@ let xrtBOAllocDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtBOAlloc"
           Parameters =
-            [|
+            [
               { Name = "dhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
               { Name = "flags"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: unsigned long under LP64
               { Name = "grp"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: unsigned int under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -61,10 +61,10 @@ let xrtBOImportDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtBOImport"
           Parameters =
-            [|
+            [
               { Name = "dhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "ehdl"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -81,9 +81,9 @@ let xrtBOExportDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtBOExport"
           Parameters =
-            [|
+            [
               { Name = "bhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -100,11 +100,11 @@ let xrtBOSubAllocDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtBOSubAlloc"
           Parameters =
-            [|
+            [
               { Name = "parent"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
               { Name = "offset"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -121,10 +121,10 @@ let xrtBOAllocFromXclDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtBOAllocFromXcl"
           Parameters =
-            [|
+            [
               { Name = "dhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "xhdl"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: unsigned int under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -141,9 +141,9 @@ let xrtBOFreeDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtBOFree"
           Parameters =
-            [|
+            [
               { Name = "bhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
@@ -160,9 +160,9 @@ let xrtBOSizeDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtBOSize"
           Parameters =
-            [|
+            [
               { Name = "bhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Unsigned, 64) // width declared: size_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -179,9 +179,9 @@ let xrtBOAddressDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtBOAddress"
           Parameters =
-            [|
+            [
               { Name = "bhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Unsigned, 64) // width declared: uint64_t under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -198,12 +198,12 @@ let xrtBOSyncDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtBOSync"
           Parameters =
-            [|
+            [
               { Name = "bhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "dir"; Type = Integer (Unsigned, 32); PassBy = Value } // width measured: enum xclBOSyncDirection under LP64
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
               { Name = "offset"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -220,9 +220,9 @@ let xrtBOMapDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtBOMap"
           Parameters =
-            [|
+            [
               { Name = "bhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Borrowed }
@@ -239,12 +239,12 @@ let xrtBOWriteDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtBOWrite"
           Parameters =
-            [|
+            [
               { Name = "bhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "src"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
               { Name = "seek"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -261,12 +261,12 @@ let xrtBOReadDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtBORead"
           Parameters =
-            [|
+            [
               { Name = "bhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "dst"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
               { Name = "skip"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -283,13 +283,13 @@ let xrtBOCopyDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtBOCopy"
           Parameters =
-            [|
+            [
               { Name = "dst"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "src"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "sz"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
               { Name = "dst_offset"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
               { Name = "src_offset"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }

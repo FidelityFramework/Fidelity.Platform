@@ -16,9 +16,9 @@ let xrtDeviceOpenDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtDeviceOpen"
           Parameters =
-            [|
+            [
               { Name = "index"; Type = Integer (Unsigned, 32); PassBy = Value } // width declared: unsigned int under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -35,9 +35,9 @@ let xrtDeviceOpenByBDFDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtDeviceOpenByBDF"
           Parameters =
-            [|
+            [
               { Name = "bdf"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -54,9 +54,9 @@ let xrtDeviceOpenFromXclDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtDeviceOpenFromXcl"
           Parameters =
-            [|
+            [
               { Name = "xhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -73,9 +73,9 @@ let xrtDeviceCloseDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtDeviceClose"
           Parameters =
-            [|
+            [
               { Name = "dhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
@@ -92,10 +92,10 @@ let xrtDeviceLoadXclbinDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtDeviceLoadXclbin"
           Parameters =
-            [|
+            [
               { Name = "dhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "xclbin"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -112,10 +112,10 @@ let xrtDeviceLoadXclbinFileDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtDeviceLoadXclbinFile"
           Parameters =
-            [|
+            [
               { Name = "dhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "xclbin_fnm"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -132,10 +132,10 @@ let xrtDeviceLoadXclbinHandleDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtDeviceLoadXclbinHandle"
           Parameters =
-            [|
+            [
               { Name = "dhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "xhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -152,10 +152,10 @@ let xrtDeviceLoadXclbinUUIDDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtDeviceLoadXclbinUUID"
           Parameters =
-            [|
+            [
               { Name = "dhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "uuid"; Type = Integer (Unsigned, 8); PassBy = ReadOnlyReference } // width declared: unsigned char under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -172,10 +172,10 @@ let xrtDeviceGetXclbinUUIDDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtDeviceGetXclbinUUID"
           Parameters =
-            [|
+            [
               { Name = "dhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "out"; Type = Integer (Unsigned, 8); PassBy = Reference } // width declared: unsigned char under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -192,9 +192,9 @@ let xrtDeviceToXclDeviceDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "xrtDeviceToXclDevice"
           Parameters =
-            [|
+            [
               { Name = "dhdl"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Borrowed }

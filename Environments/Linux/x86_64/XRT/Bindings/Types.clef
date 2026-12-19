@@ -23,9 +23,9 @@ module xcl_buffer_handle =
             { Size = 4
               Alignment = 4
               Fields =
-                [|
-                  { Name = "bhdl"; Offset = 0; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "offset measured; repr declared: unsigned int under LP64" }
-                |] }
+                [
+                  { Name = "bhdl"; Offset = 0; Repr = Repr.U32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "offset measured; repr declared: unsigned int under LP64" }
+                ] }
           MayAlias = false
           FlexibleArray = None
           Documentation = Some "Typed xclBufferHandle used to prevent ambiguity Use when constructing xrt::bo from xclBufferHandle" }

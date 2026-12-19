@@ -10,11 +10,11 @@ module WlMessage =
     let Alignment = 8
     let Descriptor: StructDescriptor =
         { Name = "WlMessage"
-          Layout = { Size = 24; Alignment = 8; Fields = [|
-              { Name = "Name"; Offset = 0; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "Signature"; Offset = 8; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "Types"; Offset = 16; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-          |] }
+          Layout = { Size = 24; Alignment = 8; Fields = [
+              { Name = "Name"; Offset = 0; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "Signature"; Offset = 8; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "Types"; Offset = 16; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+          ] }
           MayAlias = false
           FlexibleArray = None
           Documentation = Some "Generated from installed Wayland XML and measured header layouts" }
@@ -25,14 +25,14 @@ module WlInterface =
     let Alignment = 8
     let Descriptor: StructDescriptor =
         { Name = "WlInterface"
-          Layout = { Size = 40; Alignment = 8; Fields = [|
-              { Name = "Name"; Offset = 0; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "Version"; Offset = 8; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "MethodCount"; Offset = 12; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "Methods"; Offset = 16; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "EventCount"; Offset = 24; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-              { Name = "Events"; Offset = 32; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = [||]; Documentation = Some "XML field projected through measured native layout" }
-          |] }
+          Layout = { Size = 40; Alignment = 8; Fields = [
+              { Name = "Name"; Offset = 0; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "Version"; Offset = 8; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "MethodCount"; Offset = 12; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "Methods"; Offset = 16; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "EventCount"; Offset = 24; Repr = Repr.I32; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+              { Name = "Events"; Offset = 32; Repr = Repr.Pointer; Count = 1; Access = AccessKind.ReadWrite; BitFields = []; Documentation = Some "XML field projected through measured native layout" }
+          ] }
           MayAlias = false
           FlexibleArray = None
           Documentation = Some "Generated from installed Wayland XML and measured header layouts" }

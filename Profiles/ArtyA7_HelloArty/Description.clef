@@ -46,7 +46,7 @@ let uartTx: BufferSchema = {
 let uart: Transport = {
     Name = "uart"
     Kind = TransportKind.Uart
-    Endpoints = [| "uart_tx"; "uart_rx" |]
+    Endpoints = [ "uart_tx"; "uart_rx" ]
     RateHz = ProductUart.defaultBaud
     MaxUnit = 32
     Ordered = true
@@ -67,17 +67,17 @@ let description: PlatformDescription = {
     Substrate = "FPGA"
     Core = None
     ProgramLifetime = None
-    Spaces = [| bram; registers; flash |]
-    Surfaces = [| pins |]
-    Buffers = [| uartTx |]
-    Transports = [| uart |]
+    Spaces = [ bram; registers; flash ]
+    Surfaces = [ pins ]
+    Buffers = [ uartTx ]
+    Transports = [ uart ]
     Lifecycle = lifecycle
-    Notes = [|
+    Notes = [
         "Block RAM and flip-flop totals: Arty A7 reference manual, Artix-7 feature table, XC7A100TCSG324-1 column."
         "Flash: Arty A7 reference manual, Quad-SPI Flash; 128 Mbit S25FL128S/S25FL127S by board revision."
         "UART: Arty A7 reference manual, USB-UART Bridge (FT2232HQ); pins D10/A9 from Arty-A7-100-Master.xdc; baud from Uart.usbUart."
         "The 256 MB DDR3L (MT41K128M16JT-125) and the distributed RAM total are not declared: the vocabulary has no DRAM kind yet and the manual states no LUT RAM figure."
         "Pin map and device part remain in Platform.descriptor until Composer projects XDC from this description."
-    |]
-    Limits = [||]
+    ]
+    Limits = []
 }

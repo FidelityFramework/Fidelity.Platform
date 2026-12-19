@@ -150,11 +150,11 @@ module Description =
 
     let vectorLayout: StructDescriptor = {
         Name = "ArmV7MVectors"
-        Layout = { Size = 664; Alignment = 4; Fields = [|
+        Layout = { Size = 664; Alignment = 4; Fields = [
             { Name = "entries"; Offset = 0; Repr = Repr.U32; Count = 166
-              Access = AccessKind.ReadOnly; BitFields = [||]
+              Access = AccessKind.ReadOnly; BitFields = []
               Documentation = Some "16 core + 150 external slots; reserved IRQ holes must remain non-dispatched." }
-        |] }
+        ] }
         Documentation = Some "HDR-H7 WAKEUP_PIN_IRQn=149; PM0253 Table14; VTOR placement alignment 1024."
     }
 

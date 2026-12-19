@@ -6,10 +6,10 @@ open Fidelity.Platform.Contracts.Admission
 module Machine =
     let description: InstructionMachine = {
         Id = "cbpf"
-        Widths = [|
+        Widths = [
             { Name = "Accumulator"; Bits = 32 }
             { Name = "Index"; Bits = 32 }
             { Name = "InstructionSlot"; Bits = 64 }
-        |]
-        Sources = [| "https://github.com/apple-oss-distributions/xnu/blob/main/bsd/net/bpf.h" |]
+        ]
+        Sources = [ "https://github.com/apple-oss-distributions/xnu/blob/main/bsd/net/bpf.h" ]
     }

@@ -23,19 +23,19 @@ module Description =
         DisplayName = "STM32H747I-DISCO HelloDISCO: LEDs and joystick"
         Substrate = "mcu"; Core = Some Execution.core
         ProgramLifetime = Some { Immutable = "flash-bank1"; Mutable = Some "dtcm" }
-        Spaces = [| Part.flashBank1; Part.dtcm; Part.rcc; Part.gpioi; Part.gpiok; Core.ppb |]
-        Surfaces = [||]; Buffers = [||]; Transports = [||]
+        Spaces = [ Part.flashBank1; Part.dtcm; Part.rcc; Part.gpioi; Part.gpiok; Core.ppb ]
+        Surfaces = []; Buffers = []; Transports = []
         Lifecycle = {
-            Clocks = [| { Name = "reset-HSI"; FrequencyHz = Part.resetSysclkHz } |]
-            Resets = [| { Name = "NRST"; External = true; ActiveHigh = false } |]
+            Clocks = [ { Name = "reset-HSI"; FrequencyHz = Part.resetSysclkHz } ]
+            Resets = [ { Name = "NRST"; External = true; ActiveHigh = false } ]
             Entry = "Reset_Handler"; Teardown = "Fault_Handler"
             Persistence = Persistence.Volatile
         }
-        Notes = [|
+        Notes = [
             "First executable selection uses internal flash and DTCM, GPIOI LEDs, GPIOK joystick, and SysTick. Shared storage declarations retain identity."
             "M7 only. Does not assign, start, or rewrite an M4 image. Boot addresses and second-core state must be recorded before autonomous hardware acceptance."
             "No PWR, flash-controller, option-byte, PLL, external-memory, LCD, audio or touch writes are granted by this selection."
             "The future LCD selection needs its own accepted clock, panel, storage and publication contracts; a scene function alone grants no LCD access."
-        |]
-        Limits = [| { Name = "external-vectors"; Value = Part.externalVectors } |]
+        ]
+        Limits = [ { Name = "external-vectors"; Value = Part.externalVectors } ]
     }

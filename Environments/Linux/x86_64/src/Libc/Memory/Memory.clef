@@ -49,14 +49,14 @@ let mmapDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "mmap"
           Parameters =
-            [|
+            [
               { Name = "addr"; Type = Pointer Lp64PointerBitWidth; PassBy = Value } // width declared: pointer under LP64
               { Name = "len"; Type = Integer (Unsigned, Lp64SizeTBitWidth); PassBy = Value } // width declared: size_t under LP64
               { Name = "prot"; Type = Integer (Signed, Lp64IntBitWidth); PassBy = Value } // width declared: int under LP64
               { Name = "flags"; Type = Integer (Signed, Lp64IntBitWidth); PassBy = Value } // width declared: int under LP64
               { Name = "fd"; Type = Integer (Signed, Lp64IntBitWidth); PassBy = Value } // width declared: int under LP64
               { Name = "offset"; Type = Integer (Signed, Lp64OffTBitWidth); PassBy = Value } // width declared: __off_t under LP64
-            |]
+            ]
           ReturnType = Pointer Lp64PointerBitWidth // width declared: pointer under LP64 (MAP_FAILED = -1 sentinel on error)
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -73,10 +73,10 @@ let munmapDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "munmap"
           Parameters =
-            [|
+            [
               { Name = "addr"; Type = Pointer Lp64PointerBitWidth; PassBy = Value } // width declared: pointer under LP64
               { Name = "len"; Type = Integer (Unsigned, Lp64SizeTBitWidth); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, Lp64IntBitWidth) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
@@ -106,11 +106,11 @@ let mprotectDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "mprotect"
           Parameters =
-            [|
+            [
               { Name = "addr"; Type = Pointer Lp64PointerBitWidth; PassBy = Value } // width declared: pointer under LP64
               { Name = "len"; Type = Integer (Unsigned, Lp64SizeTBitWidth); PassBy = Value } // width declared: size_t under LP64
               { Name = "prot"; Type = Integer (Signed, Lp64IntBitWidth); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, Lp64IntBitWidth) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -140,11 +140,11 @@ let msyncDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "msync"
           Parameters =
-            [|
+            [
               { Name = "addr"; Type = Pointer Lp64PointerBitWidth; PassBy = Value } // width declared: pointer under LP64
               { Name = "len"; Type = Integer (Unsigned, Lp64SizeTBitWidth); PassBy = Value } // width declared: size_t under LP64
               { Name = "flags"; Type = Integer (Signed, Lp64IntBitWidth); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, Lp64IntBitWidth) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -174,11 +174,11 @@ let madviseDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "madvise"
           Parameters =
-            [|
+            [
               { Name = "addr"; Type = Pointer Lp64PointerBitWidth; PassBy = Value } // width declared: pointer under LP64
               { Name = "len"; Type = Integer (Unsigned, Lp64SizeTBitWidth); PassBy = Value } // width declared: size_t under LP64
               { Name = "advice"; Type = Integer (Signed, Lp64IntBitWidth); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, Lp64IntBitWidth) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -208,10 +208,10 @@ let mlockDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "mlock"
           Parameters =
-            [|
+            [
               { Name = "addr"; Type = Pointer Lp64PointerBitWidth; PassBy = Value } // width declared: pointer under LP64
               { Name = "len"; Type = Integer (Unsigned, Lp64SizeTBitWidth); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, Lp64IntBitWidth) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -241,10 +241,10 @@ let munlockDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "munlock"
           Parameters =
-            [|
+            [
               { Name = "addr"; Type = Pointer Lp64PointerBitWidth; PassBy = Value } // width declared: pointer under LP64
               { Name = "len"; Type = Integer (Unsigned, Lp64SizeTBitWidth); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, Lp64IntBitWidth) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -274,9 +274,9 @@ let mlockallDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "mlockall"
           Parameters =
-            [|
+            [
               { Name = "flags"; Type = Integer (Signed, Lp64IntBitWidth); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, Lp64IntBitWidth) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -306,7 +306,7 @@ let munlockallDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "munlockall"
           Parameters =
-            [||]
+            []
           ReturnType = Integer (Signed, Lp64IntBitWidth) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -336,11 +336,11 @@ let mincoreDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "mincore"
           Parameters =
-            [|
+            [
               { Name = "start"; Type = Pointer Lp64PointerBitWidth; PassBy = Value } // width declared: pointer under LP64
               { Name = "len"; Type = Integer (Unsigned, Lp64SizeTBitWidth); PassBy = Value } // width declared: size_t under LP64
               { Name = "vec"; Type = Pointer Lp64PointerBitWidth; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, Lp64IntBitWidth) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -370,11 +370,11 @@ let shm_openDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "shm_open"
           Parameters =
-            [|
+            [
               { Name = "name"; Type = Pointer Lp64PointerBitWidth; PassBy = Value } // width declared: pointer under LP64
               { Name = "oflag"; Type = Integer (Signed, Lp64IntBitWidth); PassBy = Value } // width declared: int under LP64
               { Name = "mode"; Type = Integer (Unsigned, Lp64ModeTBitWidth); PassBy = Value } // width declared: mode_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, Lp64IntBitWidth) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -418,9 +418,9 @@ let shm_unlinkDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "shm_unlink"
           Parameters =
-            [|
+            [
               { Name = "name"; Type = Pointer Lp64PointerBitWidth; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, Lp64IntBitWidth) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -465,14 +465,14 @@ let mmapDeviceUnifiedDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "mmap"
           Parameters =
-            [|
+            [
               { Name = "addr"; Type = Pointer Lp64PointerBitWidth; PassBy = Value } // width declared: pointer under LP64
               { Name = "len"; Type = Integer (Unsigned, Lp64SizeTBitWidth); PassBy = Value } // width declared: size_t under LP64
               { Name = "prot"; Type = Integer (Signed, Lp64IntBitWidth); PassBy = Value } // width declared: int under LP64
               { Name = "flags"; Type = Integer (Signed, Lp64IntBitWidth); PassBy = Value } // width declared: int under LP64
               { Name = "fd"; Type = Integer (Signed, Lp64IntBitWidth); PassBy = Value } // width declared: int under LP64
               { Name = "offset"; Type = Integer (Signed, Lp64OffTBitWidth); PassBy = Value } // width declared: __off_t under LP64
-            |]
+            ]
           ReturnType = Pointer Lp64PointerBitWidth // width declared: pointer under LP64 (MAP_FAILED = -1 sentinel on error)
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -489,10 +489,10 @@ let munmapDeviceUnifiedDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "munmap"
           Parameters =
-            [|
+            [
               { Name = "addr"; Type = Pointer Lp64PointerBitWidth; PassBy = Value } // width declared: pointer under LP64
               { Name = "len"; Type = Integer (Unsigned, Lp64SizeTBitWidth); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, Lp64IntBitWidth) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
@@ -522,11 +522,11 @@ let msyncDeviceUnifiedDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "msync"
           Parameters =
-            [|
+            [
               { Name = "addr"; Type = Pointer Lp64PointerBitWidth; PassBy = Value } // width declared: pointer under LP64
               { Name = "len"; Type = Integer (Unsigned, Lp64SizeTBitWidth); PassBy = Value } // width declared: size_t under LP64
               { Name = "flags"; Type = Integer (Signed, Lp64IntBitWidth); PassBy = Value } // width declared: int under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, Lp64IntBitWidth) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -557,14 +557,14 @@ let mmapFileMappedDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "mmap"
           Parameters =
-            [|
+            [
               { Name = "addr"; Type = Pointer Lp64PointerBitWidth; PassBy = Value } // width declared: pointer under LP64
               { Name = "len"; Type = Integer (Unsigned, Lp64SizeTBitWidth); PassBy = Value } // width declared: size_t under LP64
               { Name = "prot"; Type = Integer (Signed, Lp64IntBitWidth); PassBy = Value } // width declared: int under LP64
               { Name = "flags"; Type = Integer (Signed, Lp64IntBitWidth); PassBy = Value } // width declared: int under LP64
               { Name = "fd"; Type = Integer (Signed, Lp64IntBitWidth); PassBy = Value } // width declared: int under LP64
               { Name = "offset"; Type = Integer (Signed, Lp64OffTBitWidth); PassBy = Value } // width declared: __off_t under LP64
-            |]
+            ]
           ReturnType = Pointer Lp64PointerBitWidth // width declared: pointer under LP64 (MAP_FAILED = -1 sentinel on error)
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -581,10 +581,10 @@ let munmapFileMappedDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "munmap"
           Parameters =
-            [|
+            [
               { Name = "addr"; Type = Pointer Lp64PointerBitWidth; PassBy = Value } // width declared: pointer under LP64
               { Name = "len"; Type = Integer (Unsigned, Lp64SizeTBitWidth); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, Lp64IntBitWidth) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
@@ -612,11 +612,11 @@ let memcpyDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "memcpy"
           Parameters =
-            [|
+            [
               { Name = "dest"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "src"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "n"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -631,11 +631,11 @@ let memmoveDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "memmove"
           Parameters =
-            [|
+            [
               { Name = "dest"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "src"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "n"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -650,11 +650,11 @@ let memsetDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "memset"
           Parameters =
-            [|
+            [
               { Name = "s"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "c"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
               { Name = "n"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -669,11 +669,11 @@ let memcmpDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "memcmp"
           Parameters =
-            [|
+            [
               { Name = "s1"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "s2"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "n"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Integer (Signed, 32) // width declared: int under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -688,11 +688,11 @@ let memchrDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "memchr"
           Parameters =
-            [|
+            [
               { Name = "s"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "c"; Type = Integer (Signed, 32); PassBy = Value } // width declared: int under LP64
               { Name = "n"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -709,9 +709,9 @@ let mallocDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "malloc"
           Parameters =
-            [|
+            [
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CallerOwns }
@@ -738,10 +738,10 @@ let callocDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "calloc"
           Parameters =
-            [|
+            [
               { Name = "nmemb"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -758,10 +758,10 @@ let reallocDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "realloc"
           Parameters =
-            [|
+            [
               { Name = "ptr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
               { Name = "size"; Type = Integer (Unsigned, 64); PassBy = Value } // width declared: size_t under LP64
-            |]
+            ]
           ReturnType = Pointer 64 // width declared: pointer under LP64
           CallingConvention = CDecl
           OwnershipTransfer = Undeclared }
@@ -778,9 +778,9 @@ let freeDescriptor : Expr<FunctionDescriptor> =
     <@
         { CName = "free"
           Parameters =
-            [|
+            [
               { Name = "ptr"; Type = Pointer 64; PassBy = Value } // width declared: pointer under LP64
-            |]
+            ]
           ReturnType = Void // width declared: void under LP64
           CallingConvention = CDecl
           OwnershipTransfer = CalleeOwns }
