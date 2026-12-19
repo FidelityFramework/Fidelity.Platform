@@ -20,398 +20,267 @@ let __errno_locationDescriptor : Expr<FunctionDescriptor> =
 
 module Errno =
     /// Operation not permitted
-    [<Literal>]
-    let EPERM : int = 1
+    let literal EPERM : int = 1
     /// No such file or directory
-    [<Literal>]
-    let ENOENT : int = 2
+    let literal ENOENT : int = 2
     /// No such process
-    [<Literal>]
-    let ESRCH : int = 3
+    let literal ESRCH : int = 3
     /// Interrupted system call
-    [<Literal>]
-    let EINTR : int = 4
+    let literal EINTR : int = 4
     /// I/O error
-    [<Literal>]
-    let EIO : int = 5
+    let literal EIO : int = 5
     /// No such device or address
-    [<Literal>]
-    let ENXIO : int = 6
+    let literal ENXIO : int = 6
     /// Exec format error
-    [<Literal>]
-    let ENOEXEC : int = 8
+    let literal ENOEXEC : int = 8
     /// Bad file number
-    [<Literal>]
-    let EBADF : int = 9
+    let literal EBADF : int = 9
     /// No child processes
-    [<Literal>]
-    let ECHILD : int = 10
+    let literal ECHILD : int = 10
     /// Try again
-    [<Literal>]
-    let EAGAIN : int = 11
+    let literal EAGAIN : int = 11
     /// Out of memory
-    [<Literal>]
-    let ENOMEM : int = 12
+    let literal ENOMEM : int = 12
     /// Permission denied
-    [<Literal>]
-    let EACCES : int = 13
+    let literal EACCES : int = 13
     /// Bad address
-    [<Literal>]
-    let EFAULT : int = 14
+    let literal EFAULT : int = 14
     /// Block device required
-    [<Literal>]
-    let ENOTBLK : int = 15
+    let literal ENOTBLK : int = 15
     /// Device or resource busy
-    [<Literal>]
-    let EBUSY : int = 16
+    let literal EBUSY : int = 16
     /// File exists
-    [<Literal>]
-    let EEXIST : int = 17
+    let literal EEXIST : int = 17
     /// Cross-device link
-    [<Literal>]
-    let EXDEV : int = 18
+    let literal EXDEV : int = 18
     /// No such device
-    [<Literal>]
-    let ENODEV : int = 19
+    let literal ENODEV : int = 19
     /// Not a directory
-    [<Literal>]
-    let ENOTDIR : int = 20
+    let literal ENOTDIR : int = 20
     /// Is a directory
-    [<Literal>]
-    let EISDIR : int = 21
+    let literal EISDIR : int = 21
     /// Invalid argument
-    [<Literal>]
-    let EINVAL : int = 22
+    let literal EINVAL : int = 22
     /// File table overflow
-    [<Literal>]
-    let ENFILE : int = 23
+    let literal ENFILE : int = 23
     /// Too many open files
-    [<Literal>]
-    let EMFILE : int = 24
+    let literal EMFILE : int = 24
     /// Not a typewriter
-    [<Literal>]
-    let ENOTTY : int = 25
+    let literal ENOTTY : int = 25
     /// Text file busy
-    [<Literal>]
-    let ETXTBSY : int = 26
+    let literal ETXTBSY : int = 26
     /// File too large
-    [<Literal>]
-    let EFBIG : int = 27
+    let literal EFBIG : int = 27
     /// No space left on device
-    [<Literal>]
-    let ENOSPC : int = 28
+    let literal ENOSPC : int = 28
     /// Illegal seek
-    [<Literal>]
-    let ESPIPE : int = 29
+    let literal ESPIPE : int = 29
     /// Read-only file system
-    [<Literal>]
-    let EROFS : int = 30
+    let literal EROFS : int = 30
     /// Too many links
-    [<Literal>]
-    let EMLINK : int = 31
+    let literal EMLINK : int = 31
     /// Broken pipe
-    [<Literal>]
-    let EPIPE : int = 32
+    let literal EPIPE : int = 32
     /// Math argument out of domain of func
-    [<Literal>]
-    let EDOM : int = 33
+    let literal EDOM : int = 33
     /// Math result not representable
-    [<Literal>]
-    let ERANGE : int = 34
+    let literal ERANGE : int = 34
     /// Resource deadlock would occur
-    [<Literal>]
-    let EDEADLK : int = 35
+    let literal EDEADLK : int = 35
     /// File name too long
-    [<Literal>]
-    let ENAMETOOLONG : int = 36
+    let literal ENAMETOOLONG : int = 36
     /// No record locks available
-    [<Literal>]
-    let ENOLCK : int = 37
+    let literal ENOLCK : int = 37
     /// Invalid system call number
-    [<Literal>]
-    let ENOSYS : int = 38
+    let literal ENOSYS : int = 38
     /// Directory not empty
-    [<Literal>]
-    let ENOTEMPTY : int = 39
+    let literal ENOTEMPTY : int = 39
     /// Too many symbolic links encountered
-    [<Literal>]
-    let ELOOP : int = 40
+    let literal ELOOP : int = 40
     /// No message of desired type
-    [<Literal>]
-    let ENOMSG : int = 42
+    let literal ENOMSG : int = 42
     /// Identifier removed
-    [<Literal>]
-    let EIDRM : int = 43
+    let literal EIDRM : int = 43
     /// Channel number out of range
-    [<Literal>]
-    let ECHRNG : int = 44
+    let literal ECHRNG : int = 44
     /// Level 2 not synchronized
-    [<Literal>]
-    let EL2NSYNC : int = 45
+    let literal EL2NSYNC : int = 45
     /// Level 3 halted
-    [<Literal>]
-    let EL3HLT : int = 46
+    let literal EL3HLT : int = 46
     /// Level 3 reset
-    [<Literal>]
-    let EL3RST : int = 47
+    let literal EL3RST : int = 47
     /// Link number out of range
-    [<Literal>]
-    let ELNRNG : int = 48
+    let literal ELNRNG : int = 48
     /// Protocol driver not attached
-    [<Literal>]
-    let EUNATCH : int = 49
+    let literal EUNATCH : int = 49
     /// No CSI structure available
-    [<Literal>]
-    let ENOCSI : int = 50
+    let literal ENOCSI : int = 50
     /// Level 2 halted
-    [<Literal>]
-    let EL2HLT : int = 51
+    let literal EL2HLT : int = 51
     /// Invalid exchange
-    [<Literal>]
-    let EBADE : int = 52
+    let literal EBADE : int = 52
     /// Invalid request descriptor
-    [<Literal>]
-    let EBADR : int = 53
+    let literal EBADR : int = 53
     /// Exchange full
-    [<Literal>]
-    let EXFULL : int = 54
+    let literal EXFULL : int = 54
     /// No anode
-    [<Literal>]
-    let ENOANO : int = 55
+    let literal ENOANO : int = 55
     /// Invalid request code
-    [<Literal>]
-    let EBADRQC : int = 56
+    let literal EBADRQC : int = 56
     /// Invalid slot
-    [<Literal>]
-    let EBADSLT : int = 57
+    let literal EBADSLT : int = 57
     /// Bad font file format
-    [<Literal>]
-    let EBFONT : int = 59
+    let literal EBFONT : int = 59
     /// Device not a stream
-    [<Literal>]
-    let ENOSTR : int = 60
+    let literal ENOSTR : int = 60
     /// No data available
-    [<Literal>]
-    let ENODATA : int = 61
+    let literal ENODATA : int = 61
     /// Timer expired
-    [<Literal>]
-    let ETIME : int = 62
+    let literal ETIME : int = 62
     /// Out of streams resources
-    [<Literal>]
-    let ENOSR : int = 63
+    let literal ENOSR : int = 63
     /// Machine is not on the network
-    [<Literal>]
-    let ENONET : int = 64
+    let literal ENONET : int = 64
     /// Package not installed
-    [<Literal>]
-    let ENOPKG : int = 65
+    let literal ENOPKG : int = 65
     /// Object is remote
-    [<Literal>]
-    let EREMOTE : int = 66
+    let literal EREMOTE : int = 66
     /// Link has been severed
-    [<Literal>]
-    let ENOLINK : int = 67
+    let literal ENOLINK : int = 67
     /// Advertise error
-    [<Literal>]
-    let EADV : int = 68
+    let literal EADV : int = 68
     /// Srmount error
-    [<Literal>]
-    let ESRMNT : int = 69
+    let literal ESRMNT : int = 69
     /// Communication error on send
-    [<Literal>]
-    let ECOMM : int = 70
+    let literal ECOMM : int = 70
     /// Protocol error
-    [<Literal>]
-    let EPROTO : int = 71
+    let literal EPROTO : int = 71
     /// Multihop attempted
-    [<Literal>]
-    let EMULTIHOP : int = 72
+    let literal EMULTIHOP : int = 72
     /// RFS specific error
-    [<Literal>]
-    let EDOTDOT : int = 73
+    let literal EDOTDOT : int = 73
     /// Not a data message
-    [<Literal>]
-    let EBADMSG : int = 74
+    let literal EBADMSG : int = 74
     /// Value too large for defined data type
-    [<Literal>]
-    let EOVERFLOW : int = 75
+    let literal EOVERFLOW : int = 75
     /// Name not unique on network
-    [<Literal>]
-    let ENOTUNIQ : int = 76
+    let literal ENOTUNIQ : int = 76
     /// File descriptor in bad state
-    [<Literal>]
-    let EBADFD : int = 77
+    let literal EBADFD : int = 77
     /// Remote address changed
-    [<Literal>]
-    let EREMCHG : int = 78
+    let literal EREMCHG : int = 78
     /// Can not access a needed shared library
-    [<Literal>]
-    let ELIBACC : int = 79
+    let literal ELIBACC : int = 79
     /// Accessing a corrupted shared library
-    [<Literal>]
-    let ELIBBAD : int = 80
+    let literal ELIBBAD : int = 80
     /// .lib section in a.out corrupted
-    [<Literal>]
-    let ELIBSCN : int = 81
+    let literal ELIBSCN : int = 81
     /// Attempting to link in too many shared libraries
-    [<Literal>]
-    let ELIBMAX : int = 82
+    let literal ELIBMAX : int = 82
     /// Cannot exec a shared library directly
-    [<Literal>]
-    let ELIBEXEC : int = 83
+    let literal ELIBEXEC : int = 83
     /// Illegal byte sequence
-    [<Literal>]
-    let EILSEQ : int = 84
+    let literal EILSEQ : int = 84
     /// Interrupted system call should be restarted
-    [<Literal>]
-    let ERESTART : int = 85
+    let literal ERESTART : int = 85
     /// Streams pipe error
-    [<Literal>]
-    let ESTRPIPE : int = 86
+    let literal ESTRPIPE : int = 86
     /// Too many users
-    [<Literal>]
-    let EUSERS : int = 87
+    let literal EUSERS : int = 87
     /// Socket operation on non-socket
-    [<Literal>]
-    let ENOTSOCK : int = 88
+    let literal ENOTSOCK : int = 88
     /// Destination address required
-    [<Literal>]
-    let EDESTADDRREQ : int = 89
+    let literal EDESTADDRREQ : int = 89
     /// Message too long
-    [<Literal>]
-    let EMSGSIZE : int = 90
+    let literal EMSGSIZE : int = 90
     /// Protocol wrong type for socket
-    [<Literal>]
-    let EPROTOTYPE : int = 91
+    let literal EPROTOTYPE : int = 91
     /// Protocol not available
-    [<Literal>]
-    let ENOPROTOOPT : int = 92
+    let literal ENOPROTOOPT : int = 92
     /// Protocol not supported
-    [<Literal>]
-    let EPROTONOSUPPORT : int = 93
+    let literal EPROTONOSUPPORT : int = 93
     /// Socket type not supported
-    [<Literal>]
-    let ESOCKTNOSUPPORT : int = 94
+    let literal ESOCKTNOSUPPORT : int = 94
     /// Operation not supported on transport endpoint
-    [<Literal>]
-    let EOPNOTSUPP : int = 95
+    let literal EOPNOTSUPP : int = 95
     /// Protocol family not supported
-    [<Literal>]
-    let EPFNOSUPPORT : int = 96
+    let literal EPFNOSUPPORT : int = 96
     /// Address family not supported by protocol
-    [<Literal>]
-    let EAFNOSUPPORT : int = 97
+    let literal EAFNOSUPPORT : int = 97
     /// Address already in use
-    [<Literal>]
-    let EADDRINUSE : int = 98
+    let literal EADDRINUSE : int = 98
     /// Cannot assign requested address
-    [<Literal>]
-    let EADDRNOTAVAIL : int = 99
+    let literal EADDRNOTAVAIL : int = 99
     /// Network is down
-    [<Literal>]
-    let ENETDOWN : int = 100
+    let literal ENETDOWN : int = 100
     /// Network is unreachable
-    [<Literal>]
-    let ENETUNREACH : int = 101
+    let literal ENETUNREACH : int = 101
     /// Network dropped connection because of reset
-    [<Literal>]
-    let ENETRESET : int = 102
+    let literal ENETRESET : int = 102
     /// Software caused connection abort
-    [<Literal>]
-    let ECONNABORTED : int = 103
+    let literal ECONNABORTED : int = 103
     /// Connection reset by peer
-    [<Literal>]
-    let ECONNRESET : int = 104
+    let literal ECONNRESET : int = 104
     /// No buffer space available
-    [<Literal>]
-    let ENOBUFS : int = 105
+    let literal ENOBUFS : int = 105
     /// Transport endpoint is already connected
-    [<Literal>]
-    let EISCONN : int = 106
+    let literal EISCONN : int = 106
     /// Transport endpoint is not connected
-    [<Literal>]
-    let ENOTCONN : int = 107
+    let literal ENOTCONN : int = 107
     /// Cannot send after transport endpoint shutdown
-    [<Literal>]
-    let ESHUTDOWN : int = 108
+    let literal ESHUTDOWN : int = 108
     /// Too many references: cannot splice
-    [<Literal>]
-    let ETOOMANYREFS : int = 109
+    let literal ETOOMANYREFS : int = 109
     /// Connection timed out
-    [<Literal>]
-    let ETIMEDOUT : int = 110
+    let literal ETIMEDOUT : int = 110
     /// Connection refused
-    [<Literal>]
-    let ECONNREFUSED : int = 111
+    let literal ECONNREFUSED : int = 111
     /// Host is down
-    [<Literal>]
-    let EHOSTDOWN : int = 112
+    let literal EHOSTDOWN : int = 112
     /// No route to host
-    [<Literal>]
-    let EHOSTUNREACH : int = 113
+    let literal EHOSTUNREACH : int = 113
     /// Operation already in progress
-    [<Literal>]
-    let EALREADY : int = 114
+    let literal EALREADY : int = 114
     /// Operation now in progress
-    [<Literal>]
-    let EINPROGRESS : int = 115
+    let literal EINPROGRESS : int = 115
     /// Stale file handle
-    [<Literal>]
-    let ESTALE : int = 116
+    let literal ESTALE : int = 116
     /// Structure needs cleaning
-    [<Literal>]
-    let EUCLEAN : int = 117
+    let literal EUCLEAN : int = 117
     /// Not a XENIX named type file
-    [<Literal>]
-    let ENOTNAM : int = 118
+    let literal ENOTNAM : int = 118
     /// No XENIX semaphores available
-    [<Literal>]
-    let ENAVAIL : int = 119
+    let literal ENAVAIL : int = 119
     /// Is a named type file
-    [<Literal>]
-    let EISNAM : int = 120
+    let literal EISNAM : int = 120
     /// Remote I/O error
-    [<Literal>]
-    let EREMOTEIO : int = 121
+    let literal EREMOTEIO : int = 121
     /// Quota exceeded
-    [<Literal>]
-    let EDQUOT : int = 122
+    let literal EDQUOT : int = 122
     /// No medium found
-    [<Literal>]
-    let ENOMEDIUM : int = 123
+    let literal ENOMEDIUM : int = 123
     /// Wrong medium type
-    [<Literal>]
-    let EMEDIUMTYPE : int = 124
+    let literal EMEDIUMTYPE : int = 124
     /// Operation Canceled
-    [<Literal>]
-    let ECANCELED : int = 125
+    let literal ECANCELED : int = 125
     /// Required key not available
-    [<Literal>]
-    let ENOKEY : int = 126
+    let literal ENOKEY : int = 126
     /// Key has expired
-    [<Literal>]
-    let EKEYEXPIRED : int = 127
+    let literal EKEYEXPIRED : int = 127
     /// Key has been revoked
-    [<Literal>]
-    let EKEYREVOKED : int = 128
+    let literal EKEYREVOKED : int = 128
     /// Key was rejected by service
-    [<Literal>]
-    let EKEYREJECTED : int = 129
+    let literal EKEYREJECTED : int = 129
     /// Owner died
-    [<Literal>]
-    let EOWNERDEAD : int = 130
+    let literal EOWNERDEAD : int = 130
     /// State not recoverable
-    [<Literal>]
-    let ENOTRECOVERABLE : int = 131
+    let literal ENOTRECOVERABLE : int = 131
     /// Operation not possible due to RF-kill
-    [<Literal>]
-    let ERFKILL : int = 132
+    let literal ERFKILL : int = 132
     /// Memory page has hardware error
-    [<Literal>]
-    let EHWPOISON : int = 133
+    let literal EHWPOISON : int = 133
     /// Wrong file type for the intended operation
-    [<Literal>]
-    let EFTYPE : int = 134
+    let literal EFTYPE : int = 134
 
     /// Errno code to description string. Generated from header comments.
     /// Compiles to a jump table with string pointers into rodata. Zero allocation.

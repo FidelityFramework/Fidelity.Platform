@@ -24,29 +24,21 @@ type resvg_transform = {
 /// A 2D transform representation.
 module resvg_transform =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size = 24
+    let literal Size = 24
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment = 4
+    let literal Alignment = 4
     /// Offset of `a` in bytes (measured).
-    [<Literal>]
-    let aOffset = 0
+    let literal aOffset = 0
     /// Offset of `b` in bytes (measured).
-    [<Literal>]
-    let bOffset = 4
+    let literal bOffset = 4
     /// Offset of `c` in bytes (measured).
-    [<Literal>]
-    let cOffset = 8
+    let literal cOffset = 8
     /// Offset of `d` in bytes (measured).
-    [<Literal>]
-    let dOffset = 12
+    let literal dOffset = 12
     /// Offset of `e` in bytes (measured).
-    [<Literal>]
-    let eOffset = 16
+    let literal eOffset = 16
     /// Offset of `f` in bytes (measured).
-    [<Literal>]
-    let fOffset = 20
+    let literal fOffset = 20
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : StructDescriptor =
         { Name = "resvg_transform"
@@ -69,15 +61,9 @@ module resvg_transform =
 
 
 // Macro constants
-[<Literal>]
-let INT8_MIN = -128
-[<Literal>]
-let INT_FAST8_MIN = -128
-[<Literal>]
-let INT_LEAST8_MIN = -128
-[<Literal>]
-let RESVG_MAJOR_VERSION = 0
-[<Literal>]
-let RESVG_MINOR_VERSION = 48
-[<Literal>]
-let RESVG_PATCH_VERSION = 1
+let literal INT8_MIN = -128
+let literal INT_FAST8_MIN = -128
+let literal INT_LEAST8_MIN = -128
+let literal RESVG_MAJOR_VERSION = 0
+let literal RESVG_MINOR_VERSION = 48
+let literal RESVG_PATCH_VERSION = 1

@@ -6,12 +6,9 @@ module Fidelity.Ariel.Region
 open Fidelity.Pthread.Types
 open BAREWire.Descriptors
 
-[<Literal>]
-let Busy = 16
-[<Literal>]
-let Invalid = 22
-[<Literal>]
-let Stopped = 125
+let literal Busy = 16
+let literal Invalid = 22
+let literal Stopped = 125
 
 type private Storage = {
     Mutex: CHandle<pthread_mutex_t>

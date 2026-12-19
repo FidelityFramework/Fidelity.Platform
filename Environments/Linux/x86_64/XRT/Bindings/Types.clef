@@ -11,14 +11,11 @@ type xcl_buffer_handle = private | Opaque_xcl_buffer_handle
 /// Typed xclBufferHandle used to prevent ambiguity Use when constructing xrt::bo from xclBufferHandle
 module xcl_buffer_handle =
     /// Size in bytes (measured).
-    [<Literal>]
-    let Size = 4
+    let literal Size = 4
     /// Alignment in bytes (measured).
-    [<Literal>]
-    let Alignment = 4
+    let literal Alignment = 4
     /// Offset of `bhdl` in bytes (measured).
-    [<Literal>]
-    let bhdlOffset = 0
+    let literal bhdlOffset = 0
     /// BAREWire layout contract; each field's Documentation names the strata of its offset and representation.
     let Descriptor : StructDescriptor =
         { Name = "xcl_buffer_handle"
@@ -36,218 +33,112 @@ module xcl_buffer_handle =
 
 
 // Macro constants
-[<Literal>]
-let XCL_DEVICE_USAGE_COUNT = 8
-[<Literal>]
-let XRT_NULL_BO = 4294967295
-[<Literal>]
-let XRT_NULL_BO_EXPORT = -1
-[<Literal>]
-let XCL_BO_FLAGS_CACHEABLE = 16777216
-[<Literal>]
-let XCL_BO_FLAGS_DEV_ONLY = 268435456
-[<Literal>]
-let XCL_BO_FLAGS_EXECBUF = 2147483648
-[<Literal>]
-let XCL_BO_FLAGS_HOST_ONLY = 536870912
-[<Literal>]
-let XCL_BO_FLAGS_KERNBUF = 33554432
-[<Literal>]
-let XCL_BO_FLAGS_P2P = 1073741824
-[<Literal>]
-let XCL_BO_FLAGS_SGL = 67108864
-[<Literal>]
-let XCL_BO_FLAGS_SVM = 134217728
-[<Literal>]
-let XRT_BO_ACCESS_HYBRID = 3
-[<Literal>]
-let XRT_BO_ACCESS_LOCAL = 0
-[<Literal>]
-let XRT_BO_ACCESS_PROCESS = 2
-[<Literal>]
-let XRT_BO_ACCESS_READ = 1
-[<Literal>]
-let XRT_BO_ACCESS_READ_WRITE = 3
-[<Literal>]
-let XRT_BO_ACCESS_SHARED = 1
-[<Literal>]
-let XRT_BO_ACCESS_WRITE = 2
-[<Literal>]
-let XRT_BO_FLAGS_CACHEABLE = 16777216
-[<Literal>]
-let XRT_BO_FLAGS_CARVEOUT = 33554432
-[<Literal>]
-let XRT_BO_FLAGS_DEV_ONLY = 268435456
-[<Literal>]
-let XRT_BO_FLAGS_HOST_ONLY = 536870912
-[<Literal>]
-let XRT_BO_FLAGS_NONE = 0
-[<Literal>]
-let XRT_BO_FLAGS_P2P = 1073741824
-[<Literal>]
-let XRT_BO_FLAGS_SVM = 134217728
-[<Literal>]
-let XRT_BO_USE_CTRLPKT = 13
-[<Literal>]
-let XRT_BO_USE_CTRL_SCRATCH_PAD = 11
-[<Literal>]
-let XRT_BO_USE_DEBUG = 1
-[<Literal>]
-let XRT_BO_USE_DEBUG_QUEUE = 5
-[<Literal>]
-let XRT_BO_USE_DTRACE = 3
-[<Literal>]
-let XRT_BO_USE_HOST_ONLY = 8
-[<Literal>]
-let XRT_BO_USE_INSTRUCTION = 9
-[<Literal>]
-let XRT_BO_USE_KMD = 2
-[<Literal>]
-let XRT_BO_USE_LOG = 4
-[<Literal>]
-let XRT_BO_USE_PDI = 12
-[<Literal>]
-let XRT_BO_USE_PREEMPTION = 7
-[<Literal>]
-let XRT_BO_USE_SCRATCH_PAD = 10
-[<Literal>]
-let XRT_BO_USE_UC_DEBUG = 6
-[<Literal>]
-let XRT_BO_USE_UNUSED = 0
-[<Literal>]
-let ERT_CLK_COUNTER_ADDR = 0
-[<Literal>]
-let ERT_CQ_BASE_ADDR = 1638400
-[<Literal>]
-let ERT_CQ_BASE_ADDRESS_ADDR = 1572924
-[<Literal>]
-let ERT_CQ_NUMBER_OF_SLOTS_ADDR = 1572916
-[<Literal>]
-let ERT_CQ_SIZE = 65536
-[<Literal>]
-let ERT_CQ_SLOT_SIZE_ADDR = 1572908
-[<Literal>]
-let ERT_CQ_STATUS_ENABLE_ADDR = 1572948
-[<Literal>]
-let ERT_CQ_STATUS_REGISTER_ADDR = 1572952
-[<Literal>]
-let ERT_CQ_STATUS_REGISTER_ADDR0 = 1572952
-[<Literal>]
-let ERT_CQ_STATUS_REGISTER_ADDR1 = 1572956
-[<Literal>]
-let ERT_CQ_STATUS_REGISTER_ADDR2 = 1572960
-[<Literal>]
-let ERT_CQ_STATUS_REGISTER_ADDR3 = 1572964
-[<Literal>]
-let ERT_CSR_ADDR = 1572864
-[<Literal>]
-let ERT_CUDMA_STATE = 1573656
-[<Literal>]
-let ERT_CUISR_LUT_ADDR = 1573888
-[<Literal>]
-let ERT_CUISR_STATE = 1573672
-[<Literal>]
-let ERT_CU_BASE_ADDRESS_ADDR = 1572920
-[<Literal>]
-let ERT_CU_DMA_ENABLE_ADDR = 1572888
-[<Literal>]
-let ERT_CU_DMA_REGISTER_ADDR = 1572892
-[<Literal>]
-let ERT_CU_DMA_REGISTER_ADDR0 = 1572892
-[<Literal>]
-let ERT_CU_DMA_REGISTER_ADDR1 = 1572896
-[<Literal>]
-let ERT_CU_DMA_REGISTER_ADDR2 = 1572900
-[<Literal>]
-let ERT_CU_DMA_REGISTER_ADDR3 = 1572904
-[<Literal>]
-let ERT_CU_ISR_HANDLER_ENABLE_ADDR = 1572928
-[<Literal>]
-let ERT_CU_OFFSET_ADDR = 1572912
-[<Literal>]
-let ERT_CU_STATUS_REGISTER_ADDR = 1572932
-[<Literal>]
-let ERT_CU_STATUS_REGISTER_ADDR0 = 1572932
-[<Literal>]
-let ERT_CU_STATUS_REGISTER_ADDR1 = 1572936
-[<Literal>]
-let ERT_CU_STATUS_REGISTER_ADDR2 = 1572940
-[<Literal>]
-let ERT_CU_STATUS_REGISTER_ADDR3 = 1572944
-[<Literal>]
-let ERT_EXIT_ACK = 4
-[<Literal>]
-let ERT_EXIT_CMD = 25165825
-[<Literal>]
-let ERT_EXIT_CMD_OP = 25165824
-[<Literal>]
-let ERT_HLS_MODULE_IDLE = 1
-[<Literal>]
-let ERT_HOST_INTERRUPT_ENABLE_ADDR = 1573120
-[<Literal>]
-let ERT_INTC_ADDR = 1092616192
-[<Literal>]
-let ERT_INTC_CU_0_31_ADDR = 0
-[<Literal>]
-let ERT_INTC_CU_0_31_IAR = 12
-[<Literal>]
-let ERT_INTC_CU_0_31_IER = 8
-[<Literal>]
-let ERT_INTC_CU_0_31_IPR = 4
-[<Literal>]
-let ERT_INTC_CU_0_31_MER = 28
-[<Literal>]
-let ERT_INTC_CU_32_63_ADDR = 4096
-[<Literal>]
-let ERT_INTC_CU_32_63_IAR = 4108
-[<Literal>]
-let ERT_INTC_CU_32_63_IER = 4104
-[<Literal>]
-let ERT_INTC_CU_32_63_IPR = 4100
-[<Literal>]
-let ERT_INTC_CU_32_63_MER = 4124
-[<Literal>]
-let ERT_INTC_CU_64_95_ADDR = 8192
-[<Literal>]
-let ERT_INTC_CU_64_95_IAR = 8204
-[<Literal>]
-let ERT_INTC_CU_64_95_IER = 8200
-[<Literal>]
-let ERT_INTC_CU_64_95_IPR = 8196
-[<Literal>]
-let ERT_INTC_CU_64_95_MER = 8220
-[<Literal>]
-let ERT_INTC_CU_96_127_ADDR = 12288
-[<Literal>]
-let ERT_INTC_CU_96_127_IAR = 12300
-[<Literal>]
-let ERT_INTC_CU_96_127_IER = 12296
-[<Literal>]
-let ERT_INTC_CU_96_127_IPR = 12292
-[<Literal>]
-let ERT_INTC_CU_96_127_MER = 12316
-[<Literal>]
-let ERT_INTC_IAR_ADDR = 1092616204
-[<Literal>]
-let ERT_INTC_IER_ADDR = 1092616200
-[<Literal>]
-let ERT_INTC_IPR_ADDR = 1092616196
-[<Literal>]
-let ERT_INTC_MER_ADDR = 1092616220
-[<Literal>]
-let ERT_NUMBER_OF_CU_ADDR = 1572968
-[<Literal>]
-let ERT_STATUS_REGISTER_ADDR = 1572864
-[<Literal>]
-let ERT_STATUS_REGISTER_ADDR0 = 1572864
-[<Literal>]
-let ERT_STATUS_REGISTER_ADDR1 = 1572868
-[<Literal>]
-let ERT_STATUS_REGISTER_ADDR2 = 1572872
-[<Literal>]
-let ERT_STATUS_REGISTER_ADDR3 = 1572876
-[<Literal>]
-let ERT_WORD_SIZE = 4
+let literal XCL_DEVICE_USAGE_COUNT = 8
+let literal XRT_NULL_BO = 4294967295
+let literal XRT_NULL_BO_EXPORT = -1
+let literal XCL_BO_FLAGS_CACHEABLE = 16777216
+let literal XCL_BO_FLAGS_DEV_ONLY = 268435456
+let literal XCL_BO_FLAGS_EXECBUF = 2147483648
+let literal XCL_BO_FLAGS_HOST_ONLY = 536870912
+let literal XCL_BO_FLAGS_KERNBUF = 33554432
+let literal XCL_BO_FLAGS_P2P = 1073741824
+let literal XCL_BO_FLAGS_SGL = 67108864
+let literal XCL_BO_FLAGS_SVM = 134217728
+let literal XRT_BO_ACCESS_HYBRID = 3
+let literal XRT_BO_ACCESS_LOCAL = 0
+let literal XRT_BO_ACCESS_PROCESS = 2
+let literal XRT_BO_ACCESS_READ = 1
+let literal XRT_BO_ACCESS_READ_WRITE = 3
+let literal XRT_BO_ACCESS_SHARED = 1
+let literal XRT_BO_ACCESS_WRITE = 2
+let literal XRT_BO_FLAGS_CACHEABLE = 16777216
+let literal XRT_BO_FLAGS_CARVEOUT = 33554432
+let literal XRT_BO_FLAGS_DEV_ONLY = 268435456
+let literal XRT_BO_FLAGS_HOST_ONLY = 536870912
+let literal XRT_BO_FLAGS_NONE = 0
+let literal XRT_BO_FLAGS_P2P = 1073741824
+let literal XRT_BO_FLAGS_SVM = 134217728
+let literal XRT_BO_USE_CTRLPKT = 13
+let literal XRT_BO_USE_CTRL_SCRATCH_PAD = 11
+let literal XRT_BO_USE_DEBUG = 1
+let literal XRT_BO_USE_DEBUG_QUEUE = 5
+let literal XRT_BO_USE_DTRACE = 3
+let literal XRT_BO_USE_HOST_ONLY = 8
+let literal XRT_BO_USE_INSTRUCTION = 9
+let literal XRT_BO_USE_KMD = 2
+let literal XRT_BO_USE_LOG = 4
+let literal XRT_BO_USE_PDI = 12
+let literal XRT_BO_USE_PREEMPTION = 7
+let literal XRT_BO_USE_SCRATCH_PAD = 10
+let literal XRT_BO_USE_UC_DEBUG = 6
+let literal XRT_BO_USE_UNUSED = 0
+let literal ERT_CLK_COUNTER_ADDR = 0
+let literal ERT_CQ_BASE_ADDR = 1638400
+let literal ERT_CQ_BASE_ADDRESS_ADDR = 1572924
+let literal ERT_CQ_NUMBER_OF_SLOTS_ADDR = 1572916
+let literal ERT_CQ_SIZE = 65536
+let literal ERT_CQ_SLOT_SIZE_ADDR = 1572908
+let literal ERT_CQ_STATUS_ENABLE_ADDR = 1572948
+let literal ERT_CQ_STATUS_REGISTER_ADDR = 1572952
+let literal ERT_CQ_STATUS_REGISTER_ADDR0 = 1572952
+let literal ERT_CQ_STATUS_REGISTER_ADDR1 = 1572956
+let literal ERT_CQ_STATUS_REGISTER_ADDR2 = 1572960
+let literal ERT_CQ_STATUS_REGISTER_ADDR3 = 1572964
+let literal ERT_CSR_ADDR = 1572864
+let literal ERT_CUDMA_STATE = 1573656
+let literal ERT_CUISR_LUT_ADDR = 1573888
+let literal ERT_CUISR_STATE = 1573672
+let literal ERT_CU_BASE_ADDRESS_ADDR = 1572920
+let literal ERT_CU_DMA_ENABLE_ADDR = 1572888
+let literal ERT_CU_DMA_REGISTER_ADDR = 1572892
+let literal ERT_CU_DMA_REGISTER_ADDR0 = 1572892
+let literal ERT_CU_DMA_REGISTER_ADDR1 = 1572896
+let literal ERT_CU_DMA_REGISTER_ADDR2 = 1572900
+let literal ERT_CU_DMA_REGISTER_ADDR3 = 1572904
+let literal ERT_CU_ISR_HANDLER_ENABLE_ADDR = 1572928
+let literal ERT_CU_OFFSET_ADDR = 1572912
+let literal ERT_CU_STATUS_REGISTER_ADDR = 1572932
+let literal ERT_CU_STATUS_REGISTER_ADDR0 = 1572932
+let literal ERT_CU_STATUS_REGISTER_ADDR1 = 1572936
+let literal ERT_CU_STATUS_REGISTER_ADDR2 = 1572940
+let literal ERT_CU_STATUS_REGISTER_ADDR3 = 1572944
+let literal ERT_EXIT_ACK = 4
+let literal ERT_EXIT_CMD = 25165825
+let literal ERT_EXIT_CMD_OP = 25165824
+let literal ERT_HLS_MODULE_IDLE = 1
+let literal ERT_HOST_INTERRUPT_ENABLE_ADDR = 1573120
+let literal ERT_INTC_ADDR = 1092616192
+let literal ERT_INTC_CU_0_31_ADDR = 0
+let literal ERT_INTC_CU_0_31_IAR = 12
+let literal ERT_INTC_CU_0_31_IER = 8
+let literal ERT_INTC_CU_0_31_IPR = 4
+let literal ERT_INTC_CU_0_31_MER = 28
+let literal ERT_INTC_CU_32_63_ADDR = 4096
+let literal ERT_INTC_CU_32_63_IAR = 4108
+let literal ERT_INTC_CU_32_63_IER = 4104
+let literal ERT_INTC_CU_32_63_IPR = 4100
+let literal ERT_INTC_CU_32_63_MER = 4124
+let literal ERT_INTC_CU_64_95_ADDR = 8192
+let literal ERT_INTC_CU_64_95_IAR = 8204
+let literal ERT_INTC_CU_64_95_IER = 8200
+let literal ERT_INTC_CU_64_95_IPR = 8196
+let literal ERT_INTC_CU_64_95_MER = 8220
+let literal ERT_INTC_CU_96_127_ADDR = 12288
+let literal ERT_INTC_CU_96_127_IAR = 12300
+let literal ERT_INTC_CU_96_127_IER = 12296
+let literal ERT_INTC_CU_96_127_IPR = 12292
+let literal ERT_INTC_CU_96_127_MER = 12316
+let literal ERT_INTC_IAR_ADDR = 1092616204
+let literal ERT_INTC_IER_ADDR = 1092616200
+let literal ERT_INTC_IPR_ADDR = 1092616196
+let literal ERT_INTC_MER_ADDR = 1092616220
+let literal ERT_NUMBER_OF_CU_ADDR = 1572968
+let literal ERT_STATUS_REGISTER_ADDR = 1572864
+let literal ERT_STATUS_REGISTER_ADDR0 = 1572864
+let literal ERT_STATUS_REGISTER_ADDR1 = 1572868
+let literal ERT_STATUS_REGISTER_ADDR2 = 1572872
+let literal ERT_STATUS_REGISTER_ADDR3 = 1572876
+let literal ERT_WORD_SIZE = 4
 
 // Macros emitted as no constant (name: kind)
 //   XCL_DRIVER_DLLESPEC: no integer constant: clang: expected expression

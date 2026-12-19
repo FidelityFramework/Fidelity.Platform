@@ -13,26 +13,17 @@ type Opcode =
 
 /// WebSocket close status codes (RFC 6455 Section 7.4)
 module CloseCode =
-    [<Literal>]
-    let NormalClosure = 1000us
-    [<Literal>]
-    let GoingAway = 1001us
-    [<Literal>]
-    let ProtocolError = 1002us
-    [<Literal>]
-    let UnsupportedData = 1003us
-    [<Literal>]
-    let InvalidPayload = 1007us
-    [<Literal>]
-    let PolicyViolation = 1008us
-    [<Literal>]
-    let MessageTooBig = 1009us
-    [<Literal>]
-    let InternalError = 1011us
+    let literal NormalClosure = 1000us
+    let literal GoingAway = 1001us
+    let literal ProtocolError = 1002us
+    let literal UnsupportedData = 1003us
+    let literal InvalidPayload = 1007us
+    let literal PolicyViolation = 1008us
+    let literal MessageTooBig = 1009us
+    let literal InternalError = 1011us
 
 /// Parsed WebSocket frame header
-[<Struct>]
-type FrameHeader = {
+type FrameHeader : struct = {
     Fin: bool
     Opcode: Opcode
     Masked: bool
@@ -58,8 +49,7 @@ type HostMessage =
     | Error of message: string
 
 /// Buffer for accumulating frame data
-[<Struct>]
-type FrameBuffer = {
+type FrameBuffer : struct = {
     Data: nativeptr<byte>
     Capacity: int
     Length: int

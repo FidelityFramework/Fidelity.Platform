@@ -70,13 +70,8 @@ type gbm_import_fd_modifier_data = {
 }
 
 // Macro constants
-[<Literal>]
-let GBM_BO_IMPORT_EGL_IMAGE = 21762
-[<Literal>]
-let GBM_BO_IMPORT_FD = 21763
-[<Literal>]
-let GBM_BO_IMPORT_FD_MODIFIER = 21764
-[<Literal>]
-let GBM_BO_IMPORT_WL_BUFFER = 21761
-[<Literal>]
-let GBM_MAX_PLANES = 4
+let literal GBM_BO_IMPORT_EGL_IMAGE = 21762
+let literal GBM_BO_IMPORT_FD = 21763
+let literal GBM_BO_IMPORT_FD_MODIFIER = 21764
+let literal GBM_BO_IMPORT_WL_BUFFER = 21761
+let literal GBM_MAX_PLANES = 4

@@ -1,0 +1,318 @@
+module Fidelity.Platform.Contracts.PlatformAsync
+
+open Clef.Core.Actors
+// The 3-op PlatformAsync quiescence boundary
+// (clef-lang-spec/spec/platform-bindings.md "PlatformAsync Quiescence Boundary";
+//  spec/prospero-supervision.md §7 stage 2; ClefSpec.Semantics.Prospero
+//  EvSubmit / EvCancel / EvOnComplete, prospero_oncomplete_decrements_live and
+//  prospero_oncomplete_post_quiescence_inert).
+//
+// Concrete adapters (io_uring, epoll, IOCP, MCU interrupts, JSIR promises) realize these
+// three operations below the witness boundary. This module is the reference contract they
+// are held to: per-submission exact-once completion, and a teardownCount that never
+// underflows. Pure NTU Clef: zero width-named types, zero exceptions.
+
+/// Maximum per-slot sequence number before slot recycling saturates (prevents signed 32-bit
+/// overflow while remaining strictly monotonic to prevent ABA hazards).
+let literal MAX_OP_SEQ = 2147483646
+
+/// Rank of `CancelResult` in declaration order.
+let cancelResultRank (r: CancelResult) : int =
+    ensure fun k -> k = 0 || k = 1
+    match r with
+    | QuiescedNow -> 0
+    | CancelPending -> 1
+
+/// Lifecycle of one submission. `OpIdle` is the zero case, so a zero-filled ledger is
+/// well-formed (`ZeroInhabited`).
+type AsyncOpState : struct =
+    | OpIdle            // not armed; not counted
+    | OpArmed           // submitted; counted in teardownCount
+    | OpCancelPending   // cancel returned CancelPending; one completion owed
+    | OpRetired         // completed or QuiescedNow; every later completion is rejected
+
+/// Per-slot submission state paired with a monotonic sequence number so retired slots can
+/// be recycled back to `OpIdle` without ABA collision against stale completions.
+type OpSlotState : struct = {
+    State : AsyncOpState
+    OpSeq : int
+} invariant (0 <= OpSeq && OpSeq <= MAX_OP_SEQ)
+
+/// Completion adapter realizing the boundary below the witness line.
+type AsyncAdapterKind : struct =
+    | AdapterIoUring
+    | AdapterEpoll
+    | AdapterIocp
+    | AdapterMcuInterrupt
+    | AdapterJsirPromise
+
+/// A port descriptor: one adapter bound to one incarnation, with a bounded number of
+/// simultaneously armed submissions. Non-ZeroInhabited (`BootEpoch >= 1`, `Capacity >= 1`).
+type PlatformAsyncPort : struct = {
+    Adapter   : AsyncAdapterKind
+    BootEpoch : int
+    Slot      : int
+    Gen       : int
+    Capacity  : int
+} invariant (BootEpoch >= 1 && Slot >= 0 && Gen >= 0 && Capacity >= 1)
+
+/// Outcome of a `paCancel` request as observed by its caller. Unlike `CancelResult`, which is
+/// the adapter's report for an armed submission, it names the refused case explicitly: a
+/// cancel of a submission that is not armed changes nothing and is never read as quiescence.
+type CancelOutcome : struct =
+    | CancelRejected    // not an armed submission; state and teardownCount unchanged
+    | CancelQuiesced    // accepted; the adapter reported QuiescedNow
+    | CancelOwed        // accepted; the adapter reported CancelPending
+
+/// Rank of a submission state in declaration order.
+let opStateRank (st: AsyncOpState) : int =
+    ensure fun r -> 0 <= r && r <= 3
+    match st with
+    | OpIdle -> 0
+    | OpArmed -> 1
+    | OpCancelPending -> 2
+    | OpRetired -> 3
+
+/// True while a completion for this submission may still be admitted.
+let completionAdmitted (st: AsyncOpState) : bool =
+    match st with
+    | OpArmed -> true
+    | OpCancelPending -> true
+    | OpIdle -> false
+    | OpRetired -> false
+
+/// True when the submission still contributes to teardownCount.
+let isCounted (st: AsyncOpState) : bool =
+    completionAdmitted st
+
+/// A port accepts work only for the incarnation it was bound to.
+let portBoundTo (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) : bool =
+    port.BootEpoch = bootEpoch && port.Slot = slot && port.Gen = gen
+
+/// Recycles a retired op slot back to `OpIdle` while advancing its monotonic `OpSeq` by 1
+/// (bounded by `MAX_OP_SEQ`). Non-retired or saturated slots are returned unchanged so
+/// live or saturated slots are never re-armed and late completions cannot cause ABA reuse.
+let resetRetiredOp (s: OpSlotState) : OpSlotState =
+    require (0 <= s.OpSeq && s.OpSeq <= MAX_OP_SEQ)
+    ensure fun q -> 0 <= q.OpSeq && q.OpSeq <= MAX_OP_SEQ && q.OpSeq >= s.OpSeq
+    ensure fun q -> opStateRank s.State <> 3 || s.OpSeq = MAX_OP_SEQ || opStateRank q.State = 0
+    ensure fun q -> opStateRank s.State <> 3 || s.OpSeq = MAX_OP_SEQ || q.OpSeq = s.OpSeq + 1
+    ensure fun q -> (opStateRank s.State = 3 && s.OpSeq < MAX_OP_SEQ) || opStateRank q.State = opStateRank s.State
+    ensure fun q -> (opStateRank s.State = 3 && s.OpSeq < MAX_OP_SEQ) || q.OpSeq = s.OpSeq
+    match s.State with
+    | OpRetired ->
+        if s.OpSeq < MAX_OP_SEQ then { State = OpIdle; OpSeq = s.OpSeq + 1 }
+        else { State = OpRetired; OpSeq = s.OpSeq }
+    | OpIdle -> { State = OpIdle; OpSeq = s.OpSeq }
+    | OpArmed -> { State = OpArmed; OpSeq = s.OpSeq }
+    | OpCancelPending -> { State = OpCancelPending; OpSeq = s.OpSeq }
+
+/// Array-level recycle helper over parallel `(states, opSeqs)` columns. Returns true iff
+/// `states.[idx]` was `OpRetired` with `opSeqs.[idx] < MAX_OP_SEQ` and was recycled to
+/// `OpIdle` with `opSeqs.[idx] + 1`.
+let resetRetiredOpAt (idx: int) (states: AsyncOpState array) (opSeqs: int array) : bool =
+    require (0 <= idx && idx < states.Length && opSeqs.Length = states.Length)
+    require (0 <= opSeqs.[idx] && opSeqs.[idx] <= MAX_OP_SEQ)
+    let cur : OpSlotState = { State = states.[idx]; OpSeq = opSeqs.[idx] }
+    let next = resetRetiredOp cur
+    if next.OpSeq > cur.OpSeq then
+        states.[idx] <- next.State
+        opSeqs.[idx] <- next.OpSeq
+        true
+    else false
+
+// ---------------------------------------------------------------------------
+// The three operations over (submission state, teardownCount)
+// ---------------------------------------------------------------------------
+
+/// Outcome of one boundary operation on a submission.
+type AsyncTransition : struct = {
+    Accepted : bool            // the operation took effect
+    State    : AsyncOpState    // submission state afterwards
+    Teardown : int             // slot teardownCount afterwards
+} invariant (Teardown >= 0)
+
+/// Arms an idle submission of the incarnation the port is bound to, counting one more armed
+/// edge. A live or retired submission is never re-armed; a submission from another
+/// incarnation, or one that would exceed the port capacity, is refused unchanged.
+/// Both acceptance and refusal conditions are pinned in the contract (no vacuous stub).
+let paSubmit (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (st: AsyncOpState) (teardown: int) : AsyncTransition =
+    require (port.Capacity >= 1 && teardown >= 0 && teardown <= port.Capacity)
+    ensure fun t -> t.Teardown >= teardown && t.Teardown <= port.Capacity && t.Teardown - teardown <= 1
+    ensure fun t -> t.Accepted = false || teardown < port.Capacity
+    ensure fun t -> t.Accepted = false || port.BootEpoch = bootEpoch
+    ensure fun t -> t.Accepted = false || port.Slot = slot
+    ensure fun t -> t.Accepted = false || port.Gen = gen
+    ensure fun t -> t.Accepted = false || opStateRank st = 0
+    ensure fun t -> t.Accepted = false || opStateRank t.State = 1
+    ensure fun t -> t.Accepted = false || t.Teardown = teardown + 1
+    ensure fun t -> t.Accepted = true || teardown >= port.Capacity || port.BootEpoch <> bootEpoch
+                    || port.Slot <> slot || port.Gen <> gen || opStateRank st <> 0
+    ensure fun t -> t.Accepted = true || opStateRank t.State = opStateRank st
+    ensure fun t -> t.Accepted = true || t.Teardown = teardown
+    if teardown < port.Capacity then
+        if port.BootEpoch = bootEpoch then
+            if port.Slot = slot then
+                if port.Gen = gen then
+                    match st with
+                    | OpIdle -> { Accepted = true; State = OpArmed; Teardown = teardown + 1 }
+                    | OpArmed -> { Accepted = false; State = OpArmed; Teardown = teardown }
+                    | OpCancelPending -> { Accepted = false; State = OpCancelPending; Teardown = teardown }
+                    | OpRetired -> { Accepted = false; State = OpRetired; Teardown = teardown }
+                else { Accepted = false; State = st; Teardown = teardown }
+            else { Accepted = false; State = st; Teardown = teardown }
+        else { Accepted = false; State = st; Teardown = teardown }
+    else { Accepted = false; State = st; Teardown = teardown }
+
+/// Requests cancellation without blocking. Only an armed submission belonging to the port's
+/// bound incarnation `(bootEpoch, slot, gen)` with `teardown >= 1` can be cancelled; the
+/// adapter's report decides whether it is counted down at once (`QuiescedNow`, retired) or
+/// owes exactly one post-quiescence completion (`CancelPending`). Every other state or
+/// mismatched incarnation is refused unchanged. Read the caller-visible outcome with
+/// `cancelOutcomeOf`.
+let paCancel (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (adapterResult: CancelResult) (st: AsyncOpState) (teardown: int) : AsyncTransition =
+    require (port.Capacity >= 1 && teardown >= 0)
+    ensure fun t -> t.Teardown <= teardown && teardown - t.Teardown <= 1
+    ensure fun t -> t.Accepted = false || teardown >= 1
+    ensure fun t -> t.Accepted = false || port.BootEpoch = bootEpoch
+    ensure fun t -> t.Accepted = false || port.Slot = slot
+    ensure fun t -> t.Accepted = false || port.Gen = gen
+    ensure fun t -> t.Accepted = false || opStateRank st = 1
+    ensure fun t -> t.Accepted = true || teardown = 0 || port.BootEpoch <> bootEpoch
+                    || port.Slot <> slot || port.Gen <> gen || opStateRank st <> 1
+    ensure fun t -> t.Accepted = true || opStateRank t.State = opStateRank st
+    ensure fun t -> t.Accepted = true || t.Teardown = teardown
+    ensure fun t -> t.Accepted = false || cancelResultRank adapterResult <> 0 || opStateRank t.State = 3
+    ensure fun t -> t.Accepted = false || cancelResultRank adapterResult <> 0 || t.Teardown = teardown - 1
+    ensure fun t -> t.Accepted = false || cancelResultRank adapterResult <> 1 || opStateRank t.State = 2
+    ensure fun t -> t.Accepted = false || cancelResultRank adapterResult <> 1 || t.Teardown = teardown
+    if port.BootEpoch = bootEpoch then
+        if port.Slot = slot then
+            if port.Gen = gen then
+                if teardown >= 1 then
+                    match st with
+                    | OpArmed ->
+                        (match adapterResult with
+                         | QuiescedNow -> { Accepted = true; State = OpRetired; Teardown = teardown - 1 }
+                         | CancelPending -> { Accepted = true; State = OpCancelPending; Teardown = teardown })
+                    | OpIdle -> { Accepted = false; State = OpIdle; Teardown = teardown }
+                    | OpCancelPending -> { Accepted = false; State = OpCancelPending; Teardown = teardown }
+                    | OpRetired -> { Accepted = false; State = OpRetired; Teardown = teardown }
+                else { Accepted = false; State = st; Teardown = teardown }
+            else { Accepted = false; State = st; Teardown = teardown }
+        else { Accepted = false; State = st; Teardown = teardown }
+    else { Accepted = false; State = st; Teardown = teardown }
+
+/// Sequence-checked cancellation over an `OpSlotState`: rejects mismatched `expectedSeq`
+/// without touching state or teardownCount (ABA-safe across slot recycling).
+let paCancelWithSeq (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (expectedSeq: int) (adapterResult: CancelResult) (slotState: OpSlotState) (teardown: int) : AsyncTransition =
+    require (port.Capacity >= 1 && teardown >= 0 && 0 <= slotState.OpSeq && slotState.OpSeq <= MAX_OP_SEQ)
+    ensure fun t -> t.Teardown <= teardown && teardown - t.Teardown <= 1
+    ensure fun t -> t.Accepted = false || expectedSeq = slotState.OpSeq
+    ensure fun t -> t.Accepted = false || teardown >= 1
+    ensure fun t -> t.Accepted = false || port.BootEpoch = bootEpoch
+    ensure fun t -> t.Accepted = false || port.Slot = slot
+    ensure fun t -> t.Accepted = false || port.Gen = gen
+    ensure fun t -> t.Accepted = false || opStateRank slotState.State = 1
+    ensure fun t -> t.Accepted = true || expectedSeq <> slotState.OpSeq || teardown = 0
+                    || port.BootEpoch <> bootEpoch || port.Slot <> slot || port.Gen <> gen
+                    || opStateRank slotState.State <> 1
+    ensure fun t -> t.Accepted = true || opStateRank t.State = opStateRank slotState.State
+    ensure fun t -> t.Accepted = true || t.Teardown = teardown
+    if expectedSeq = slotState.OpSeq then
+        if port.BootEpoch = bootEpoch then
+            if port.Slot = slot then
+                if port.Gen = gen then
+                    if teardown >= 1 then
+                        match slotState.State with
+                        | OpArmed ->
+                            (match adapterResult with
+                             | QuiescedNow -> { Accepted = true; State = OpRetired; Teardown = teardown - 1 }
+                             | CancelPending -> { Accepted = true; State = OpCancelPending; Teardown = teardown })
+                        | OpIdle -> { Accepted = false; State = OpIdle; Teardown = teardown }
+                        | OpCancelPending -> { Accepted = false; State = OpCancelPending; Teardown = teardown }
+                        | OpRetired -> { Accepted = false; State = OpRetired; Teardown = teardown }
+                    else { Accepted = false; State = slotState.State; Teardown = teardown }
+                else { Accepted = false; State = slotState.State; Teardown = teardown }
+            else { Accepted = false; State = slotState.State; Teardown = teardown }
+        else { Accepted = false; State = slotState.State; Teardown = teardown }
+    else { Accepted = false; State = slotState.State; Teardown = teardown }
+
+/// The caller-visible outcome of a `paCancel` transition. A refused cancel is `CancelRejected`
+/// and is never reported as quiescence, so no caller can release the buffers of a submission
+/// that is still armed. Only an accepted transition into `OpRetired` reads as quiesced.
+let cancelOutcomeOf (t: AsyncTransition) : CancelOutcome =
+    if t.Accepted then
+        (match t.State with
+         | OpRetired -> CancelQuiesced
+         | OpCancelPending -> CancelOwed
+         | OpIdle -> CancelRejected
+         | OpArmed -> CancelRejected)
+    else CancelRejected
+
+/// Delivers a completion at most once for the incarnation the port is bound to. An armed or
+/// cancel-pending submission with a counted edge retires and decrements teardownCount by
+/// exactly one (`prospero_oncomplete_decrements_live`); after `QuiescedNow`, after the
+/// single owed completion, or for a mismatched `(bootEpoch, slot, gen)`, the completion is
+/// rejected with the count untouched (`prospero_oncomplete_post_quiescence_inert`).
+let paOnComplete (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (st: AsyncOpState) (teardown: int) : AsyncTransition =
+    require (port.Capacity >= 1 && teardown >= 0)
+    ensure fun t -> t.Teardown <= teardown && teardown - t.Teardown <= 1
+    ensure fun t -> t.Accepted = false || teardown >= 1
+    ensure fun t -> t.Accepted = false || port.BootEpoch = bootEpoch
+    ensure fun t -> t.Accepted = false || port.Slot = slot
+    ensure fun t -> t.Accepted = false || port.Gen = gen
+    ensure fun t -> t.Accepted = false || opStateRank st = 1 || opStateRank st = 2
+    ensure fun t -> t.Accepted = false || opStateRank t.State = 3
+    ensure fun t -> t.Accepted = false || t.Teardown = teardown - 1
+    ensure fun t -> t.Accepted = true || teardown = 0 || port.BootEpoch <> bootEpoch
+                    || port.Slot <> slot || port.Gen <> gen || opStateRank st = 0 || opStateRank st = 3
+    ensure fun t -> t.Accepted = true || opStateRank t.State = opStateRank st
+    ensure fun t -> t.Accepted = true || t.Teardown = teardown
+    if teardown >= 1 then
+        if port.BootEpoch = bootEpoch then
+            if port.Slot = slot then
+                if port.Gen = gen then
+                    match st with
+                    | OpArmed -> { Accepted = true; State = OpRetired; Teardown = teardown - 1 }
+                    | OpCancelPending -> { Accepted = true; State = OpRetired; Teardown = teardown - 1 }
+                    | OpIdle -> { Accepted = false; State = OpIdle; Teardown = teardown }
+                    | OpRetired -> { Accepted = false; State = OpRetired; Teardown = teardown }
+                else { Accepted = false; State = st; Teardown = teardown }
+            else { Accepted = false; State = st; Teardown = teardown }
+        else { Accepted = false; State = st; Teardown = teardown }
+    else { Accepted = false; State = st; Teardown = teardown }
+
+/// Sequence-checked completion over an `OpSlotState`: rejects completions carrying a stale
+/// `expectedSeq` after slot recycling (ABA-safe).
+let paOnCompleteWithSeq (port: PlatformAsyncPort) (bootEpoch: int) (slot: int) (gen: int) (expectedSeq: int) (slotState: OpSlotState) (teardown: int) : AsyncTransition =
+    require (port.Capacity >= 1 && teardown >= 0 && 0 <= slotState.OpSeq && slotState.OpSeq <= MAX_OP_SEQ)
+    ensure fun t -> t.Teardown <= teardown && teardown - t.Teardown <= 1
+    ensure fun t -> t.Accepted = false || expectedSeq = slotState.OpSeq
+    ensure fun t -> t.Accepted = false || teardown >= 1
+    ensure fun t -> t.Accepted = false || port.BootEpoch = bootEpoch
+    ensure fun t -> t.Accepted = false || port.Slot = slot
+    ensure fun t -> t.Accepted = false || port.Gen = gen
+    ensure fun t -> t.Accepted = false || opStateRank slotState.State = 1 || opStateRank slotState.State = 2
+    ensure fun t -> t.Accepted = false || opStateRank t.State = 3
+    ensure fun t -> t.Accepted = false || t.Teardown = teardown - 1
+    ensure fun t -> t.Accepted = true || expectedSeq <> slotState.OpSeq || teardown = 0
+                    || port.BootEpoch <> bootEpoch || port.Slot <> slot || port.Gen <> gen
+                    || opStateRank slotState.State = 0 || opStateRank slotState.State = 3
+    ensure fun t -> t.Accepted = true || opStateRank t.State = opStateRank slotState.State
+    ensure fun t -> t.Accepted = true || t.Teardown = teardown
+    if expectedSeq = slotState.OpSeq then
+        if teardown >= 1 then
+            if port.BootEpoch = bootEpoch then
+                if port.Slot = slot then
+                    if port.Gen = gen then
+                        match slotState.State with
+                        | OpArmed -> { Accepted = true; State = OpRetired; Teardown = teardown - 1 }
+                        | OpCancelPending -> { Accepted = true; State = OpRetired; Teardown = teardown - 1 }
+                        | OpIdle -> { Accepted = false; State = OpIdle; Teardown = teardown }
+                        | OpRetired -> { Accepted = false; State = OpRetired; Teardown = teardown }
+                    else { Accepted = false; State = slotState.State; Teardown = teardown }
+                else { Accepted = false; State = slotState.State; Teardown = teardown }
+            else { Accepted = false; State = slotState.State; Teardown = teardown }
+        else { Accepted = false; State = slotState.State; Teardown = teardown }
+    else { Accepted = false; State = slotState.State; Teardown = teardown }

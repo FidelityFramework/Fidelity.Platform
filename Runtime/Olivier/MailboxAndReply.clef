@@ -1,0 +1,1014 @@
+module Fidelity.Platform.Runtime.Olivier.MailboxAndReply
+
+open Clef.Core.Actors
+open Clef.SI
+open Fidelity.Platform.Contracts.PlatformAsync
+open Fidelity.Platform.Runtime.Prospero.ControlPlane
+
+// Olivier data plane: reserve/commit bounded envelope pool, the global epoch-keyed
+// replyTable, and the single-actor TeardownLedger
+// (clef-lang-spec/spec/prospero-supervision.md §§3, 7, 8; spec/scheduler-contract.md §6;
+//  spec/synchronous-rpc-liveness.md "Reply Semantics"; spec/dcont-representation.md §6).
+// Mechanized proofs: ClefSpec.Semantics.Prospero `reserve_commit_credit_conserved`,
+// `reply_table_first_claim_exclusive`, `reply_table_timeout_reply_exclusive`,
+// `reply_table_epoch_isolated`. Pure NTU Clef: zero width-named types, zero exceptions.
+
+// ---------------------------------------------------------------------------
+// §8 Reserve/commit bounded envelope pool (Rocq `Mailbox`, `mb_step`)
+// ---------------------------------------------------------------------------
+
+/// Receiver-side credit accounting for one mailbox. Credit is conserved:
+/// `Used = Reserved + Slab + Freed` and `Used <= Capacity` (Rocq `mb_inv`). There is no
+/// sender-side field: a refused send leaves nothing behind (Scheduler Contract §6).
+type EnvelopePool : struct = {
+    Capacity : int     // build-manifest capacity of the mailbox class
+    Used     : int     // receiver credit currently held
+    Reserved : int     // reserved, not yet committed
+    Slab     : int     // committed, occupied slab slots
+    Freed    : int     // slab slots freed by the consumer, credit not yet returned
+    Refused  : int     // §6 refusal counter for asynchronous sends
+} invariant (Capacity >= 1 && Reserved >= 0 && Slab >= 0 && Freed >= 0 && 0 <= Refused && Refused <= MAX_COUNTER
+             && Used = Reserved + Slab + Freed && Used <= Capacity)
+
+/// Ranked core of `reserveStep`: pins both acceptance (`ar = 1 && p.Used < p.Capacity`)
+/// and refusal (`ar = 0 || p.Used = p.Capacity`) so neither always-refuse nor
+/// spurious-accept implementations can satisfy the contract.
+let reserveStepRanked (ar: int) (p: EnvelopePool) : EnvelopePool =
+    require (0 <= ar && ar <= 1 && p.Capacity >= 1 && p.Reserved >= 0 && p.Slab >= 0 && p.Freed >= 0
+             && 0 <= p.Refused && p.Refused <= MAX_COUNTER)
+    require (p.Used = p.Reserved + p.Slab + p.Freed && p.Used <= p.Capacity)
+    ensure fun q -> q.Capacity = p.Capacity && q.Refused = p.Refused
+                    && q.Used = q.Reserved + q.Slab + q.Freed && q.Used <= q.Capacity
+    ensure fun q -> ar <> 0 || (q.Used = p.Used && q.Reserved = p.Reserved && q.Slab = p.Slab && q.Freed = p.Freed)
+    ensure fun q -> p.Used < p.Capacity || (q.Used = p.Used && q.Reserved = p.Reserved && q.Slab = p.Slab && q.Freed = p.Freed)
+    ensure fun q -> ar = 0 || p.Used = p.Capacity
+                    || (q.Used = p.Used + 1 && q.Reserved = p.Reserved + 1 && q.Slab = p.Slab && q.Freed = p.Freed)
+    if ar = 1 then
+        if p.Used < p.Capacity then { p with Used = p.Used + 1; Reserved = p.Reserved + 1 }
+        else p
+    else p
+
+/// Reserve one unit of receiver credit (Rocq `MbReserve`). Refused, with the pool unchanged,
+/// when the slot does not accept sends (`accepts = false`) or credit is exhausted.
+let reserveStep (accepts: bool) (p: EnvelopePool) : EnvelopePool =
+    require (p.Capacity >= 1 && p.Reserved >= 0 && p.Slab >= 0 && p.Freed >= 0 && 0 <= p.Refused && p.Refused <= MAX_COUNTER)
+    require (p.Used = p.Reserved + p.Slab + p.Freed && p.Used <= p.Capacity)
+    ensure fun q -> q.Capacity = p.Capacity && q.Refused = p.Refused
+                    && q.Used = q.Reserved + q.Slab + q.Freed && q.Used <= q.Capacity
+    ensure fun q -> (q.Used = p.Used + 1 && q.Reserved = p.Reserved + 1 && q.Slab = p.Slab && q.Freed = p.Freed)
+                    || (q.Used = p.Used && q.Reserved = p.Reserved && q.Slab = p.Slab && q.Freed = p.Freed)
+    ensure fun q -> p.Used < p.Capacity || q.Used = p.Used
+    if accepts then
+        if p.Used < p.Capacity then { p with Used = p.Used + 1; Reserved = p.Reserved + 1 }
+        else p
+    else p
+
+/// Rank of `slotAcceptsSends st` (`1` for `SlotInitializing`/`SlotActive`, `0` otherwise).
+let slotAcceptsSendsRank (st: SlotState) : int =
+    ensure fun r -> 0 <= r && r <= 1
+    match st with
+    | SlotInitializing -> 1
+    | SlotActive -> 1
+    | SlotVacant -> 0
+    | SlotQuarantined -> 0
+    | SlotDown -> 0
+    | SlotRetired -> 0
+
+/// Synchronous send-site reserve: `Error RpcAdmissionRefused` at once on exhaustion or a
+/// non-admitting slot (§8 rule 1). Nothing is buffered on the sender's side.
+let reserveCredit (st: SlotState) (p: EnvelopePool) : Result<EnvelopePool, RpcFault> =
+    require (p.Capacity >= 1 && p.Reserved >= 0 && p.Slab >= 0 && p.Freed >= 0 && 0 <= p.Refused && p.Refused <= MAX_COUNTER)
+    require (p.Used = p.Reserved + p.Slab + p.Freed && p.Used <= p.Capacity)
+    ensure fun res ->
+        (match res with
+         | Ok q -> q.Capacity = p.Capacity && q.Used = p.Used + 1 && q.Reserved = p.Reserved + 1
+                   && q.Slab = p.Slab && q.Freed = p.Freed && q.Used <= q.Capacity
+         | Error f -> rpcFaultRank f = rpcFaultRank RpcAdmissionRefused)
+    if slotAcceptsSends st then
+        if p.Used < p.Capacity then
+            let q : EnvelopePool = { Capacity = p.Capacity; Used = p.Used + 1; Reserved = p.Reserved + 1
+                                     Slab = p.Slab; Freed = p.Freed; Refused = p.Refused }
+            Ok q
+        else Error RpcAdmissionRefused
+    else Error RpcAdmissionRefused
+
+/// As `reserveCredit`, returning ownership of the unsent request on refusal. The error is the
+/// `ownedFaultKind` erasure `(RpcFault, 'Req)` of `RpcOwnedAdmissionRefused req`: a `: struct`
+/// payload DU over a generic payload cannot leave its stack frame (`CCS8023`).
+let reserveCreditOwned (st: SlotState) (req: 'Req) (p: EnvelopePool) : Result<EnvelopePool, RpcFault * 'Req> =
+    require (p.Capacity >= 1 && p.Reserved >= 0 && p.Slab >= 0 && p.Freed >= 0 && 0 <= p.Refused && p.Refused <= MAX_COUNTER)
+    require (p.Used = p.Reserved + p.Slab + p.Freed && p.Used <= p.Capacity)
+    ensure fun res ->
+        (match res with
+         | Ok q -> q.Capacity = p.Capacity && q.Used = p.Used + 1 && q.Reserved = p.Reserved + 1
+                   && q.Slab = p.Slab && q.Freed = p.Freed && q.Used <= q.Capacity
+         | Error _ -> true)
+    if slotAcceptsSends st then
+        if p.Used < p.Capacity then
+            let q : EnvelopePool = { Capacity = p.Capacity; Used = p.Used + 1; Reserved = p.Reserved + 1
+                                     Slab = p.Slab; Freed = p.Freed; Refused = p.Refused }
+            Ok q
+        else Error (RpcAdmissionRefused, req)
+    else Error (RpcAdmissionRefused, req)
+
+/// Outcome of one asynchronous `reserveOrCount` attempt, flattened so both pool invariants
+/// and refusal-counter semantics are pinned directly in ProofKernel contracts.
+type AsyncReserveResult : struct = {
+    Capacity : int
+    Used     : int
+    Reserved : int
+    Slab     : int
+    Freed    : int
+    Refused  : int
+    Granted  : bool
+} invariant (Capacity >= 1 && Reserved >= 0 && Slab >= 0 && Freed >= 0 && 0 <= Refused && Refused <= MAX_COUNTER
+             && Used = Reserved + Slab + Freed && Used <= Capacity)
+
+/// Extracts the resulting `EnvelopePool` from an `AsyncReserveResult`.
+let reserveResultPool (r: AsyncReserveResult) : EnvelopePool =
+    require (r.Capacity >= 1 && r.Reserved >= 0 && r.Slab >= 0 && r.Freed >= 0 && 0 <= r.Refused && r.Refused <= MAX_COUNTER
+             && r.Used = r.Reserved + r.Slab + r.Freed && r.Used <= r.Capacity)
+    ensure fun q -> q.Capacity = r.Capacity && q.Used = r.Used && q.Reserved = r.Reserved
+                    && q.Slab = r.Slab && q.Freed = r.Freed && q.Refused = r.Refused
+    { Capacity = r.Capacity; Used = r.Used; Reserved = r.Reserved; Slab = r.Slab; Freed = r.Freed; Refused = r.Refused }
+
+/// Asynchronous send-site reserve: a refusal increments the §6 counter (bounded by
+/// `MAX_COUNTER`; the caller records `EvtAdmissionRefused`).
+let reserveOrCount (st: SlotState) (p: EnvelopePool) : AsyncReserveResult =
+    require (p.Capacity >= 1 && p.Reserved >= 0 && p.Slab >= 0 && p.Freed >= 0 && 0 <= p.Refused && p.Refused <= MAX_COUNTER)
+    require (p.Used = p.Reserved + p.Slab + p.Freed && p.Used <= p.Capacity)
+    ensure fun r -> r.Capacity = p.Capacity && r.Used = r.Reserved + r.Slab + r.Freed
+                    && r.Used <= r.Capacity && 0 <= r.Refused && r.Refused <= MAX_COUNTER
+    ensure fun r -> r.Granted = false || r.Used = p.Used + 1
+    ensure fun r -> r.Granted = false || r.Reserved = p.Reserved + 1
+    ensure fun r -> r.Granted = false || r.Refused = p.Refused
+    ensure fun r -> r.Granted = true || r.Used = p.Used
+    ensure fun r -> r.Granted = true || r.Reserved = p.Reserved
+    ensure fun r -> r.Granted = true || p.Refused = MAX_COUNTER || r.Refused = p.Refused + 1
+    ensure fun r -> r.Granted = true || p.Refused < MAX_COUNTER || r.Refused = MAX_COUNTER
+    if slotAcceptsSends st then
+        if p.Used < p.Capacity then
+            { Capacity = p.Capacity; Used = p.Used + 1; Reserved = p.Reserved + 1
+              Slab = p.Slab; Freed = p.Freed; Refused = p.Refused; Granted = true }
+        elif p.Refused < MAX_COUNTER then
+            { Capacity = p.Capacity; Used = p.Used; Reserved = p.Reserved
+              Slab = p.Slab; Freed = p.Freed; Refused = p.Refused + 1; Granted = false }
+        else
+            { Capacity = p.Capacity; Used = p.Used; Reserved = p.Reserved
+              Slab = p.Slab; Freed = p.Freed; Refused = p.Refused; Granted = false }
+    elif p.Refused < MAX_COUNTER then
+        { Capacity = p.Capacity; Used = p.Used; Reserved = p.Reserved
+          Slab = p.Slab; Freed = p.Freed; Refused = p.Refused + 1; Granted = false }
+    else
+        { Capacity = p.Capacity; Used = p.Used; Reserved = p.Reserved
+          Slab = p.Slab; Freed = p.Freed; Refused = p.Refused; Granted = false }
+
+/// Commit a reservation into its slab slot, published exactly once (Rocq `MbCommit`). Only
+/// an outstanding reservation is committed (`Reserved >= 1`): a reservation is never
+/// committed twice and a commit without one is rejected statically, never ignored.
+let commitEnvelope (p: EnvelopePool) : EnvelopePool =
+    require (p.Capacity >= 1 && p.Reserved >= 1 && p.Slab >= 0 && p.Freed >= 0 && 0 <= p.Refused && p.Refused <= MAX_COUNTER)
+    require (p.Used = p.Reserved + p.Slab + p.Freed && p.Used <= p.Capacity)
+    ensure fun q -> q.Capacity = p.Capacity && q.Used = p.Used && q.Used = q.Reserved + q.Slab + q.Freed && q.Used <= q.Capacity
+    ensure fun q -> q.Reserved = p.Reserved - 1 && q.Slab = p.Slab + 1 && q.Freed = p.Freed && q.Refused = p.Refused
+    { p with Reserved = p.Reserved - 1; Slab = p.Slab + 1 }
+
+/// Release one uncommitted reservation, returning its credit (Rocq `MbRelease`). Stage 2 of
+/// §7 releases every reservation held against a quarantined slot this way. Requires an
+/// outstanding reservation (`Reserved >= 1`).
+let releaseReservation (p: EnvelopePool) : EnvelopePool =
+    require (p.Capacity >= 1 && p.Reserved >= 1 && p.Slab >= 0 && p.Freed >= 0 && 0 <= p.Refused && p.Refused <= MAX_COUNTER)
+    require (p.Used = p.Reserved + p.Slab + p.Freed && p.Used <= p.Capacity)
+    ensure fun q -> q.Capacity = p.Capacity && q.Used = q.Reserved + q.Slab + q.Freed && q.Used <= q.Capacity && q.Used >= 0
+    ensure fun q -> q.Used = p.Used - 1 && q.Reserved = p.Reserved - 1 && q.Slab = p.Slab && q.Freed = p.Freed && q.Refused = p.Refused
+    { p with Reserved = p.Reserved - 1; Used = p.Used - 1 }
+
+/// The consumer frees one occupied slab slot; its credit is not yet returned (Rocq
+/// `MbFreeSlab`). Requires an occupied slot (`Slab >= 1`).
+let freeSlab (p: EnvelopePool) : EnvelopePool =
+    require (p.Capacity >= 1 && p.Reserved >= 0 && p.Slab >= 1 && p.Freed >= 0 && 0 <= p.Refused && p.Refused <= MAX_COUNTER)
+    require (p.Used = p.Reserved + p.Slab + p.Freed && p.Used <= p.Capacity)
+    ensure fun q -> q.Capacity = p.Capacity && q.Used = p.Used && q.Used = q.Reserved + q.Slab + q.Freed && q.Used <= q.Capacity
+    ensure fun q -> q.Slab = p.Slab - 1 && q.Freed = p.Freed + 1 && q.Reserved = p.Reserved && q.Refused = p.Refused
+    { p with Slab = p.Slab - 1; Freed = p.Freed + 1 }
+
+/// Return the credit of one already-freed slab slot (Rocq `MbReturnCredit`). Requires a
+/// freed slot (`Freed >= 1`): a credit is never observable while its slot is occupied.
+let returnCredit (p: EnvelopePool) : EnvelopePool =
+    require (p.Capacity >= 1 && p.Reserved >= 0 && p.Slab >= 0 && p.Freed >= 1 && 0 <= p.Refused && p.Refused <= MAX_COUNTER)
+    require (p.Used = p.Reserved + p.Slab + p.Freed && p.Used <= p.Capacity)
+    ensure fun q -> q.Capacity = p.Capacity && q.Used = q.Reserved + q.Slab + q.Freed && q.Used <= q.Capacity && q.Used >= 0
+    ensure fun q -> q.Used = p.Used - 1 && q.Freed = p.Freed - 1 && q.Slab = p.Slab && q.Reserved = p.Reserved && q.Refused = p.Refused
+    { p with Freed = p.Freed - 1; Used = p.Used - 1 }
+
+/// §8 rule 3 on consumption: free the slab slot strictly before returning its credit.
+let freeSlabBeforeReturnCredit (p: EnvelopePool) : EnvelopePool =
+    require (p.Capacity >= 1 && p.Reserved >= 0 && p.Slab >= 1 && p.Freed >= 0 && 0 <= p.Refused && p.Refused <= MAX_COUNTER)
+    require (p.Used = p.Reserved + p.Slab + p.Freed && p.Used <= p.Capacity)
+    ensure fun q -> q.Capacity = p.Capacity && q.Slab = p.Slab - 1 && q.Freed = p.Freed && q.Used = p.Used - 1 && q.Refused = p.Refused
+    ensure fun q -> q.Used = q.Reserved + q.Slab + q.Freed && q.Used <= q.Capacity
+    let freed = freeSlab p
+    let returned = returnCredit freed
+    returned
+
+/// Single-step Stage-2 drain conserving credit (`MbRelease` -> `MbFreeSlab` -> `MbReturnCredit`).
+let drainPoolStep (p: EnvelopePool) : EnvelopePool =
+    require (p.Capacity >= 1 && p.Reserved >= 0 && p.Slab >= 0 && p.Freed >= 0 && 0 <= p.Refused && p.Refused <= MAX_COUNTER)
+    require (p.Used = p.Reserved + p.Slab + p.Freed && p.Used <= p.Capacity)
+    ensure fun q -> q.Capacity = p.Capacity && q.Refused = p.Refused && q.Used <= p.Used
+                    && q.Used = q.Reserved + q.Slab + q.Freed && q.Used <= q.Capacity
+    if p.Reserved >= 1 then releaseReservation p
+    elif p.Slab >= 1 then freeSlabBeforeReturnCredit p
+    elif p.Freed >= 1 then returnCredit p
+    else p
+
+/// Stage-2 mailbox drain for a quarantined slot (§7 stage 2): releases all uncommitted
+/// reservations and frees/returns all occupied and freed slab slots in O(1), conserving
+/// credit cleanly back to `Used = 0` with `Refused` preserved.
+let drainQuarantinedPool (p: EnvelopePool) : EnvelopePool =
+    require (p.Capacity >= 1 && p.Reserved >= 0 && p.Slab >= 0 && p.Freed >= 0 && 0 <= p.Refused && p.Refused <= MAX_COUNTER)
+    require (p.Used = p.Reserved + p.Slab + p.Freed && p.Used <= p.Capacity)
+    ensure fun q -> q.Capacity = p.Capacity && q.Used = 0 && q.Reserved = 0 && q.Slab = 0 && q.Freed = 0 && q.Refused = p.Refused
+    { Capacity = p.Capacity; Used = 0; Reserved = 0; Slab = 0; Freed = 0; Refused = p.Refused }
+
+// ---------------------------------------------------------------------------
+// Global epoch-keyed replyTable (synchronous-rpc-liveness.md "Reply Semantics")
+// ---------------------------------------------------------------------------
+
+/// Lifecycle of one reply entry. `ReplyVacant` is the zero case, so a zero-filled table is
+/// well-formed. The three settled cases are terminal until the entry is re-armed.
+type ReplyEntryState : struct =
+    | ReplyVacant
+    | ReplyArmed
+    | ReplyDelivered
+    | ReplyTimedOut
+    | ReplyCalleeFaulted
+
+let replyStateRank (st: ReplyEntryState) : int =
+    ensure fun r -> 0 <= r && r <= 4
+    match st with
+    | ReplyVacant -> 0
+    | ReplyArmed -> 1
+    | ReplyDelivered -> 2
+    | ReplyTimedOut -> 3
+    | ReplyCalleeFaulted -> 4
+
+/// Maximum per-call sequence number (prevents signed 32-bit overflow).
+let literal MAX_SEQ = 2147483646
+
+/// Key of one outstanding call: the caller's incarnation and a per-call sequence number
+/// (Rocq `RtKey`). Non-ZeroInhabited through `IncarnationToken`.
+type ReplyKey : struct = {
+    Caller : IncarnationToken
+    Seq    : int
+} invariant (0 <= Seq && Seq <= MAX_SEQ)
+
+/// One replyTable entry. A caller suspends on its synchronous call, so each incarnation has
+/// at most one outstanding entry: the table is indexed by the caller's Slot and has fixed
+/// capacity `maxActors`. The stored (BootEpoch, Slot, Gen, Seq) is the full Rocq `RtKey`
+/// identity that rejects a reply addressed to another slot or to an earlier call,
+/// incarnation or boot.
+type ReplyEntry : struct = {
+    State     : ReplyEntryState
+    BootEpoch : int
+    Slot      : int
+    Gen       : int
+    Seq       : int
+    Fault     : RpcFault          // meaningful only in ReplyCalleeFaulted
+} invariant (BootEpoch >= 0 && Slot >= 0 && Gen >= 0 && 0 <= Seq && Seq <= MAX_SEQ)
+
+/// Outcome of one arm or first-claim attempt on an entry (Rocq `rt_settle` result pair):
+/// the entry afterwards, flattened, and whether this attempt took effect.
+type ReplyClaim : struct = {
+    State     : ReplyEntryState
+    BootEpoch : int
+    Slot      : int
+    Gen       : int
+    Seq       : int
+    Fault     : RpcFault
+    Won       : bool
+} invariant (BootEpoch >= 0 && Slot >= 0 && Gen >= 0 && 0 <= Seq && Seq <= MAX_SEQ)
+
+let claimEntry (c: ReplyClaim) : ReplyEntry =
+    { State = c.State; BootEpoch = c.BootEpoch; Slot = c.Slot; Gen = c.Gen; Seq = c.Seq; Fault = c.Fault }
+
+let unchangedClaim (e: ReplyEntry) : ReplyClaim =
+    ensure fun c -> c.Won = false && c.BootEpoch = e.BootEpoch && c.Slot = e.Slot && c.Gen = e.Gen && c.Seq = e.Seq
+                    && replyStateRank c.State = replyStateRank e.State
+    { State = e.State; BootEpoch = e.BootEpoch; Slot = e.Slot; Gen = e.Gen; Seq = e.Seq; Fault = e.Fault; Won = false }
+
+/// Rocq `rk_eqb`: the entry's stored key equals `k` on BootEpoch, Slot, Gen and Seq.
+let replyKeyMatches (k: ReplyKey) (e: ReplyEntry) : bool =
+    e.BootEpoch = k.Caller.BootEpoch && e.Slot = k.Caller.Slot && e.Gen = k.Caller.Gen && e.Seq = k.Seq
+
+let replyIsArmed (e: ReplyEntry) : bool =
+    match e.State with
+    | ReplyArmed -> true
+    | _ -> false
+
+/// Rocq `rt_open` (hardened for Stage-2 caller restart): arms the caller's entry for a new
+/// outstanding call. Enforces slot affinity (`e.BootEpoch = 0 || k.Caller.Slot = e.Slot`)
+/// and resets stale `Fault` to `RpcTimeout`. While `e.State = ReplyArmed`:
+/// - same or older `(BootEpoch, Gen)` is refused (a live call of the current incarnation is
+///   never overwritten);
+/// - a strictly newer `(BootEpoch, Gen)` (restarted caller incarnation) supersedes the
+///   abandoned armed entry so a restarted caller can never wedge on its own dead RPC.
+/// When not armed, `k` must be strictly newer in `(BootEpoch, Gen, Seq)` (no ABA).
+let armReply (k: ReplyKey) (e: ReplyEntry) : ReplyClaim =
+    require (0 <= k.Seq && k.Seq <= MAX_SEQ && k.Caller.BootEpoch >= 1 && k.Caller.Slot >= 0 && k.Caller.Gen >= 0)
+    require (e.BootEpoch >= 0 && e.Slot >= 0 && e.Gen >= 0 && 0 <= e.Seq && e.Seq <= MAX_SEQ)
+    ensure fun c -> c.Won = false || replyStateRank c.State = 1
+    ensure fun c -> c.Won = false || c.BootEpoch = k.Caller.BootEpoch
+    ensure fun c -> c.Won = false || c.Slot = k.Caller.Slot
+    ensure fun c -> c.Won = false || c.Gen = k.Caller.Gen
+    ensure fun c -> c.Won = false || c.Seq = k.Seq
+    ensure fun c -> c.Won = false || rpcFaultRank c.Fault = 0
+    ensure fun c -> c.Won = false || e.BootEpoch = 0 || k.Caller.Slot = e.Slot
+    ensure fun c -> c.Won = true || c.BootEpoch = e.BootEpoch
+    ensure fun c -> c.Won = true || c.Slot = e.Slot
+    ensure fun c -> c.Won = true || c.Gen = e.Gen
+    ensure fun c -> c.Won = true || c.Seq = e.Seq
+    ensure fun c -> c.Won = true || replyStateRank c.State = replyStateRank e.State
+    let refused = { State = e.State; BootEpoch = e.BootEpoch; Slot = e.Slot; Gen = e.Gen; Seq = e.Seq; Fault = e.Fault; Won = false }
+    let armed = { State = ReplyArmed; BootEpoch = k.Caller.BootEpoch; Slot = k.Caller.Slot; Gen = k.Caller.Gen
+                  Seq = k.Seq; Fault = RpcTimeout; Won = true }
+    if e.BootEpoch = 0 || k.Caller.Slot = e.Slot then
+        match e.State with
+        | ReplyArmed ->
+            if k.Caller.BootEpoch > e.BootEpoch then armed
+            elif k.Caller.BootEpoch = e.BootEpoch then
+                if k.Caller.Gen > e.Gen then armed else refused
+            else refused
+        | ReplyVacant ->
+            if k.Caller.BootEpoch > e.BootEpoch then armed
+            elif k.Caller.BootEpoch < e.BootEpoch then refused
+            elif k.Caller.Gen > e.Gen then armed
+            elif k.Caller.Gen < e.Gen then refused
+            elif k.Seq > e.Seq then armed
+            else refused
+        | ReplyDelivered ->
+            if k.Caller.BootEpoch > e.BootEpoch then armed
+            elif k.Caller.BootEpoch < e.BootEpoch then refused
+            elif k.Caller.Gen > e.Gen then armed
+            elif k.Caller.Gen < e.Gen then refused
+            elif k.Seq > e.Seq then armed
+            else refused
+        | ReplyTimedOut ->
+            if k.Caller.BootEpoch > e.BootEpoch then armed
+            elif k.Caller.BootEpoch < e.BootEpoch then refused
+            elif k.Caller.Gen > e.Gen then armed
+            elif k.Caller.Gen < e.Gen then refused
+            elif k.Seq > e.Seq then armed
+            else refused
+        | ReplyCalleeFaulted ->
+            if k.Caller.BootEpoch > e.BootEpoch then armed
+            elif k.Caller.BootEpoch < e.BootEpoch then refused
+            elif k.Caller.Gen > e.Gen then armed
+            elif k.Caller.Gen < e.Gen then refused
+            elif k.Seq > e.Seq then armed
+            else refused
+    else refused
+
+/// Rocq `rt_settle`: the single atomic first-claim between reply, timeout and callee fault.
+/// Requires strictly positive `BootEpoch` on both key and entry (`k.Caller.BootEpoch >= 1 && e.BootEpoch >= 1`).
+/// Only an armed entry whose stored key equals `k` (`rk_eqb`) is settled, and only by a
+/// settled `outcome`; every other claim loses and leaves the entry unchanged.
+let settleReply (k: ReplyKey) (outcome: ReplyEntryState) (fault: RpcFault) (e: ReplyEntry) : ReplyClaim =
+    require (k.Caller.BootEpoch >= 1 && e.BootEpoch >= 1
+             && 0 <= k.Seq && k.Seq <= MAX_SEQ && 0 <= e.Seq && e.Seq <= MAX_SEQ
+             && e.Slot >= 0 && e.Gen >= 0)
+    ensure fun c -> c.BootEpoch = e.BootEpoch && c.Slot = e.Slot && c.Gen = e.Gen && c.Seq = e.Seq
+    ensure fun c -> c.Won = false || replyStateRank c.State <> 1
+    ensure fun c -> c.Won = false || e.BootEpoch = k.Caller.BootEpoch
+    ensure fun c -> c.Won = false || e.Slot = k.Caller.Slot
+    ensure fun c -> c.Won = false || e.Gen = k.Caller.Gen
+    ensure fun c -> c.Won = false || e.Seq = k.Seq
+    ensure fun c -> c.Won = true || replyStateRank c.State = replyStateRank e.State
+    let lose = { State = e.State; BootEpoch = e.BootEpoch; Slot = e.Slot; Gen = e.Gen; Seq = e.Seq; Fault = e.Fault; Won = false }
+    match e.State with
+    | ReplyArmed ->
+        if e.BootEpoch = k.Caller.BootEpoch then
+            if e.Slot = k.Caller.Slot then
+                if e.Gen = k.Caller.Gen then
+                    if e.Seq = k.Seq then
+                        (match outcome with
+                         | ReplyDelivered ->
+                             { State = ReplyDelivered; BootEpoch = e.BootEpoch; Slot = e.Slot; Gen = e.Gen; Seq = e.Seq; Fault = e.Fault; Won = true }
+                         | ReplyTimedOut ->
+                             { State = ReplyTimedOut; BootEpoch = e.BootEpoch; Slot = e.Slot; Gen = e.Gen; Seq = e.Seq; Fault = e.Fault; Won = true }
+                         | ReplyCalleeFaulted ->
+                             { State = ReplyCalleeFaulted; BootEpoch = e.BootEpoch; Slot = e.Slot; Gen = e.Gen; Seq = e.Seq; Fault = fault; Won = true }
+                         | ReplyVacant -> lose
+                         | ReplyArmed -> lose)
+                    else lose
+                else lose
+            else lose
+        else lose
+    | ReplyVacant -> lose
+    | ReplyDelivered -> lose
+    | ReplyTimedOut -> lose
+    | ReplyCalleeFaulted -> lose
+
+/// The callee's reply claims the entry. A loser (the timeout or a fault already won, or the
+/// key is stale) is discarded and counted by the caller of this function; it never reaches
+/// the caller of the RPC.
+let tryCompleteReply (k: ReplyKey) (e: ReplyEntry) : ReplyClaim =
+    require (k.Caller.BootEpoch >= 1 && e.BootEpoch >= 1
+             && 0 <= k.Seq && k.Seq <= MAX_SEQ && 0 <= e.Seq && e.Seq <= MAX_SEQ
+             && e.Slot >= 0 && e.Gen >= 0)
+    settleReply k ReplyDelivered e.Fault e
+
+/// Timeout expiry claims the entry; the caller resumes with `Error RpcTimeout`.
+let tryTimeoutReply (k: ReplyKey) (e: ReplyEntry) : ReplyClaim =
+    require (k.Caller.BootEpoch >= 1 && e.BootEpoch >= 1
+             && 0 <= k.Seq && k.Seq <= MAX_SEQ && 0 <= e.Seq && e.Seq <= MAX_SEQ
+             && e.Slot >= 0 && e.Gen >= 0)
+    settleReply k ReplyTimedOut e.Fault e
+
+/// Prospero resolves a callee fault on the callee's behalf (crash, budget fault, stop).
+let tryFaultReply (k: ReplyKey) (fault: RpcFault) (e: ReplyEntry) : ReplyClaim =
+    require (k.Caller.BootEpoch >= 1 && e.BootEpoch >= 1
+             && 0 <= k.Seq && k.Seq <= MAX_SEQ && 0 <= e.Seq && e.Seq <= MAX_SEQ
+             && e.Slot >= 0 && e.Gen >= 0)
+    settleReply k ReplyCalleeFaulted fault e
+
+/// Caller-side resolution, strictly keyed by `k: ReplyKey`. Returns `None` if `e` does not
+/// match `k` (`replyKeyMatches k e`) or is still unsettled (`ReplyVacant` / `ReplyArmed`).
+let resolveCall (k: ReplyKey) (e: ReplyEntry) (reply: 'Reply) : Option<Result<'Reply, RpcFault>> =
+    if not (replyKeyMatches k e) then None
+    else
+        match e.State with
+        | ReplyDelivered -> Some (Ok reply)
+        | ReplyTimedOut -> Some (Error RpcTimeout)
+        | ReplyCalleeFaulted -> Some (Error e.Fault)
+        | ReplyArmed -> None
+        | ReplyVacant -> None
+
+/// Owned resolution (`Actor.tryPostAndReplyOwned`), strictly keyed by `k: ReplyKey`.
+/// Returns `None` if `e` does not match `k` or is unsettled; otherwise returns `Ok reply`
+/// or `Error (fault, req)`.
+let resolveCallOwned (k: ReplyKey) (e: ReplyEntry) (req: 'Req) (reply: 'Reply) : Option<Result<'Reply, RpcFault * 'Req>> =
+    if not (replyKeyMatches k e) then None
+    else
+        match e.State with
+        | ReplyDelivered -> Some (Ok reply)
+        | ReplyTimedOut -> Some (Error (RpcTimeout, req))
+        | ReplyCalleeFaulted -> Some (Error (e.Fault, req))
+        | ReplyArmed -> None
+        | ReplyVacant -> None
+
+/// Table-level arm over the global replyTable (index = caller Slot). Returns whether the
+/// entry was armed; on success `table.[k.Caller.Slot]` holds the armed key with `ReplyArmed`.
+let armReplyAt (table: ReplyEntry array) (k: ReplyKey) : bool =
+    require (0 <= k.Caller.Slot && k.Caller.Slot < table.Length)
+    require (0 <= k.Seq && k.Seq <= MAX_SEQ && k.Caller.BootEpoch >= 1 && k.Caller.Gen >= 0)
+    let cur = table.[k.Caller.Slot]
+    if cur.BootEpoch >= 0 && cur.Slot >= 0 && cur.Gen >= 0 && 0 <= cur.Seq && cur.Seq <= MAX_SEQ then
+        let claim = armReply k cur
+        if claim.Won then
+            table.[k.Caller.Slot] <- claimEntry claim
+            true
+        else false
+    else false
+
+/// Table-level first-claim. Safely rejects vacant (`BootEpoch = 0`) entries before invoking
+/// `settleReply`. Returns whether this claimant won.
+let settleReplyAt (table: ReplyEntry array) (k: ReplyKey) (outcome: ReplyEntryState) (fault: RpcFault) : bool =
+    require (0 <= k.Caller.Slot && k.Caller.Slot < table.Length)
+    require (0 <= k.Seq && k.Seq <= MAX_SEQ && k.Caller.BootEpoch >= 1 && k.Caller.Gen >= 0)
+    let cur = table.[k.Caller.Slot]
+    if cur.BootEpoch >= 1 && cur.Slot >= 0 && cur.Gen >= 0 && 0 <= cur.Seq && cur.Seq <= MAX_SEQ then
+        let claim = settleReply k outcome fault cur
+        if claim.Won then
+            table.[k.Caller.Slot] <- claimEntry claim
+            true
+        else false
+    else false
+
+/// Stage-2 quiescence for a caller slot: settles any `ReplyArmed` entry owned by incarnation
+/// `tok` as `ReplyCalleeFaulted` (`RpcCalleeStopped`) while preserving `(BootEpoch, Slot, Gen, Seq)`
+/// monotonicity so late callee replies lose and a restarted incarnation can arm cleanly.
+let quiesceCallerReply (tok: IncarnationToken) (table: ReplyEntry array) : bool =
+    require (tok.BootEpoch >= 1 && 0 <= tok.Slot && tok.Slot < table.Length && tok.Gen >= 0)
+    let e = table.[tok.Slot]
+    match e.State with
+    | ReplyArmed ->
+        if e.BootEpoch = tok.BootEpoch && e.Slot = tok.Slot && e.Gen = tok.Gen && 0 <= e.Seq && e.Seq <= MAX_SEQ then
+            table.[tok.Slot] <- { State = ReplyCalleeFaulted; BootEpoch = e.BootEpoch; Slot = e.Slot
+                                  Gen = e.Gen; Seq = e.Seq; Fault = RpcCalleeStopped }
+            true
+        else false
+    | _ -> false
+
+// ---------------------------------------------------------------------------
+// §7 stage 2: single-actor-confined TeardownLedger
+// ---------------------------------------------------------------------------
+
+/// Resource class at a teardown site. Foreign handles belong to the TeardownLedger; standalone
+/// `pi = 1` regions belong to the compiler-emitted VC-ABORT-DROP drop map. The two are
+/// strictly disjoint (`CCS8367`).
+type ResourceClass : struct =
+    | ForeignHandleResource
+    | StandaloneRegionResource
+
+let ledgerAdmits (cls: ResourceClass) : bool =
+    match cls with
+    | ForeignHandleResource -> true
+    | StandaloneRegionResource -> false
+
+let dropMapAdmits (cls: ResourceClass) : bool =
+    match cls with
+    | ForeignHandleResource -> false
+    | StandaloneRegionResource -> true
+
+/// The ledger of foreign handles owned by exactly one incarnation. Handle ids live in a
+/// caller-provided array of length `Capacity`; `Count` of them are live.
+type TeardownLedger : struct = {
+    BootEpoch : int
+    Slot      : int
+    Gen       : int
+    Capacity  : int
+    Count     : int
+    Finalized : int
+} invariant (BootEpoch >= 1 && Slot >= 0 && Gen >= 0 && Capacity >= 1
+             && 0 <= Count && Count <= Capacity && 0 <= Finalized && Finalized <= MAX_COUNTER)
+
+let ledgerOwnedBy (owner: IncarnationToken) (l: TeardownLedger) : bool =
+    owner.BootEpoch = l.BootEpoch && owner.Slot = l.Slot && owner.Gen = l.Gen
+
+/// Why a foreign handle was not recorded.
+type LedgerRefusal : struct =
+    | LedgerWrongClass      // a standalone pi = 1 region: it belongs to the drop map (`CCS8367`)
+    | LedgerWrongOwner      // the acquirer is not the ledger's incarnation (`CCS8371`)
+    | LedgerFull            // the ledger is at capacity
+    | LedgerDuplicate       // the handle is already registered (prevents double-release)
+
+let ledgerRefusalRank (r: LedgerRefusal) : int =
+    ensure fun k -> 0 <= k && k <= 3
+    match r with
+    | LedgerWrongClass -> 0
+    | LedgerWrongOwner -> 1
+    | LedgerFull -> 2
+    | LedgerDuplicate -> 3
+
+/// Scans live handles `0 .. count - 1` for `handle`, returning its index or `-1` if absent.
+let findLedgerHandle (handle: int) (handles: int array) (count: int) : int =
+    require (0 <= count && count <= handles.Length)
+    ensure fun idx -> -1 <= idx && idx < count
+    let mutable found = -1
+    let mutable i = 0
+    while i < count do
+        invariant (0 <= i && i <= count && -1 <= found && found < count)
+        decreases (count - i)
+        if handles.[i] = handle then
+            found <- i
+            i <- count
+        else i <- i + 1
+    found
+
+/// Record a foreign handle acquired by `owner`. Every refusal is explicit and leaves the
+/// ledger and `handles` unchanged: wrong resource class (`LedgerWrongClass`), wrong owner
+/// (`LedgerWrongOwner`), duplicate handle (`LedgerDuplicate`), or full ledger (`LedgerFull`).
+let registerForeignHandle (owner: IncarnationToken) (cls: ResourceClass) (handle: int) (handles: int array) (l: TeardownLedger) : Result<TeardownLedger, LedgerRefusal> =
+    require (l.BootEpoch >= 1 && l.Slot >= 0 && l.Gen >= 0 && l.Capacity >= 1
+             && 0 <= l.Count && l.Count <= l.Capacity && 0 <= l.Finalized && l.Finalized <= MAX_COUNTER)
+    require (handles.Length = l.Capacity)
+    ensure fun res ->
+        (match res with
+         | Ok m -> m.BootEpoch = l.BootEpoch && m.Slot = l.Slot && m.Gen = l.Gen
+                   && m.Capacity = l.Capacity && m.Count = l.Count + 1 && m.Finalized = l.Finalized
+         | Error _ -> true)
+    match cls with
+    | StandaloneRegionResource -> Error LedgerWrongClass
+    | ForeignHandleResource ->
+        if not (ledgerOwnedBy owner l) then Error LedgerWrongOwner
+        elif findLedgerHandle handle handles l.Count >= 0 then Error LedgerDuplicate
+        elif l.Count < l.Capacity then
+            handles.[l.Count] <- handle
+            Ok { l with Count = l.Count + 1 }
+        else Error LedgerFull
+
+/// Outcome of `unregisterForeignHandle`: updated ledger and whether `handle` was removed.
+type LedgerUnregisterResult : struct = {
+    Ledger  : TeardownLedger
+    Removed : bool
+}
+
+/// Removes a foreign handle that `owner` explicitly closed before teardown, preserving the
+/// LIFO ordering of remaining handles. Leaves the ledger unchanged (`Removed = false`) if
+/// `owner` does not match or `handle` is not currently registered.
+let unregisterForeignHandle (owner: IncarnationToken) (handle: int) (handles: int array) (l: TeardownLedger) : LedgerUnregisterResult =
+    require (l.BootEpoch >= 1 && l.Slot >= 0 && l.Gen >= 0 && l.Capacity >= 1
+             && 0 <= l.Count && l.Count <= l.Capacity && 0 <= l.Finalized && l.Finalized <= MAX_COUNTER)
+    require (handles.Length = l.Capacity)
+    ensure fun r -> r.Ledger.BootEpoch = l.BootEpoch && r.Ledger.Slot = l.Slot && r.Ledger.Gen = l.Gen
+                    && r.Ledger.Capacity = l.Capacity && r.Ledger.Finalized = l.Finalized
+    ensure fun r -> r.Removed = false || (l.Count >= 1 && r.Ledger.Count = l.Count - 1)
+    ensure fun r -> r.Removed = true || r.Ledger.Count = l.Count
+    if not (ledgerOwnedBy owner l) then { Ledger = l; Removed = false }
+    else
+        let idx = findLedgerHandle handle handles l.Count
+        if idx < 0 then { Ledger = l; Removed = false }
+        else
+            let n = l.Count
+            let mutable j = idx
+            while j + 1 < n do
+                invariant (idx <= j && j < n)
+                decreases (n - 1 - j)
+                handles.[j] <- handles.[j + 1]
+                j <- j + 1
+            handles.[n - 1] <- 0
+            { Ledger = { l with Count = n - 1 }; Removed = true }
+
+/// Stage 2 finalization: every live handle is emitted exactly once, newest first, into
+/// `released`, whose first `l.Count` entries the platform adapter passes to each handle's
+/// release operation; the ledger is left empty. Runs before the arena and frame reset
+/// (§7 stage 2, rules 2-4). `Finalized` saturates at `MAX_COUNTER`.
+let finalizeActorLedger (handles: int array) (released: int array) (l: TeardownLedger) : TeardownLedger =
+    require (l.BootEpoch >= 1 && l.Slot >= 0 && l.Gen >= 0 && l.Capacity >= 1
+             && 0 <= l.Count && l.Count <= l.Capacity && 0 <= l.Finalized && l.Finalized <= MAX_COUNTER)
+    require (handles.Length = l.Capacity && released.Length >= l.Count)
+    ensure fun m -> m.Count = 0 && m.Capacity = l.Capacity && l.Finalized <= m.Finalized && m.Finalized <= MAX_COUNTER
+    let n = l.Count
+    let mutable i = 0
+    while i < n do
+        invariant (0 <= i && i <= n)
+        decreases (n - i)
+        released.[i] <- handles.[n - 1 - i]
+        i <- i + 1
+    let nextFin = satAddCounter l.Finalized l.Count
+    { l with Count = 0; Finalized = nextFin }
+
+let ledgerIsEmpty (l: TeardownLedger) : bool =
+    l.Count = 0
+
+// ---------------------------------------------------------------------------
+// §8.1 Standalone async `TimerExpiry` edges over the 3-op PlatformAsync boundary (Phase B)
+// ---------------------------------------------------------------------------
+
+/// The standalone timers armed by one incarnation, bound to its `IncarnationToken`
+/// (BootEpoch, Slot, Gen). Each timer's `AsyncOpState` and monotonic `OpSeq` live in
+/// caller-provided parallel arrays of length `Capacity`. `Pending` counts timers in
+/// `OpArmed` or `OpCancelPending`; `Pending <= Teardown` keeps `Teardown > 0` until every
+/// timer is cancelled to `QuiescedNow` or its single completion is delivered.
+type TimerEdgeTable : struct = {
+    BootEpoch : int
+    Slot      : int
+    Gen       : int
+    Capacity  : int
+    Pending   : int
+    Teardown  : int
+    Fired     : int     // expiries delivered to the arming incarnation
+    Dropped   : int     // stale-token, stale-seq, duplicate or post-quiescence expiries (CCS8373)
+} invariant (BootEpoch >= 1 && Slot >= 0 && Gen >= 0 && Capacity >= 1 && 0 <= Pending && Pending <= Capacity
+             && Pending <= Teardown && Teardown <= MAX_COUNTER
+             && 0 <= Fired && Fired <= MAX_COUNTER && 0 <= Dropped && Dropped <= MAX_COUNTER)
+
+/// Outcome of `armTimer`: updated table (flattened), the armed slot's `OpSeq`, and explicit
+/// `Accepted` status so callers never have to infer admission from `Pending` diffs.
+type TimerArmResult : struct = {
+    BootEpoch : int
+    Slot      : int
+    Gen       : int
+    Capacity  : int
+    Pending   : int
+    Teardown  : int
+    Fired     : int
+    Dropped   : int
+    OpSeq     : int
+    Accepted  : bool
+} invariant (BootEpoch >= 1 && Slot >= 0 && Gen >= 0 && Capacity >= 1 && 0 <= Pending && Pending <= Capacity
+             && Pending <= Teardown && Teardown <= MAX_COUNTER
+             && 0 <= Fired && Fired <= MAX_COUNTER && 0 <= Dropped && Dropped <= MAX_COUNTER
+             && 0 <= OpSeq && OpSeq <= MAX_OP_SEQ)
+
+let timerArmTable (r: TimerArmResult) : TimerEdgeTable =
+    require (r.BootEpoch >= 1 && r.Slot >= 0 && r.Gen >= 0 && r.Capacity >= 1 && 0 <= r.Pending && r.Pending <= r.Capacity
+             && r.Pending <= r.Teardown && r.Teardown <= MAX_COUNTER
+             && 0 <= r.Fired && r.Fired <= MAX_COUNTER && 0 <= r.Dropped && r.Dropped <= MAX_COUNTER)
+    ensure fun q -> q.Capacity = r.Capacity && q.Pending = r.Pending && q.Teardown = r.Teardown
+                    && q.Fired = r.Fired && q.Dropped = r.Dropped
+    { BootEpoch = r.BootEpoch; Slot = r.Slot; Gen = r.Gen; Capacity = r.Capacity; Pending = r.Pending
+      Teardown = r.Teardown; Fired = r.Fired; Dropped = r.Dropped }
+
+/// Arms timer `timer` with non-negative `deadline >= 0<ms>` through `PlatformAsync.submit`,
+/// gated on `slotAcceptsSends slotState` and port binding. Returns explicit `Accepted` and
+/// the timer's current `OpSeq` (which must be presented on cancel/expiry to prevent ABA).
+let armTimer (port: PlatformAsyncPort) (slotState: SlotState) (timer: int) (deadline: int<ms>) (states: AsyncOpState array) (opSeqs: int array) (deadlines: int<ms> array) (tt: TimerEdgeTable) : TimerArmResult =
+    require (tt.BootEpoch >= 1 && tt.Slot >= 0 && tt.Gen >= 0 && tt.Capacity >= 1 && 0 <= tt.Pending && tt.Pending <= tt.Capacity
+             && tt.Pending <= tt.Teardown && tt.Teardown <= MAX_COUNTER
+             && 0 <= tt.Fired && tt.Fired <= MAX_COUNTER && 0 <= tt.Dropped && tt.Dropped <= MAX_COUNTER)
+    require (port.Capacity >= 1 && tt.Teardown <= port.Capacity && deadline >= 0<ms>)
+    require (states.Length = tt.Capacity && opSeqs.Length = tt.Capacity && deadlines.Length = tt.Capacity
+             && 0 <= timer && timer < tt.Capacity && 0 <= opSeqs.[timer] && opSeqs.[timer] <= MAX_OP_SEQ)
+    ensure fun q -> q.Capacity = tt.Capacity && q.Pending <= q.Teardown && q.Teardown <= port.Capacity
+    ensure fun q -> q.Accepted = false || (q.Pending = tt.Pending + 1 && q.Teardown = tt.Teardown + 1 && q.Teardown >= 1)
+    ensure fun q -> q.Accepted = true || (q.Pending = tt.Pending && q.Teardown = tt.Teardown)
+    let curSeq = opSeqs.[timer]
+    let refused = { BootEpoch = tt.BootEpoch; Slot = tt.Slot; Gen = tt.Gen; Capacity = tt.Capacity; Pending = tt.Pending
+                    Teardown = tt.Teardown; Fired = tt.Fired; Dropped = tt.Dropped; OpSeq = curSeq; Accepted = false }
+    if tt.Pending < tt.Capacity && tt.Teardown < MAX_COUNTER && slotAcceptsSends slotState then
+        let tr = paSubmit port tt.BootEpoch tt.Slot tt.Gen states.[timer] tt.Teardown
+        if tr.Accepted && tr.Teardown = tt.Teardown + 1 then
+            states.[timer] <- tr.State
+            deadlines.[timer] <- deadline
+            { BootEpoch = tt.BootEpoch; Slot = tt.Slot; Gen = tt.Gen; Capacity = tt.Capacity
+              Pending = tt.Pending + 1; Teardown = tr.Teardown; Fired = tt.Fired; Dropped = tt.Dropped
+              OpSeq = curSeq; Accepted = true }
+        else refused
+    else refused
+
+/// Recycles a retired timer slot (`OpRetired -> OpIdle` with `OpSeq + 1`, bounded by `MAX_OP_SEQ`)
+/// and clears its deadline, enabling ABA-safe reuse of the slot.
+let recycleTimerSlot (timer: int) (states: AsyncOpState array) (opSeqs: int array) (deadlines: int<ms> array) : bool =
+    require (0 <= timer && timer < states.Length && opSeqs.Length = states.Length && deadlines.Length = states.Length)
+    require (0 <= opSeqs.[timer] && opSeqs.[timer] <= MAX_OP_SEQ)
+    if resetRetiredOpAt timer states opSeqs then
+        deadlines.[timer] <- 0<ms>
+        true
+    else false
+
+/// Returns true iff any currently armed timer (`OpArmed`) has `deadlines.[i] <= now`.
+let hasExpiredTimer (now: int<ms>) (states: AsyncOpState array) (deadlines: int<ms> array) (tt: TimerEdgeTable) : bool =
+    require (now >= 0<ms> && tt.Capacity >= 1 && states.Length = tt.Capacity && deadlines.Length = tt.Capacity)
+    let n = tt.Capacity
+    let mutable i = 0
+    let mutable found = false
+    while i < n do
+        invariant (0 <= i && i <= n)
+        decreases (n - i)
+        if opStateRank states.[i] = 1 && deadlines.[i] <= now then
+            found <- true
+            i <- n
+        else i <- i + 1
+    found
+
+/// One timer-table step, flattened (as `DispatchStep`): the table afterwards, the
+/// caller-visible `CancelOutcome` of a cancel, and whether a fired expiry was delivered.
+type TimerStep : struct = {
+    BootEpoch : int
+    Slot      : int
+    Gen       : int
+    Capacity  : int
+    Pending   : int
+    Teardown  : int
+    Fired     : int
+    Dropped   : int
+    Outcome   : CancelOutcome
+    Delivered : bool
+} invariant (BootEpoch >= 1 && Slot >= 0 && Gen >= 0 && Capacity >= 1 && 0 <= Pending && Pending <= Capacity
+             && Pending <= Teardown && Teardown <= MAX_COUNTER
+             && 0 <= Fired && Fired <= MAX_COUNTER && 0 <= Dropped && Dropped <= MAX_COUNTER)
+
+/// The table a step leaves behind.
+let timerStepTable (st: TimerStep) : TimerEdgeTable =
+    require (st.BootEpoch >= 1 && st.Slot >= 0 && st.Gen >= 0 && st.Capacity >= 1 && 0 <= st.Pending && st.Pending <= st.Capacity
+             && st.Pending <= st.Teardown && st.Teardown <= MAX_COUNTER
+             && 0 <= st.Fired && st.Fired <= MAX_COUNTER && 0 <= st.Dropped && st.Dropped <= MAX_COUNTER)
+    ensure fun q -> q.Capacity = st.Capacity && q.Pending = st.Pending && q.Teardown = st.Teardown
+                    && q.Fired = st.Fired && q.Dropped = st.Dropped
+    { BootEpoch = st.BootEpoch; Slot = st.Slot; Gen = st.Gen; Capacity = st.Capacity; Pending = st.Pending
+      Teardown = st.Teardown; Fired = st.Fired; Dropped = st.Dropped }
+
+/// Cancels timer `timer` through `PlatformAsync.cancel`, verifying `token` identity,
+/// `isLiveIncarnationState slotState`, `expectedSeq = opSeqs.[timer]`, `port` binding, and
+/// `tt.Pending >= 1` on BOTH `CancelQuiesced` and `CancelOwed`.
+let cancelTimer (port: PlatformAsyncPort) (token: IncarnationToken) (slotState: SlotState) (adapterResult: CancelResult) (timer: int) (expectedSeq: int) (states: AsyncOpState array) (opSeqs: int array) (tt: TimerEdgeTable) : TimerStep =
+    require (tt.BootEpoch >= 1 && tt.Slot >= 0 && tt.Gen >= 0 && tt.Capacity >= 1 && 0 <= tt.Pending && tt.Pending <= tt.Capacity
+             && tt.Pending <= tt.Teardown && tt.Teardown <= MAX_COUNTER
+             && 0 <= tt.Fired && tt.Fired <= MAX_COUNTER && 0 <= tt.Dropped && tt.Dropped <= MAX_COUNTER)
+    require (port.Capacity >= 1 && states.Length = tt.Capacity && opSeqs.Length = tt.Capacity
+             && 0 <= timer && timer < tt.Capacity && 0 <= opSeqs.[timer] && opSeqs.[timer] <= MAX_OP_SEQ)
+    ensure fun c -> c.Capacity = tt.Capacity && c.Delivered = false && c.Pending <= c.Teardown
+    ensure fun c -> (c.Pending = tt.Pending - 1 && c.Teardown = tt.Teardown - 1)
+                    || (c.Pending = tt.Pending && c.Teardown = tt.Teardown)
+    ensure fun c -> c.Pending = 0 || c.Teardown >= 1
+    let rejected = { BootEpoch = tt.BootEpoch; Slot = tt.Slot; Gen = tt.Gen; Capacity = tt.Capacity; Pending = tt.Pending
+                     Teardown = tt.Teardown; Fired = tt.Fired; Dropped = tt.Dropped; Outcome = CancelRejected; Delivered = false }
+    if token.BootEpoch = tt.BootEpoch && token.Slot = tt.Slot && token.Gen = tt.Gen
+       && isLiveIncarnationState slotState && expectedSeq = opSeqs.[timer] && tt.Pending >= 1 then
+        let tr = paCancel port token.BootEpoch token.Slot token.Gen adapterResult states.[timer] tt.Teardown
+        let outcome = cancelOutcomeOf tr
+        match outcome with
+        | CancelQuiesced ->
+            states.[timer] <- tr.State
+            { BootEpoch = tt.BootEpoch; Slot = tt.Slot; Gen = tt.Gen; Capacity = tt.Capacity; Pending = tt.Pending - 1
+              Teardown = tt.Teardown - 1; Fired = tt.Fired; Dropped = tt.Dropped; Outcome = CancelQuiesced; Delivered = false }
+        | CancelOwed ->
+            states.[timer] <- tr.State
+            { BootEpoch = tt.BootEpoch; Slot = tt.Slot; Gen = tt.Gen; Capacity = tt.Capacity; Pending = tt.Pending
+              Teardown = tt.Teardown; Fired = tt.Fired; Dropped = tt.Dropped; Outcome = CancelOwed; Delivered = false }
+        | CancelRejected -> rejected
+    else rejected
+
+/// Delivers a `TimerExpiry` for timer `timer` carrying `(token, expectedSeq)` through
+/// `PlatformAsync.onComplete`. Verifies `token`, `isLiveIncarnationState slotState`,
+/// `expectedSeq = opSeqs.[timer]`, and `port` binding. In `SlotActive` / `SlotInitializing`
+/// an `OpArmed` timer is delivered (`Delivered = true`, `Fired + 1`) and counted down; in
+/// `SlotQuarantined` or for an `OpCancelPending` timer the owed completion counts down
+/// `Pending` and `Teardown` without delivering to the actor (`Delivered = false`). Any
+/// stale token/seq/slot/duplicate expiry is rejected and counted in `Dropped` (clamped at `MAX_COUNTER`).
+let fireTimerExpiry (port: PlatformAsyncPort) (token: IncarnationToken) (slotState: SlotState) (timer: int) (expectedSeq: int) (states: AsyncOpState array) (opSeqs: int array) (tt: TimerEdgeTable) : TimerStep =
+    require (tt.BootEpoch >= 1 && tt.Slot >= 0 && tt.Gen >= 0 && tt.Capacity >= 1 && 0 <= tt.Pending && tt.Pending <= tt.Capacity
+             && tt.Pending <= tt.Teardown && tt.Teardown <= MAX_COUNTER
+             && 0 <= tt.Fired && tt.Fired <= MAX_COUNTER && 0 <= tt.Dropped && tt.Dropped <= MAX_COUNTER)
+    require (port.Capacity >= 1 && states.Length = tt.Capacity && opSeqs.Length = tt.Capacity
+             && 0 <= timer && timer < tt.Capacity && 0 <= opSeqs.[timer] && opSeqs.[timer] <= MAX_OP_SEQ)
+    ensure fun f -> f.Capacity = tt.Capacity && f.Pending <= f.Teardown
+    ensure fun f -> (f.Pending = tt.Pending - 1 && f.Teardown = tt.Teardown - 1 && f.Dropped = tt.Dropped)
+                    || (f.Delivered = false && f.Pending = tt.Pending && f.Teardown = tt.Teardown
+                        && tt.Dropped <= f.Dropped && f.Dropped <= MAX_COUNTER)
+    let nextDrop = satAddCounter tt.Dropped 1
+    let dropped = { BootEpoch = tt.BootEpoch; Slot = tt.Slot; Gen = tt.Gen; Capacity = tt.Capacity; Pending = tt.Pending
+                    Teardown = tt.Teardown; Fired = tt.Fired; Dropped = nextDrop; Outcome = CancelRejected; Delivered = false }
+    if token.BootEpoch = tt.BootEpoch && token.Slot = tt.Slot && token.Gen = tt.Gen
+       && isLiveIncarnationState slotState && expectedSeq = opSeqs.[timer] then
+        let st = states.[timer]
+        let tr = paOnComplete port token.BootEpoch token.Slot token.Gen st tt.Teardown
+        if tr.Accepted && tt.Pending >= 1 then
+            states.[timer] <- tr.State
+            if slotAcceptsSends slotState && opStateRank st = 1 then
+                let nextFired = satAddCounter tt.Fired 1
+                { BootEpoch = tt.BootEpoch; Slot = tt.Slot; Gen = tt.Gen; Capacity = tt.Capacity
+                  Pending = tt.Pending - 1; Teardown = tt.Teardown - 1; Fired = nextFired
+                  Dropped = tt.Dropped; Outcome = CancelRejected; Delivered = true }
+            else
+                { BootEpoch = tt.BootEpoch; Slot = tt.Slot; Gen = tt.Gen; Capacity = tt.Capacity
+                  Pending = tt.Pending - 1; Teardown = tt.Teardown - 1; Fired = tt.Fired
+                  Dropped = tt.Dropped; Outcome = CancelRejected; Delivered = false }
+        else dropped
+    else dropped
+
+// ---------------------------------------------------------------------------
+// §8.2 rule 5: O(1) per-tag selective receive
+// ---------------------------------------------------------------------------
+
+/// Per-tag dispatch table indexed by the settled tag discriminant of `'Msg`: cell `tag` of
+/// each column belongs to that tag alone, with pairwise disjointness (`View.disjoint Head Count`).
+/// Envelope ids of tag `tag` occupy the FIFO ring `envelopes.[tag * perTagCapacity ..]`.
+type SelectiveTagTable : structOfArrays(alignment = CacheLine), noCopy = {
+    Head  : View<int>
+    Count : View<int>
+} invariant (View.sameLength2 Head Count && View.disjoint Head Count)
+
+/// Explicit status of a selective-tag ring operation so corrupt cursors are NEVER disguised
+/// as full or empty rings.
+type TagOpStatus : struct =
+    | TagOk
+    | TagFull
+    | TagEmpty
+    | TagCorrupt
+
+let tagOpStatusRank (s: TagOpStatus) : int =
+    ensure fun r -> 0 <= r && r <= 3
+    match s with
+    | TagOk -> 0
+    | TagFull -> 1
+    | TagEmpty -> 2
+    | TagCorrupt -> 3
+
+/// One tag's FIFO cursor (head offset, live count within `PerTagCapacity`, and explicit `Status`).
+type TagCursor : struct = {
+    Tag       : int
+    Head      : int
+    Count     : int
+    PrevCount : int
+    Accepted  : bool
+    Status    : TagOpStatus
+} invariant (Tag >= 0 && Head >= 0 && Count >= 0 && PrevCount >= 0)
+
+/// Ring offset of the next free cell of a tag ring (overflow-safe via `MAX_RING_CAPACITY`).
+let tagRingTail (perTagCapacity: int) (head: int) (count: int) : int =
+    require (1 <= perTagCapacity && perTagCapacity <= MAX_RING_CAPACITY
+             && 0 <= head && head < perTagCapacity && 0 <= count && count < perTagCapacity)
+    ensure fun off -> 0 <= off && off < perTagCapacity
+    telemetryWrap perTagCapacity (head + count)
+
+/// Ring offset after `head` in a tag ring.
+let tagRingAdvance (perTagCapacity: int) (head: int) : int =
+    require (1 <= perTagCapacity && perTagCapacity <= MAX_RING_CAPACITY && 0 <= head && head < perTagCapacity)
+    ensure fun h -> 0 <= h && h < perTagCapacity
+    if head + 1 = perTagCapacity then 0 else head + 1
+
+/// Enqueues `envelope` under `tag` in O(1): one cursor read, one envelope write, one count
+/// write. A full tag ring refuses with `Status = TagFull`; a corrupt cursor (`Head` or `Count`
+/// out of range) refuses with `Status = TagCorrupt` without indexing `envelopes`.
+let enqueueByTag (perTagCapacity: int) (tag: int) (envelope: int) (envelopes: int array) (t: SelectiveTagTable) : TagCursor =
+    require (1 <= perTagCapacity && perTagCapacity <= MAX_RING_CAPACITY
+             && 0 <= tag && tag < t.Head.Length && t.Count.Length = t.Head.Length)
+    require (t.Head.Length <= MAX_COUNTER / perTagCapacity && envelopes.Length = t.Head.Length * perTagCapacity)
+    ensure fun c -> c.Tag = tag && 0 <= c.Head && c.Head < perTagCapacity && 0 <= c.Count && c.Count <= perTagCapacity
+    ensure fun c -> c.Accepted = false || (tagOpStatusRank c.Status = 0 && c.Count = c.PrevCount + 1)
+    ensure fun c -> c.Accepted = true || (tagOpStatusRank c.Status = 1 && c.Count = perTagCapacity && c.PrevCount = perTagCapacity)
+                    || (tagOpStatusRank c.Status = 3 && c.Count = 0 && c.PrevCount = 0)
+    let h = t.Head.[tag]
+    let n = t.Count.[tag]
+    if h < 0 || h >= perTagCapacity || n < 0 || n > perTagCapacity then
+        { Tag = tag; Head = 0; Count = 0; PrevCount = 0; Accepted = false; Status = TagCorrupt }
+    elif n < perTagCapacity then
+        let off = tagRingTail perTagCapacity h n
+        envelopes.[tag * perTagCapacity + off] <- envelope
+        t.Count.[tag] <- n + 1
+        { Tag = tag; Head = h; Count = n + 1; PrevCount = n; Accepted = true; Status = TagOk }
+    else { Tag = tag; Head = h; Count = n; PrevCount = n; Accepted = false; Status = TagFull }
+
+/// Outcome of one selective receive on `Tag`: the oldest envelope of that tag, or `None`
+/// with explicit `TagEmpty` vs `TagCorrupt`. Never scans other tags or the mailbox.
+type TagDequeue : struct = {
+    Tag       : int
+    Head      : int
+    Count     : int
+    PrevCount : int
+    Accepted  : bool
+    Status    : TagOpStatus
+    Envelope  : Option<int>
+} invariant (Tag >= 0 && Head >= 0 && Count >= 0 && PrevCount >= 0)
+
+/// Dequeues the oldest envelope of `tag` in O(1), distinguishing `TagEmpty` from `TagCorrupt`.
+let tryDequeueByTag (perTagCapacity: int) (tag: int) (envelopes: int array) (t: SelectiveTagTable) : TagDequeue =
+    require (1 <= perTagCapacity && perTagCapacity <= MAX_RING_CAPACITY
+             && 0 <= tag && tag < t.Head.Length && t.Count.Length = t.Head.Length)
+    require (t.Head.Length <= MAX_COUNTER / perTagCapacity && envelopes.Length = t.Head.Length * perTagCapacity)
+    ensure fun d -> d.Tag = tag && 0 <= d.Head && d.Head < perTagCapacity
+                    && 0 <= d.Count && d.Count <= perTagCapacity
+    ensure fun d -> d.Accepted = false || (tagOpStatusRank d.Status = 0 && d.Count = d.PrevCount - 1)
+    ensure fun d -> d.Accepted = true || (tagOpStatusRank d.Status = 2 && d.Count = 0 && d.PrevCount = 0)
+                    || (tagOpStatusRank d.Status = 3 && d.Count = 0 && d.PrevCount = 0)
+    let h = t.Head.[tag]
+    let n = t.Count.[tag]
+    if h < 0 || h >= perTagCapacity || n < 0 || n > perTagCapacity then
+        { Tag = tag; Head = 0; Count = 0; PrevCount = 0; Accepted = false; Status = TagCorrupt; Envelope = None }
+    elif n >= 1 then
+        let env = envelopes.[tag * perTagCapacity + h]
+        let next = tagRingAdvance perTagCapacity h
+        t.Head.[tag] <- next
+        t.Count.[tag] <- n - 1
+        { Tag = tag; Head = next; Count = n - 1; PrevCount = n; Accepted = true; Status = TagOk; Envelope = Some env }
+    else { Tag = tag; Head = h; Count = 0; PrevCount = 0; Accepted = false; Status = TagEmpty; Envelope = None }
+
+// ---------------------------------------------------------------------------
+// §8.2 rules 1, 3, 4: count-bounded, admission-sensitive Pat step
+// ---------------------------------------------------------------------------
+
+/// Direction of one Pat protocol event on a tag: `!Tag` (send) or `?Tag` (receive).
+type PatDirection : struct =
+    | PatSend
+    | PatReceive
+
+/// What one Pat step did.
+type PatOutcome : struct =
+    | PatAdvanced         // an admitted event within its bound
+    | PatNotAdmitted      // the send was refused at reserve: state unchanged (rule 4)
+    | PatOverflow         // the event would exceed its compile-time bound (CCS8377)
+    | PatNoCapability     // a receive with no delivered, unreceived message of the tag (CCS8377)
+
+let patOutcomeRank (o: PatOutcome) : int =
+    ensure fun r -> 0 <= r && r <= 3
+    match o with
+    | PatAdvanced -> 0
+    | PatNotAdmitted -> 1
+    | PatOverflow -> 2
+    | PatNoCapability -> 3
+
+/// Admission of a delivery as a rank: 1 on the `Ok` branch of its reservation, 0 on the
+/// `Error RpcAdmissionRefused` branch. Body and contract of `patStepRuntime` branch on this
+/// one term.
+let admissionRank (admitted: bool) : int =
+    if admitted then 1 else 0
+
+/// The `!`/`?` multiset count of one tag after a step, with its star-free bounds.
+type PatStep : struct = {
+    Sends    : int
+    Recvs    : int
+    MaxSends : int
+    MaxRecvs : int
+    Outcome  : PatOutcome
+} invariant (0 <= Recvs && Recvs <= Sends && Sends <= MaxSends && Recvs <= MaxRecvs)
+
+/// True iff every admitted send on this tag has been matched by a receive (`sends = recvs`).
+let patSessionBalanced (sends: int) (recvs: int) : bool =
+    require (0 <= recvs && recvs <= sends)
+    ensure fun ok -> ok = false || sends = recvs
+    ensure fun ok -> ok = true || sends <> recvs
+    if sends = recvs then true else false
+
+/// One count-bounded Pat transition (overflow-safe comparisons: `sends >= maxSends`,
+/// `recvs >= maxRecvs`, `recvs >= sends` never evaluate `INT_MAX + 1`).
+let patStepRuntime (dir: PatDirection) (admitted: bool) (sends: int) (recvs: int) (maxSends: int) (maxRecvs: int) : PatStep =
+    require (0 <= recvs && recvs <= sends && sends <= maxSends && recvs <= maxRecvs)
+    ensure fun p -> p.MaxSends = maxSends && p.MaxRecvs = maxRecvs && p.Sends <= maxSends && p.Recvs <= maxRecvs
+    ensure fun p -> (patOutcomeRank p.Outcome = 0
+                     && ((p.Sends = sends + 1 && p.Recvs = recvs) || (p.Sends = sends && p.Recvs = recvs + 1)))
+                    || (patOutcomeRank p.Outcome <> 0 && p.Sends = sends && p.Recvs = recvs)
+    ensure fun p -> admissionRank admitted = 1
+                    || (patOutcomeRank p.Outcome = patOutcomeRank PatNotAdmitted && p.Sends = sends && p.Recvs = recvs)
+    if admissionRank admitted = 1 then
+        match dir with
+        | PatSend ->
+            if sends >= maxSends then { Sends = sends; Recvs = recvs; MaxSends = maxSends; MaxRecvs = maxRecvs; Outcome = PatOverflow }
+            else { Sends = sends + 1; Recvs = recvs; MaxSends = maxSends; MaxRecvs = maxRecvs; Outcome = PatAdvanced }
+        | PatReceive ->
+            if recvs >= maxRecvs then { Sends = sends; Recvs = recvs; MaxSends = maxSends; MaxRecvs = maxRecvs; Outcome = PatOverflow }
+            elif recvs >= sends then { Sends = sends; Recvs = recvs; MaxSends = maxSends; MaxRecvs = maxRecvs; Outcome = PatNoCapability }
+            else { Sends = sends; Recvs = recvs + 1; MaxSends = maxSends; MaxRecvs = maxRecvs; Outcome = PatAdvanced }
+    else { Sends = sends; Recvs = recvs; MaxSends = maxSends; MaxRecvs = maxRecvs; Outcome = PatNotAdmitted }

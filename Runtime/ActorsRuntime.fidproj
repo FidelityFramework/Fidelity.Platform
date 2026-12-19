@@ -1,0 +1,30 @@
+# Pure-NTU Clef actor runtime: Prospero control plane, Olivier mailbox/replyTable/ledger,
+# Ariel actor dispatch over the 3-op PlatformAsync boundary, and the Ariel deterministic
+# single-latency-domain reactor runner (spec/incremental-computation.md §15).
+# Authoritative specs: clef-lang-spec/spec/prospero-supervision.md,
+#                      spec/scheduler-contract.md, spec/synchronous-rpc-liveness.md,
+#                      spec/platform-bindings.md (PlatformAsync Quiescence Boundary)
+# Mechanized proofs: ClefSpec.Semantics.Prospero, ClefSpec.Semantics.Split32Seqlock
+
+[package]
+name = "Fidelity.Platform.ActorsRuntime"
+version = "0.1.0"
+description = "Prospero supervision step, Olivier reserve/commit envelope pool, epoch-keyed replyTable and TeardownLedger, Ariel profile dispatch legs, and the live ActorSystemRuntime carrier."
+
+[compilation]
+target = "library"
+
+[dependencies]
+BAREWire = { path = "../../BAREWire/clef/BAREWire.fidproj" }
+
+[build]
+output = "actorsruntime"
+output_kind = "library"
+sources = [
+    "../Contracts/PlatformAsync.clef",
+    "Prospero/ControlPlane.clef",
+    "Olivier/MailboxAndReply.clef",
+    "Ariel/Dispatch.clef",
+    "Ariel/ReactorRuntime.clef",
+    "Ariel/ActorSystemRuntime.clef"
+]

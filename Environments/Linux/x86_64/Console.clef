@@ -8,14 +8,11 @@
 module Console
 
 /// Standard file descriptors
-[<Literal>]
-let STDIN = 0
+let literal STDIN = 0
 
-[<Literal>]
-let STDOUT = 1
+let literal STDOUT = 1
 
-[<Literal>]
-let STDERR = 2
+let literal STDERR = 2
 
 /// Read a line from stdin, returning it as a string.
 /// Requires its own source-owned input buffer contract before native admission.
@@ -52,5 +49,4 @@ let errorln (s: string) : unit =
 /// and the compiler's `Sys.readline` lowering and the input-bound proof
 /// obligations read it from that declaration, never from a literal of their
 /// own (BAREWire docs/11, "three observers, one truth").
-[<Literal>]
-let READLINE_CAPACITY = 1024
+let literal READLINE_CAPACITY = 1024

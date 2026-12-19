@@ -1,0 +1,1738 @@
+module Fidelity.Platform.Runtime.Ariel.ActorSystemRuntime
+
+open Clef.Core.Actors
+open Clef.SI
+open Fidelity.Platform.Contracts.PlatformAsync
+open Fidelity.Platform.Runtime.Prospero.ControlPlane
+open Fidelity.Platform.Runtime.Olivier.MailboxAndReply
+open Fidelity.Platform.Runtime.Ariel.Dispatch
+
+// Live multi-actor runtime carrier (clef-lang-spec/spec/prospero-supervision.md §§2-9,
+// spec/scheduler-contract.md §§3-9, spec/synchronous-rpc-liveness.md, spec/platform-bindings.md
+// "PlatformAsync Quiescence Boundary"). One `ActorSystemCarrier` owns a supervision domain:
+// the Prospero ControlPlane columns, per-slot Olivier message rings and EnvelopePools, the
+// epoch-keyed replyTable, per-incarnation TimerEdgeTables and TeardownLedgers, and the Ariel
+// ready ring. Every column is allocated once by `rtCreateSystem`; no entry point allocates.
+// Pure NTU Clef: zero width-named types, zero exceptions.
+
+/// Upper bound on `maxActors`, `mailboxCap` and `maxTimers` accepted by `rtCreateSystem`.
+let literal RT_MAX_DIM = 4096
+
+/// Request-ring sentinel meaning "this envelope carries no reply key" (a plain `tell`).
+let literal NO_CALLER = -1
+
+/// Index of each field of the active turn's current message (`CurMsg` column).
+let literal CUR_TAG = 0
+let literal CUR_PAYLOAD = 1
+let literal CUR_CALLER_SLOT = 2
+let literal CUR_CALLER_GEN = 3
+let literal CUR_CALLER_SEQ = 4
+let literal CUR_MSG_WIDTH = 5
+
+/// Suspension state of a slot's active DCont frame. `NotSuspended` is the zero case.
+type SuspendState : struct =
+    | NotSuspended      // no suspended cut
+    | AwaitingReply     // suspended at a `postAndReply` cut; `CutClaim` is `CutOpen`
+    | ResumeReady       // a resumption edge claimed the cut; the next dispatch resumes the frame
+
+let suspendStateRank (s: SuspendState) : int =
+    ensure fun r -> 0 <= r && r <= 2
+    match s with
+    | NotSuspended -> 0
+    | AwaitingReply -> 1
+    | ResumeReady -> 2
+
+/// One supervision domain's live runtime state, structure-of-arrays. Scalar registers
+/// (`ActiveSlot`, `NextSeq`, `NowMs`, `TurnCount`, `SpawnSeq`, `Ready`, `Telemetry`) are
+/// single-cell columns so the by-value carrier is updated in place.
+type ActorSystemCarrier : struct = {
+    MaxActors      : int
+    MailboxCap     : int
+    MaxTimers      : int
+    BootEpoch      : int
+    // Prospero ControlPlane columns (§5: Header, RestartCount, WindowStart, TeardownCount,
+    // Mailbox) and the supervision side columns
+    Plane          : ControlPlane
+    SpawnOrder     : int array
+    CutClaim       : CutClaimState array
+    ExecActive     : bool array
+    SlotStates     : SlotState array          // Ariel dispatch mirror of `Header.[i].State`
+    ActorState     : int array
+    InitialState   : int array
+    // Olivier per-slot message rings (§8) and reserve/commit envelope pools
+    Pools          : EnvelopePool array
+    MsgHead        : int array
+    MsgCount       : int array
+    MsgTag         : int array array
+    MsgPayload     : int array array
+    MsgCallerSlot  : int array array
+    MsgCallerGen   : int array array
+    MsgCallerSeq   : int array array
+    CurMsg         : int array
+    // Epoch-keyed replyTable, indexed by caller slot
+    ReplyTable     : ReplyEntry array
+    ReplyCallee    : int array
+    ReplyDeadline  : int<ms> array
+    ReplyValue     : int array
+    // Per-incarnation TimerEdgeTables over the 3-op PlatformAsync boundary
+    TimerTables    : TimerEdgeTable array
+    TimerStates    : AsyncOpState array array
+    TimerSeqs      : int array array
+    TimerDeadlines : int<ms> array array
+    TimerTags      : int array array
+    // Per-slot control-plane timer delivery ring (outside EnvelopePool; immune to mailbox saturation)
+    CtrlTimerHead  : int array
+    CtrlTimerCount : int array
+    CtrlTimerTags  : int array array
+    CtrlTimerIdxs  : int array array
+    // Per-incarnation TeardownLedgers (§7 stage 2)
+    Ledgers        : TeardownLedger array
+    LedgerHandles  : int array array
+    LedgerReleased : int array array
+    // Ariel ready ring and dispatch states
+    ReadySlots     : int array
+    Disp           : ActorDispatchState array
+    Ready          : ReadyRing array
+    // Bounded control-plane telemetry (§9)
+    TelCells       : SeqlockCell array
+    Telemetry      : TelemetryRing array
+    // Active suspended DCont frame per slot
+    SuspendedCut   : int array
+    SuspendedState : SuspendState array
+    // Scalar registers
+    ActiveSlot     : int array
+    NextSeq        : int array
+    NowMs          : int<ms> array
+    TurnCount      : int array
+    SpawnSeq       : int array
+}
+
+// ---------------------------------------------------------------------------
+// System construction
+// ---------------------------------------------------------------------------
+
+/// Allocates one supervision domain of `maxActors` vacant slots, each with a `mailboxCap`
+/// envelope ring and pool, `maxTimers` standalone timers, and a `maxTimers`-handle ledger.
+/// This is the only allocating entry point; every later operation is in place.
+let rtCreateSystem (maxActors: int) (mailboxCap: int) (maxTimers: int) (bootEpoch: int) : ActorSystemCarrier =
+    require (1 <= maxActors && maxActors <= RT_MAX_DIM && 1 <= mailboxCap && mailboxCap <= RT_MAX_DIM)
+    require (1 <= maxTimers && maxTimers <= RT_MAX_DIM && 1 <= bootEpoch && bootEpoch <= MAX_COUNTER)
+    ensure fun s -> s.MaxActors = maxActors && s.MailboxCap = mailboxCap && s.MaxTimers = maxTimers
+                    && s.BootEpoch = bootEpoch
+    ensure fun s -> s.Pools.Length = maxActors && s.ReplyTable.Length = maxActors
+                    && s.TimerTables.Length = maxActors && s.Ready.Length = 1 && s.ActiveSlot.Length = 1
+    let pool0 : EnvelopePool = { Capacity = mailboxCap; Used = 0; Reserved = 0; Slab = 0; Freed = 0; Refused = 0 }
+    let tt0 : TimerEdgeTable = { BootEpoch = bootEpoch; Slot = 0; Gen = 0; Capacity = maxTimers; Pending = 0
+                                 Teardown = 0; Fired = 0; Dropped = 0 }
+    let ledger0 : TeardownLedger = { BootEpoch = bootEpoch; Slot = 0; Gen = 0; Capacity = maxTimers; Count = 0; Finalized = 0 }
+    let ring0 : ReadyRing = { Capacity = maxActors; Head = 0; Count = 0 }
+    let tel0 : TelemetryRing = { WriteCursor = 0; ReadCursor = 0; Capacity = maxActors; DroppedCount = 0 }
+    let cell0 : SeqlockCell = { Seq = 0; Lo32 = 0; Hi32 = 0 }
+    let reply0 : ReplyEntry = { State = ReplyVacant; BootEpoch = 0; Slot = 0; Gen = 0; Seq = 0; Fault = RpcTimeout }
+    let empty : int array = Array.zeroCreate 0
+    let emptyOps : AsyncOpState array = Array.zeroCreate 0
+    let emptyMs : int<ms> array = Array.zeroCreate 0
+    let msgTag : int array array = Array.create maxActors empty
+    let msgPayload : int array array = Array.create maxActors empty
+    let msgCallerSlot : int array array = Array.create maxActors empty
+    let msgCallerGen : int array array = Array.create maxActors empty
+    let msgCallerSeq : int array array = Array.create maxActors empty
+    let timerStates : AsyncOpState array array = Array.create maxActors emptyOps
+    let timerSeqs : int array array = Array.create maxActors empty
+    let timerDeadlines : int<ms> array array = Array.create maxActors emptyMs
+    let timerTags : int array array = Array.create maxActors empty
+    let ctrlTimerTags : int array array = Array.create maxActors empty
+    let ctrlTimerIdxs : int array array = Array.create maxActors empty
+    let ledgerHandles : int array array = Array.create maxActors empty
+    let ledgerReleased : int array array = Array.create maxActors empty
+    let timerTables : TimerEdgeTable array = Array.create maxActors tt0
+    let ledgers : TeardownLedger array = Array.create maxActors ledger0
+    let replyCallee : int array = Array.create maxActors NO_CALLER
+    let suspendedCut : int array = Array.create maxActors NO_CALLER
+    let headers : SlotHeader array = Array.zeroCreate maxActors
+    let restartCounts : int array = Array.zeroCreate maxActors
+    let windowStarts : int<ms> array = Array.zeroCreate maxActors
+    let teardownCounts : int array = Array.zeroCreate maxActors
+    let mailboxes : int array = Array.zeroCreate maxActors
+    let plane : ControlPlane =
+        { Header = View.ofArray headers; RestartCount = View.ofArray restartCounts
+          WindowStart = View.ofArray windowStarts; TeardownCount = View.ofArray teardownCounts
+          Mailbox = View.ofArray mailboxes }
+    let mutable i = 0
+    while i < maxActors do
+        invariant (0 <= i && i <= maxActors)
+        decreases (maxActors - i)
+        msgTag.[i] <- Array.zeroCreate mailboxCap
+        msgPayload.[i] <- Array.zeroCreate mailboxCap
+        msgCallerSlot.[i] <- Array.create mailboxCap NO_CALLER
+        msgCallerGen.[i] <- Array.zeroCreate mailboxCap
+        msgCallerSeq.[i] <- Array.zeroCreate mailboxCap
+        timerStates.[i] <- Array.zeroCreate maxTimers
+        timerSeqs.[i] <- Array.zeroCreate maxTimers
+        timerDeadlines.[i] <- Array.zeroCreate maxTimers
+        timerTags.[i] <- Array.zeroCreate maxTimers
+        ctrlTimerTags.[i] <- Array.zeroCreate maxTimers
+        ctrlTimerIdxs.[i] <- Array.zeroCreate maxTimers
+        ledgerHandles.[i] <- Array.zeroCreate maxTimers
+        ledgerReleased.[i] <- Array.zeroCreate maxTimers
+        timerTables.[i] <- { tt0 with Slot = i }
+        ledgers.[i] <- { ledger0 with Slot = i }
+        i <- i + 1
+    { MaxActors = maxActors; MailboxCap = mailboxCap; MaxTimers = maxTimers; BootEpoch = bootEpoch
+      Plane = plane; SpawnOrder = Array.zeroCreate maxActors
+      CutClaim = Array.zeroCreate maxActors; ExecActive = Array.zeroCreate maxActors
+      SlotStates = Array.zeroCreate maxActors; ActorState = Array.zeroCreate maxActors
+      InitialState = Array.zeroCreate maxActors
+      Pools = Array.create maxActors pool0; MsgHead = Array.zeroCreate maxActors; MsgCount = Array.zeroCreate maxActors
+      MsgTag = msgTag; MsgPayload = msgPayload; MsgCallerSlot = msgCallerSlot; MsgCallerGen = msgCallerGen
+      MsgCallerSeq = msgCallerSeq; CurMsg = Array.zeroCreate CUR_MSG_WIDTH
+      ReplyTable = Array.create maxActors reply0; ReplyCallee = replyCallee
+      ReplyDeadline = Array.zeroCreate maxActors; ReplyValue = Array.zeroCreate maxActors
+      TimerTables = timerTables; TimerStates = timerStates; TimerSeqs = timerSeqs
+      TimerDeadlines = timerDeadlines; TimerTags = timerTags
+      CtrlTimerHead = Array.zeroCreate maxActors; CtrlTimerCount = Array.zeroCreate maxActors
+      CtrlTimerTags = ctrlTimerTags; CtrlTimerIdxs = ctrlTimerIdxs
+      Ledgers = ledgers; LedgerHandles = ledgerHandles; LedgerReleased = ledgerReleased
+      ReadySlots = Array.zeroCreate maxActors; Disp = Array.zeroCreate maxActors; Ready = Array.create 1 ring0
+      TelCells = Array.create maxActors cell0; Telemetry = Array.create 1 tel0
+      SuspendedCut = suspendedCut; SuspendedState = Array.zeroCreate maxActors
+      ActiveSlot = Array.create 1 NO_ACTOR; NextSeq = Array.zeroCreate 1; NowMs = Array.zeroCreate 1
+      TurnCount = Array.zeroCreate 1; SpawnSeq = Array.zeroCreate 1 }
+
+/// Largest delay, timeout or clock advance accepted in one call; the logical clock saturates
+/// at `RT_MAX_CLOCK_MS` so `now + delay` never overflows.
+let literal RT_MAX_DELAY = 1073741823
+
+/// Tag stamped on a synchronous request envelope pushed by `rtBeginPostAndReply`.
+let literal RPC_REQUEST_TAG = -2
+
+/// Tag reported in `CurMsg` when a dispatch resumes a suspended frame rather than delivering
+/// an envelope; `NO_MESSAGE_TAG` when the dispatched slot had nothing queued.
+let literal RESUME_TAG = -3
+let literal NO_MESSAGE_TAG = -4
+
+// ---------------------------------------------------------------------------
+// Internal helpers. Every helper `require`s the full carrier shape (every column length), which each
+// public entry point establishes with one inline guard; none allocates.
+// ---------------------------------------------------------------------------
+
+/// The incarnation token of `slot` at generation `gen`.
+let tokenAt (bootEpoch: int) (slot: int) (gen: int) : IncarnationToken =
+    require (bootEpoch >= 1 && slot >= 0 && gen >= 0)
+    ensure fun t -> t.BootEpoch = bootEpoch && t.Slot = slot && t.Gen = gen
+    let t : IncarnationToken = { BootEpoch = bootEpoch; Slot = slot; Gen = gen }
+    t
+
+/// Mirrors `Plane.Header.[slot].State` into the Ariel dispatch column.
+let syncSlotState (sys: ActorSystemCarrier) (slot: int) : unit =
+    require (0 <= slot && slot < sys.Plane.Header.Length && sys.SlotStates.Length = sys.Plane.Header.Length)
+    sys.SlotStates.[slot] <- sys.Plane.Header.[slot].State
+
+/// Advances `slot` by one non-directive control event through `controlPlaneStepSoA`, in place
+/// over `sys.Plane`, and mirrors the resulting state for dispatch.
+let controlStep (sys: ActorSystemCarrier) (slot: int) (ev: ControlEvent) : unit =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (0 <= slot && slot < sys.MaxActors)
+    if 0 <= sys.Plane.TeardownCount.[slot] && sys.Plane.TeardownCount.[slot] <= MAX_COUNTER
+       && sys.Plane.RestartCount.[slot] >= 0 && sys.Plane.WindowStart.[slot] >= 0<ms> && sys.NowMs.[0] >= 0<ms> then
+        let step = controlPlaneStepSoA MAX_GEN sys.BootEpoch sys.ExecActive.[slot] sys.NowMs.[0] 1<ms> 1 ev slot sys.Plane
+        if step.Teardown >= 0 then syncSlotState sys slot
+
+/// Marks `slot` ready in the Ariel ready ring (`enqueueReady`), gated on its SlotState.
+let enqueueSlot (sys: ActorSystemCarrier) (slot: int) : EnqueueOutcome =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (0 <= slot && slot < sys.MaxActors)
+    let r = sys.Ready.[0]
+    if r.Capacity = sys.MaxActors && r.Capacity <= MAX_RING_CAPACITY && 0 <= r.Head && r.Head < r.Capacity
+       && 0 <= r.Count && r.Count <= r.Capacity then
+        let e = enqueueReady slot sys.SlotStates sys.ReadySlots sys.Disp r
+        sys.Ready.[0] <- enqueueRing e
+        e.Outcome
+    else RingFullRejected
+
+/// Reserves one unit of `slot`'s EnvelopePool credit (`reserveOrCount`), writes the envelope
+/// at the ring tail and commits it (`commitEnvelope`). A refusal leaves the ring untouched and
+/// counts the refusal in the pool (§6).
+let pushEnvelope (sys: ActorSystemCarrier) (slot: int) (tag: int) (payload: int) (callerSlot: int) (callerGen: int) (callerSeq: int) : bool =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (0 <= slot && slot < sys.MaxActors)
+    if sys.MsgTag.[slot].Length = sys.MailboxCap && sys.MsgPayload.[slot].Length = sys.MailboxCap
+       && sys.MsgCallerSlot.[slot].Length = sys.MailboxCap && sys.MsgCallerGen.[slot].Length = sys.MailboxCap
+       && sys.MsgCallerSeq.[slot].Length = sys.MailboxCap
+       && 0 <= sys.MsgCount.[slot] && sys.MsgCount.[slot] < sys.MailboxCap
+       && 0 <= sys.MsgHead.[slot] && sys.MsgHead.[slot] < sys.MailboxCap then
+        let p = sys.Pools.[slot]
+        if p.Capacity >= 1 && p.Reserved >= 0 && p.Slab >= 0 && p.Freed >= 0 && 0 <= p.Refused && p.Refused <= MAX_COUNTER
+           && p.Used = p.Reserved + p.Slab + p.Freed && p.Used <= p.Capacity then
+            let r = reserveOrCount sys.Plane.Header.[slot].State p
+            let q = reserveResultPool r
+            if r.Granted && q.Reserved >= 1 && q.Capacity >= 1 && q.Slab >= 0 && q.Freed >= 0
+               && 0 <= q.Refused && q.Refused <= MAX_COUNTER && q.Used = q.Reserved + q.Slab + q.Freed && q.Used <= q.Capacity then
+                let raw = sys.MsgHead.[slot] + sys.MsgCount.[slot]
+                let idx = if raw >= sys.MailboxCap then raw - sys.MailboxCap else raw
+                if 0 <= idx && idx < sys.MailboxCap then
+                    sys.MsgTag.[slot].[idx] <- tag
+                    sys.MsgPayload.[slot].[idx] <- payload
+                    sys.MsgCallerSlot.[slot].[idx] <- callerSlot
+                    sys.MsgCallerGen.[slot].[idx] <- callerGen
+                    sys.MsgCallerSeq.[slot].[idx] <- callerSeq
+                    sys.MsgCount.[slot] <- sys.MsgCount.[slot] + 1
+                    sys.Pools.[slot] <- commitEnvelope q
+                    true
+                else
+                    sys.Pools.[slot] <- releaseReservation q
+                    false
+            else
+                sys.Pools.[slot] <- q
+                false
+        else false
+    else false
+
+/// Consumes `slot`'s head envelope into `CurMsg`, freeing its slab slot strictly before
+/// returning its credit (§8 rule 3). Returns whether an envelope was consumed.
+let popEnvelope (sys: ActorSystemCarrier) (slot: int) : bool =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (0 <= slot && slot < sys.MaxActors)
+    if sys.MsgTag.[slot].Length = sys.MailboxCap && sys.MsgPayload.[slot].Length = sys.MailboxCap
+       && sys.MsgCallerSlot.[slot].Length = sys.MailboxCap && sys.MsgCallerGen.[slot].Length = sys.MailboxCap
+       && sys.MsgCallerSeq.[slot].Length = sys.MailboxCap
+       && 1 <= sys.MsgCount.[slot] && sys.MsgCount.[slot] <= sys.MailboxCap
+       && 0 <= sys.MsgHead.[slot] && sys.MsgHead.[slot] < sys.MailboxCap then
+        let p = sys.Pools.[slot]
+        if p.Capacity >= 1 && p.Reserved >= 0 && p.Slab >= 1 && p.Freed >= 0 && 0 <= p.Refused && p.Refused <= MAX_COUNTER
+           && p.Used = p.Reserved + p.Slab + p.Freed && p.Used <= p.Capacity then
+            let h = sys.MsgHead.[slot]
+            sys.CurMsg.[CUR_TAG] <- sys.MsgTag.[slot].[h]
+            sys.CurMsg.[CUR_PAYLOAD] <- sys.MsgPayload.[slot].[h]
+            sys.CurMsg.[CUR_CALLER_SLOT] <- sys.MsgCallerSlot.[slot].[h]
+            sys.CurMsg.[CUR_CALLER_GEN] <- sys.MsgCallerGen.[slot].[h]
+            sys.CurMsg.[CUR_CALLER_SEQ] <- sys.MsgCallerSeq.[slot].[h]
+            sys.MsgHead.[slot] <- (if h + 1 = sys.MailboxCap then 0 else h + 1)
+            sys.MsgCount.[slot] <- sys.MsgCount.[slot] - 1
+            sys.Pools.[slot] <- freeSlabBeforeReturnCredit p
+            true
+        else false
+    else false
+
+/// Enqueues an expired timer delivery `(tag, timerIdx)` onto `slot`'s control-plane timer ring,
+/// outside `EnvelopePool`, so timer expiry is immune to data-plane mailbox saturation.
+let pushCtrlTimer (sys: ActorSystemCarrier) (slot: int) (tag: int) (timerIdx: int) : bool =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (0 <= slot && slot < sys.MaxActors)
+    if sys.CtrlTimerTags.[slot].Length = sys.MaxTimers && sys.CtrlTimerIdxs.[slot].Length = sys.MaxTimers
+       && 0 <= sys.CtrlTimerCount.[slot] && sys.CtrlTimerCount.[slot] < sys.MaxTimers
+       && 0 <= sys.CtrlTimerHead.[slot] && sys.CtrlTimerHead.[slot] < sys.MaxTimers then
+        let raw = sys.CtrlTimerHead.[slot] + sys.CtrlTimerCount.[slot]
+        let idx = if raw >= sys.MaxTimers then raw - sys.MaxTimers else raw
+        if 0 <= idx && idx < sys.MaxTimers then
+            sys.CtrlTimerTags.[slot].[idx] <- tag
+            sys.CtrlTimerIdxs.[slot].[idx] <- timerIdx
+            sys.CtrlTimerCount.[slot] <- sys.CtrlTimerCount.[slot] + 1
+            true
+        else false
+    else false
+
+/// Consumes `slot`'s head control-plane timer delivery into `CurMsg` without touching `EnvelopePool`.
+let popCtrlTimer (sys: ActorSystemCarrier) (slot: int) : bool =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (0 <= slot && slot < sys.MaxActors)
+    if sys.CtrlTimerTags.[slot].Length = sys.MaxTimers && sys.CtrlTimerIdxs.[slot].Length = sys.MaxTimers
+       && 1 <= sys.CtrlTimerCount.[slot] && sys.CtrlTimerCount.[slot] <= sys.MaxTimers
+       && 0 <= sys.CtrlTimerHead.[slot] && sys.CtrlTimerHead.[slot] < sys.MaxTimers then
+        let h = sys.CtrlTimerHead.[slot]
+        sys.CurMsg.[CUR_TAG] <- sys.CtrlTimerTags.[slot].[h]
+        sys.CurMsg.[CUR_PAYLOAD] <- sys.CtrlTimerIdxs.[slot].[h]
+        sys.CurMsg.[CUR_CALLER_SLOT] <- NO_CALLER
+        sys.CurMsg.[CUR_CALLER_GEN] <- 0
+        sys.CurMsg.[CUR_CALLER_SEQ] <- 0
+        sys.CtrlTimerHead.[slot] <- (if h + 1 = sys.MaxTimers then 0 else h + 1)
+        sys.CtrlTimerCount.[slot] <- sys.CtrlTimerCount.[slot] - 1
+        true
+    else false
+
+/// Writes a synthetic (non-envelope) current message.
+let setCurMsg (sys: ActorSystemCarrier) (tag: int) : unit =
+    require (sys.CurMsg.Length = CUR_MSG_WIDTH)
+    sys.CurMsg.[CUR_TAG] <- tag
+    sys.CurMsg.[CUR_PAYLOAD] <- 0
+    sys.CurMsg.[CUR_CALLER_SLOT] <- NO_CALLER
+    sys.CurMsg.[CUR_CALLER_GEN] <- 0
+    sys.CurMsg.[CUR_CALLER_SEQ] <- 0
+
+/// A resumption edge (reply, timeout or callee fault) claims `caller`'s suspended cut
+/// (`cutClaimAt ClaimantEdge`, VC-ONE against Prospero) and re-enqueues it. A cut already
+/// claimed by Prospero (caller crashed) is never resumed.
+let resumeCaller (sys: ActorSystemCarrier) (caller: int) : bool =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (0 <= caller && caller < sys.MaxActors)
+    if cutClaimAt caller ClaimantEdge sys.CutClaim then
+        sys.SuspendedState.[caller] <- ResumeReady
+        let o = enqueueSlot sys caller
+        enqueueOutcomeRank o <= 1
+    else false
+
+/// Rebinds every per-incarnation column of `slot` to its current generation after a spawn or
+/// restart: fresh TimerEdgeTable and TeardownLedger, recycled retired timer cells (ABA-safe
+/// `OpSeq + 1`), an empty envelope ring and pool, an open cut, and the initial actor state.
+let rebindIncarnation (sys: ActorSystemCarrier) (slot: int) : unit =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (0 <= slot && slot < sys.MaxActors)
+    let gen = sys.Plane.Header.[slot].Gen
+    if 0 <= gen && gen <= MAX_GEN then
+        let tt : TimerEdgeTable = { BootEpoch = sys.BootEpoch; Slot = slot; Gen = gen; Capacity = sys.MaxTimers
+                                    Pending = 0; Teardown = 0; Fired = 0; Dropped = 0 }
+        sys.TimerTables.[slot] <- tt
+        if sys.TimerStates.[slot].Length = sys.MaxTimers && sys.TimerSeqs.[slot].Length = sys.MaxTimers
+           && sys.TimerDeadlines.[slot].Length = sys.MaxTimers then
+            let mutable i = 0
+            while i < sys.MaxTimers do
+                invariant (0 <= i && i <= sys.MaxTimers)
+                decreases (sys.MaxTimers - i)
+                if 0 <= sys.TimerSeqs.[slot].[i] && sys.TimerSeqs.[slot].[i] <= MAX_OP_SEQ then
+                    let _ = recycleTimerSlot i sys.TimerStates.[slot] sys.TimerSeqs.[slot] sys.TimerDeadlines.[slot]
+                i <- i + 1
+        let prevFin = sys.Ledgers.[slot].Finalized
+        let fin = if 0 <= prevFin && prevFin <= MAX_COUNTER then prevFin else 0
+        let l : TeardownLedger = { BootEpoch = sys.BootEpoch; Slot = slot; Gen = gen; Capacity = sys.MaxTimers
+                                   Count = 0; Finalized = fin }
+        sys.Ledgers.[slot] <- l
+        let prevRefused = sys.Pools.[slot].Refused
+        let refused = if 0 <= prevRefused && prevRefused <= MAX_COUNTER then prevRefused else 0
+        let p : EnvelopePool = { Capacity = sys.MailboxCap; Used = 0; Reserved = 0; Slab = 0; Freed = 0; Refused = refused }
+        sys.Pools.[slot] <- p
+        sys.MsgHead.[slot] <- 0
+        sys.MsgCount.[slot] <- 0
+        sys.CtrlTimerHead.[slot] <- 0
+        sys.CtrlTimerCount.[slot] <- 0
+        resetCutClaimAt slot sys.CutClaim
+        sys.SuspendedState.[slot] <- NotSuspended
+        sys.SuspendedCut.[slot] <- NO_CALLER
+        sys.ReplyCallee.[slot] <- NO_CALLER
+        sys.ActorState.[slot] <- sys.InitialState.[slot]
+        sys.ExecActive.[slot] <- false
+        sys.Plane.Mailbox.[slot] <- 1
+
+/// Stage 1 of §7 on `slot`: Prospero claims a suspended cut (so a late resumption edge
+/// loses), the executing turn is cut, and a running dispatch is released.
+let stageOneCut (sys: ActorSystemCarrier) (slot: int) : unit =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (0 <= slot && slot < sys.MaxActors)
+    if suspendStateRank sys.SuspendedState.[slot] = 1 then
+        if cutClaimAt slot ClaimantProspero sys.CutClaim then
+            sys.SuspendedState.[slot] <- NotSuspended
+    sys.ExecActive.[slot] <- false
+    if dispStateRank sys.Disp.[slot] = 2 then sys.Disp.[slot] <- DispIdle
+    if sys.ActiveSlot.[0] = slot then sys.ActiveSlot.[0] <- NO_ACTOR
+
+/// Stage 2 of §7 on quarantined `slot`: quiesces its own outstanding call
+/// (`quiesceCallerReply`), faults every call addressed to it with `fault` and resumes those
+/// callers, drains its EnvelopePool (`drainQuarantinedPool`), cancels every armed timer to
+/// `QuiescedNow` (each counted down through `EvCancel`), finalizes its TeardownLedger, and
+/// steps `EvQuiesced` (SlotQuarantined -> SlotDown once `Teardown = 0`).
+let stageTwoQuiesce (sys: ActorSystemCarrier) (slot: int) (fault: RpcFault) : unit =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (0 <= slot && slot < sys.MaxActors)
+    let gen = sys.Plane.Header.[slot].Gen
+    if 0 <= gen && gen <= MAX_GEN then
+        let tok = tokenAt sys.BootEpoch slot gen
+        if quiesceCallerReply tok sys.ReplyTable then sys.ReplyCallee.[slot] <- NO_CALLER
+        let mutable c = 0
+        while c < sys.MaxActors do
+            invariant (0 <= c && c <= sys.MaxActors)
+            decreases (sys.MaxActors - c)
+            let e = sys.ReplyTable.[c]
+            if sys.ReplyCallee.[c] = slot && replyStateRank e.State = 1
+               && e.BootEpoch >= 1 && e.Slot = c && e.Gen >= 0 && 0 <= e.Seq && e.Seq <= MAX_SEQ then
+                let k : ReplyKey = { Caller = tokenAt e.BootEpoch c e.Gen; Seq = e.Seq }
+                if 0 <= k.Caller.Slot && k.Caller.Slot < sys.ReplyTable.Length && k.Caller.BootEpoch >= 1 && k.Caller.Gen >= 0 && 0 <= k.Seq && k.Seq <= MAX_SEQ
+                   && settleReplyAt sys.ReplyTable k ReplyCalleeFaulted fault then
+                    sys.ReplyCallee.[c] <- NO_CALLER
+                    let _ = resumeCaller sys c
+            c <- c + 1
+        let p = sys.Pools.[slot]
+        if p.Capacity >= 1 && p.Reserved >= 0 && p.Slab >= 0 && p.Freed >= 0 && 0 <= p.Refused && p.Refused <= MAX_COUNTER
+           && p.Used = p.Reserved + p.Slab + p.Freed && p.Used <= p.Capacity then
+            sys.Pools.[slot] <- drainQuarantinedPool p
+        sys.MsgHead.[slot] <- 0
+        sys.MsgCount.[slot] <- 0
+        sys.CtrlTimerHead.[slot] <- 0
+        sys.CtrlTimerCount.[slot] <- 0
+        if sys.TimerStates.[slot].Length = sys.MaxTimers && sys.TimerSeqs.[slot].Length = sys.MaxTimers then
+            let port : PlatformAsyncPort = { Adapter = AdapterIoUring; BootEpoch = sys.BootEpoch; Slot = slot; Gen = gen
+                                             Capacity = sys.MaxTimers }
+            let mutable i = 0
+            while i < sys.MaxTimers do
+                invariant (0 <= i && i <= sys.MaxTimers)
+                decreases (sys.MaxTimers - i)
+                let tt = sys.TimerTables.[slot]
+                if opStateRank sys.TimerStates.[slot].[i] = 1 && tt.Capacity = sys.MaxTimers
+                   && tt.BootEpoch >= 1 && tt.Slot >= 0 && tt.Gen >= 0 && 0 <= tt.Pending && tt.Pending <= tt.Capacity
+                   && tt.Pending <= tt.Teardown && tt.Teardown <= MAX_COUNTER
+                   && 0 <= tt.Fired && tt.Fired <= MAX_COUNTER && 0 <= tt.Dropped && tt.Dropped <= MAX_COUNTER
+                   && 0 <= sys.TimerSeqs.[slot].[i] && sys.TimerSeqs.[slot].[i] <= MAX_OP_SEQ then
+                    let c1 = cancelTimer port tok sys.Plane.Header.[slot].State QuiescedNow i sys.TimerSeqs.[slot].[i]
+                                         sys.TimerStates.[slot] sys.TimerSeqs.[slot] tt
+                    if c1.Pending = tt.Pending - 1 && c1.Teardown = tt.Teardown - 1 then
+                        sys.TimerTables.[slot] <- timerStepTable c1
+                        controlStep sys slot (EvCancel QuiescedNow)
+                i <- i + 1
+        let l = sys.Ledgers.[slot]
+        if l.BootEpoch >= 1 && l.Slot >= 0 && l.Gen >= 0 && l.Capacity >= 1 && 0 <= l.Count && l.Count <= l.Capacity
+           && 0 <= l.Finalized && l.Finalized <= MAX_COUNTER
+           && sys.LedgerHandles.[slot].Length = l.Capacity && sys.LedgerReleased.[slot].Length >= l.Count then
+            sys.Ledgers.[slot] <- finalizeActorLedger sys.LedgerHandles.[slot] sys.LedgerReleased.[slot] l
+        sys.ExecActive.[slot] <- false
+        controlStep sys slot EvQuiesced
+
+/// Quarantines a live `slot` with fate `FateCrashed` (`EvFateClaim` from SlotActive,
+/// `EvInitFault` from SlotInitializing; a SlotQuarantined slot is already stopping) and runs
+/// both quiescence stages. Returns whether the slot reached SlotDown.
+let crashSlot (sys: ActorSystemCarrier) (slot: int) (fault: RpcFault) : bool =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (0 <= slot && slot < sys.MaxActors)
+    let sr = slotStateRank sys.Plane.Header.[slot].State
+    if sr = SLOT_RANK_ACTIVE || sr = SLOT_RANK_INITIALIZING || sr = SLOT_RANK_QUARANTINED then
+        stageOneCut sys slot
+        if sr = SLOT_RANK_ACTIVE then controlStep sys slot (EvFateClaim FateCrashed)
+        elif sr = SLOT_RANK_INITIALIZING then controlStep sys slot EvInitFault
+        stageTwoQuiesce sys slot fault
+        slotStateRank sys.Plane.Header.[slot].State = SLOT_RANK_DOWN
+    else false
+
+/// Completes every restart left in SlotInitializing by a supervision pass: rebinds the new
+/// incarnation and admits its first turn (SlotInitializing -> SlotActive).
+let activateRestarted (sys: ActorSystemCarrier) : int =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    ensure fun n -> 0 <= n && n <= sys.MaxActors
+    let mutable n = 0
+    let mutable i = 0
+    while i < sys.MaxActors do
+        invariant (0 <= i && i <= sys.MaxActors && 0 <= n && n <= i)
+        decreases (sys.MaxActors - i)
+        if slotStateRank sys.Plane.Header.[i].State = SLOT_RANK_INITIALIZING then
+            rebindIncarnation sys i
+            controlStep sys i EvFirstTurn
+            n <- n + 1
+        i <- i + 1
+    n
+
+// ---------------------------------------------------------------------------
+// Public entry points (Wave 3 Baker wiring)
+// ---------------------------------------------------------------------------
+
+/// `Actor.self`: the slot-stable reference of the running turn's actor. Outside a turn
+/// (`ActiveSlot = NO_ACTOR`) it names slot 0, the domain's root.
+let rtSelfRef (sys: ActorSystemCarrier) : ActorRef<int> =
+    ensure fun r -> r.BootEpoch >= 1 && r.Slot >= 0
+    ensure fun r -> sys.BootEpoch < 1 || r.BootEpoch = sys.BootEpoch
+    let slot = if sys.ActiveSlot.Length = 1 && sys.ActiveSlot.[0] >= 0 then sys.ActiveSlot.[0] else 0
+    if sys.BootEpoch >= 1 then
+        let r : ActorRef<int> = { BootEpoch = sys.BootEpoch; Slot = slot }
+        r
+    else
+        let r : ActorRef<int> = { BootEpoch = 1; Slot = slot }
+        r
+
+/// The incarnation token of the running turn's actor: `rtSelfRef` pinned to its current `Gen`.
+let rtSelfToken (sys: ActorSystemCarrier) : IncarnationToken =
+    ensure fun t -> t.BootEpoch >= 1 && t.Slot >= 0 && 0 <= t.Gen && t.Gen <= MAX_GEN
+    ensure fun t -> sys.BootEpoch < 1 || t.BootEpoch = sys.BootEpoch
+    let slot = if sys.ActiveSlot.Length = 1 && sys.ActiveSlot.[0] >= 0 then sys.ActiveSlot.[0] else 0
+    let gen = if slot < sys.Plane.Header.Length then sys.Plane.Header.[slot].Gen else 0
+    let g = if 0 <= gen && gen <= MAX_GEN then gen else 0
+    if sys.BootEpoch >= 1 then
+        let t : IncarnationToken = { BootEpoch = sys.BootEpoch; Slot = slot; Gen = g }
+        t
+    else
+        let t : IncarnationToken = { BootEpoch = 1; Slot = slot; Gen = g }
+        t
+
+/// `Actor.spawn`: claims the lowest vacant slot (`spawnDynamicActor`,
+/// SlotVacant -> SlotInitializing), binds the new incarnation, records its `SpawnOrder`, and
+/// admits its first turn (SlotInitializing -> SlotActive). A full domain is refused with
+/// `RpcAdmissionRefused` and recorded as `EvtAdmissionRefused` telemetry.
+let rtSpawnSlot (sys: ActorSystemCarrier) (initialState: int) : Result<ActorRef<int>, RpcFault> =
+    ensure fun r -> (match r with
+                     | Ok a -> a.BootEpoch = sys.BootEpoch && 0 <= a.Slot && a.Slot < sys.MaxActors
+                     | Error f -> rpcFaultRank f = rpcFaultRank RpcAdmissionRefused)
+    if 1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+       && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+       && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+       && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+       && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+       && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+       && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+       && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+       && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+       && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+       && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+       && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+       && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+       && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+       && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+       && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+       && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+       && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+       && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+       && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+       && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+       && sys.SpawnSeq.Length = 1 then
+        let outcome : Result<ActorRef<int>, RpcFault> = spawnDynamicActor sys.BootEpoch sys.MaxActors sys.Plane
+        match outcome with
+        | Ok a ->
+            if a.BootEpoch = sys.BootEpoch && 0 <= a.Slot && a.Slot < sys.MaxActors then
+                let slot = a.Slot
+                syncSlotState sys slot
+                sys.InitialState.[slot] <- initialState
+                rebindIncarnation sys slot
+                let order = sys.SpawnSeq.[0]
+                sys.SpawnOrder.[slot] <- order
+                if 0 <= order && order < MAX_COUNTER then sys.SpawnSeq.[0] <- order + 1
+                controlStep sys slot EvFirstTurn
+                let r : ActorRef<int> = { BootEpoch = sys.BootEpoch; Slot = slot }
+                Ok r
+            else Error RpcAdmissionRefused
+        | Error _ ->
+            let ring = sys.Telemetry.[0]
+            if ring.Capacity = sys.MaxActors && ring.Capacity <= MAX_RING_CAPACITY
+               && 0 <= ring.ReadCursor && ring.ReadCursor <= ring.WriteCursor && ring.WriteCursor <= MAX_COUNTER
+               && 0 <= ring.DroppedCount && ring.DroppedCount <= MAX_COUNTER then
+                sys.Telemetry.[0] <- recordSpawnOutcome outcome 0 0 sys.TelCells ring
+            Error RpcAdmissionRefused
+    else Error RpcAdmissionRefused
+
+/// `Actor.tell`: checks `target` addresses this boot epoch and a non-vacant, non-retired
+/// slot (`RpcCalleeStopped` otherwise), reserves and commits one envelope in its pool
+/// (`RpcAdmissionRefused` when the slot does not admit sends or credit is exhausted), and
+/// enqueues the target in Ariel dispatch.
+let rtTellSlot (sys: ActorSystemCarrier) (target: ActorRef<int>) (msgTag: int) (msgPayload: int) : Result<unit, RpcFault> =
+    ensure fun r -> (match r with
+                     | Ok _ -> target.BootEpoch = sys.BootEpoch && 0 <= target.Slot && target.Slot < sys.MaxActors
+                     | Error f -> rpcFaultRank f = rpcFaultRank RpcCalleeStopped
+                                  || rpcFaultRank f = rpcFaultRank RpcAdmissionRefused)
+    if 1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+       && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+       && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+       && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+       && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+       && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+       && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+       && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+       && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+       && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+       && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+       && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+       && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+       && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+       && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+       && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+       && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+       && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+       && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+       && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+       && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+       && sys.SpawnSeq.Length = 1 then
+        if target.BootEpoch = sys.BootEpoch && 0 <= target.Slot && target.Slot < sys.MaxActors then
+            if isAddressableState sys.Plane.Header.[target.Slot].State then
+                if pushEnvelope sys target.Slot msgTag msgPayload NO_CALLER 0 0 then
+                    let _ = enqueueSlot sys target.Slot
+                    Ok ()
+                else Error RpcAdmissionRefused
+            else Error RpcCalleeStopped
+        else Error RpcCalleeStopped
+    else Error RpcAdmissionRefused
+
+/// `Actor.sendWithToken`: as `rtTellSlot`, but only to the live incarnation `tok` pins
+/// (Rocq `token_is_current`). A token of a restarted, stopped or earlier-boot incarnation is
+/// rejected with `RpcCalleeStopped` and nothing is enqueued.
+let rtSendWithToken (sys: ActorSystemCarrier) (tok: IncarnationToken) (msgTag: int) (msgPayload: int) : Result<unit, RpcFault> =
+    ensure fun r -> (match r with
+                     | Ok _ -> tok.BootEpoch = sys.BootEpoch && 0 <= tok.Slot && tok.Slot < sys.MaxActors
+                     | Error f -> rpcFaultRank f = rpcFaultRank RpcCalleeStopped
+                                  || rpcFaultRank f = rpcFaultRank RpcAdmissionRefused)
+    if 1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+       && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+       && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+       && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+       && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+       && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+       && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+       && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+       && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+       && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+       && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+       && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+       && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+       && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+       && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+       && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+       && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+       && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+       && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+       && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+       && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+       && sys.SpawnSeq.Length = 1 then
+        if tok.BootEpoch = sys.BootEpoch && 0 <= tok.Slot && tok.Slot < sys.MaxActors then
+            let h = sys.Plane.Header.[tok.Slot]
+            if isLiveIncarnationState h.State && h.Gen = tok.Gen then
+                if pushEnvelope sys tok.Slot msgTag msgPayload NO_CALLER 0 0 then
+                    let _ = enqueueSlot sys tok.Slot
+                    Ok ()
+                else Error RpcAdmissionRefused
+            else Error RpcCalleeStopped
+        else Error RpcCalleeStopped
+    else Error RpcAdmissionRefused
+
+/// `Actor.postAndReplySupervised`, suspending half: arms the running caller's replyTable entry
+/// under key `(callerToken, seq)` (`armReplyAt`), enqueues the request envelope carrying that
+/// key into `target`, records the deadline `NowMs + timeoutMs`, and suspends the caller's DCont
+/// frame at a fresh `CutOpen` cut awaiting `RpcReplyReady`. Returns the call's sequence number.
+/// A self-call, a non-running caller, a non-admitting target or an exhausted pool is refused.
+let rtBeginPostAndReply (sys: ActorSystemCarrier) (target: ActorRef<int>) (reqPayload: int) (timeoutMs: int<ms>) : Result<int, RpcFault> =
+    require (timeoutMs >= 1<ms> && timeoutMs <= RT_MAX_DELAY * 1<ms>)
+    ensure fun r -> (match r with
+                     | Ok s -> 0 <= s && s < MAX_SEQ && target.BootEpoch = sys.BootEpoch
+                     | Error f -> rpcFaultRank f = rpcFaultRank RpcCalleeStopped
+                                  || rpcFaultRank f = rpcFaultRank RpcAdmissionRefused)
+    if 1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+       && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+       && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+       && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+       && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+       && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+       && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+       && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+       && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+       && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+       && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+       && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+       && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+       && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+       && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+       && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+       && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+       && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+       && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+       && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+       && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+       && sys.SpawnSeq.Length = 1 then
+        let caller = sys.ActiveSlot.[0]
+        if target.BootEpoch = sys.BootEpoch && 0 <= target.Slot && target.Slot < sys.MaxActors
+           && 0 <= caller && caller < sys.MaxActors && caller <> target.Slot then
+            let ch = sys.Plane.Header.[caller]
+            let seq = sys.NextSeq.[0]
+            let now = sys.NowMs.[0]
+            if not (isAddressableState sys.Plane.Header.[target.Slot].State) then Error RpcCalleeStopped
+            elif slotAcceptsSends ch.State && 0 <= ch.Gen && ch.Gen <= MAX_GEN && 0 <= seq && seq < MAX_SEQ
+                 && now >= 0<ms> && now <= RT_MAX_DELAY * 1<ms> then
+                sys.NextSeq.[0] <- seq + 1
+                let k : ReplyKey = { Caller = tokenAt sys.BootEpoch caller ch.Gen; Seq = seq }
+                if 0 <= k.Caller.Slot && k.Caller.Slot < sys.ReplyTable.Length && k.Caller.BootEpoch >= 1 && k.Caller.Gen >= 0 && 0 <= k.Seq && k.Seq <= MAX_SEQ && armReplyAt sys.ReplyTable k then
+                    if pushEnvelope sys target.Slot RPC_REQUEST_TAG reqPayload caller ch.Gen seq then
+                        let _ = enqueueSlot sys target.Slot
+                        sys.ReplyCallee.[caller] <- target.Slot
+                        sys.ReplyDeadline.[caller] <- now + timeoutMs
+                        sys.ReplyValue.[caller] <- 0
+                        resetCutClaimAt caller sys.CutClaim
+                        sys.SuspendedState.[caller] <- AwaitingReply
+                        sys.SuspendedCut.[caller] <- seq
+                        sys.ExecActive.[caller] <- false
+                        Ok seq
+                    else
+                        if 0 <= k.Caller.Slot && k.Caller.Slot < sys.ReplyTable.Length && k.Caller.BootEpoch >= 1 && k.Caller.Gen >= 0 && 0 <= k.Seq && k.Seq <= MAX_SEQ then
+                            let _ = settleReplyAt sys.ReplyTable k ReplyCalleeFaulted RpcAdmissionRefused
+                        Error RpcAdmissionRefused
+                else Error RpcAdmissionRefused
+            else Error RpcAdmissionRefused
+        else Error RpcAdmissionRefused
+    else Error RpcAdmissionRefused
+
+/// `ReplyToken.reply`: settles the caller's replyTable entry keyed
+/// `((callerEpoch, callerSlot, callerGen), seq)` as delivered (`settleReplyAt`, the single
+/// first-claim against timeout and fault), then claims the caller's suspended cut
+/// (`CutClaimedByEdge`) and re-enqueues it. A stale key, a lost race, or a cut Prospero
+/// already claimed returns `false` and changes nothing the caller can observe.
+let rtCompleteReply (sys: ActorSystemCarrier) (callerSlot: int) (callerEpoch: int) (callerGen: int) (seq: int) (replyVal: int) : bool =
+    require (callerEpoch >= 1 && callerGen >= 0 && 0 <= seq && seq <= MAX_SEQ)
+    ensure fun ok -> ok = false || (0 <= callerSlot && callerSlot < sys.MaxActors && callerEpoch = sys.BootEpoch)
+    if 1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+       && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+       && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+       && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+       && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+       && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+       && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+       && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+       && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+       && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+       && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+       && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+       && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+       && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+       && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+       && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+       && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+       && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+       && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+       && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+       && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+       && sys.SpawnSeq.Length = 1 then
+        if 0 <= callerSlot && callerSlot < sys.MaxActors && callerEpoch = sys.BootEpoch then
+            let k : ReplyKey = { Caller = tokenAt callerEpoch callerSlot callerGen; Seq = seq }
+            if 0 <= k.Caller.Slot && k.Caller.Slot < sys.ReplyTable.Length && k.Caller.BootEpoch >= 1 && k.Caller.Gen >= 0 && 0 <= k.Seq && k.Seq <= MAX_SEQ
+               && settleReplyAt sys.ReplyTable k ReplyDelivered RpcTimeout then
+                sys.ReplyValue.[callerSlot] <- replyVal
+                sys.ReplyCallee.[callerSlot] <- NO_CALLER
+                resumeCaller sys callerSlot
+            else false
+        else false
+    else false
+
+/// Caller-side resolution of call `seq` after resumption: `Ok reply` when delivered,
+/// `Error RpcTimeout` / the recorded fault when settled otherwise; the frame leaves its
+/// suspended state. An unsettled or foreign key is `Error RpcAdmissionRefused` (no settled
+/// reply is admitted) and leaves the frame suspended.
+let rtPollReply (sys: ActorSystemCarrier) (callerSlot: int) (seq: int) : Result<int, RpcFault> =
+    ensure fun r -> (match r with
+                     | Ok _ -> 0 <= callerSlot && callerSlot < sys.MaxActors
+                     | Error _ -> true)
+    ensure fun r -> (0 <= callerSlot && callerSlot < sys.MaxActors)
+                    || (match r with
+                        | Ok _ -> false
+                        | Error f -> rpcFaultRank f = rpcFaultRank RpcAdmissionRefused)
+    if 1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+       && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+       && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+       && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+       && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+       && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+       && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+       && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+       && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+       && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+       && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+       && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+       && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+       && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+       && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+       && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+       && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+       && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+       && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+       && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+       && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+       && sys.SpawnSeq.Length = 1 then
+        if 0 <= callerSlot && callerSlot < sys.MaxActors then
+            let e = sys.ReplyTable.[callerSlot]
+            if e.BootEpoch = sys.BootEpoch && e.Slot = callerSlot && e.Seq = seq then
+                let sr = replyStateRank e.State
+                if sr >= 2 then
+                    sys.SuspendedState.[callerSlot] <- NotSuspended
+                    sys.SuspendedCut.[callerSlot] <- NO_CALLER
+                if sr = 2 then Ok sys.ReplyValue.[callerSlot]
+                elif sr = 3 then Error RpcTimeout
+                elif sr = 4 then Error e.Fault
+                else Error RpcAdmissionRefused
+            else Error RpcAdmissionRefused
+        else Error RpcAdmissionRefused
+    else Error RpcAdmissionRefused
+
+/// `Actor.armTimer`: arms the first idle timer cell of the running actor through
+/// `PlatformAsync.submit` (`armTimer`) with deadline `NowMs + delayMs`, bound to its current
+/// incarnation, and counts the armed edge in `TeardownCount.[ActiveSlot]` (`EvSubmit`).
+/// Returns the timer index, or `RpcAdmissionRefused` when no actor is running or every
+/// timer is in use.
+let rtArmTimer (sys: ActorSystemCarrier) (delayMs: int<ms>) (tag: int) : Result<int, RpcFault> =
+    require (delayMs >= 0<ms> && delayMs <= RT_MAX_DELAY * 1<ms>)
+    ensure fun r -> (match r with
+                     | Ok i -> 0 <= i && i < sys.MaxTimers
+                     | Error f -> rpcFaultRank f = rpcFaultRank RpcAdmissionRefused)
+    if 1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+       && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+       && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+       && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+       && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+       && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+       && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+       && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+       && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+       && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+       && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+       && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+       && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+       && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+       && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+       && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+       && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+       && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+       && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+       && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+       && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+       && sys.SpawnSeq.Length = 1 then
+        let slot = sys.ActiveSlot.[0]
+        if 0 <= slot && slot < sys.MaxActors then
+            let gen = sys.Plane.Header.[slot].Gen
+            let now = sys.NowMs.[0]
+            let tt = sys.TimerTables.[slot]
+            if 0 <= gen && gen <= MAX_GEN && now >= 0<ms> && now <= RT_MAX_DELAY * 1<ms>
+               && sys.TimerStates.[slot].Length = sys.MaxTimers && sys.TimerSeqs.[slot].Length = sys.MaxTimers
+               && sys.TimerDeadlines.[slot].Length = sys.MaxTimers && sys.TimerTags.[slot].Length = sys.MaxTimers
+               && tt.BootEpoch = sys.BootEpoch && tt.Slot = slot && tt.Gen = gen && tt.Capacity = sys.MaxTimers
+               && 0 <= tt.Pending && tt.Pending <= tt.Capacity && tt.Pending <= tt.Teardown && tt.Teardown <= sys.MaxTimers
+               && 0 <= tt.Fired && tt.Fired <= MAX_COUNTER && 0 <= tt.Dropped && tt.Dropped <= MAX_COUNTER then
+                let mutable idx = NO_ACTOR
+                let mutable i = 0
+                while i < sys.MaxTimers do
+                    invariant (0 <= i && i <= sys.MaxTimers && NO_ACTOR <= idx && idx < sys.MaxTimers)
+                    decreases (sys.MaxTimers - i)
+                    if 0 <= sys.TimerSeqs.[slot].[i] && sys.TimerSeqs.[slot].[i] <= MAX_OP_SEQ then
+                        let _ = recycleTimerSlot i sys.TimerStates.[slot] sys.TimerSeqs.[slot] sys.TimerDeadlines.[slot]
+                    if idx = NO_ACTOR && opStateRank sys.TimerStates.[slot].[i] = 0 then idx <- i
+                    i <- i + 1
+                if 0 <= idx && idx < sys.MaxTimers then
+                    if 0 <= sys.TimerSeqs.[slot].[idx] && sys.TimerSeqs.[slot].[idx] <= MAX_OP_SEQ then
+                        let port : PlatformAsyncPort = { Adapter = AdapterIoUring; BootEpoch = sys.BootEpoch; Slot = slot
+                                                         Gen = gen; Capacity = sys.MaxTimers }
+                        let ar = armTimer port sys.Plane.Header.[slot].State idx (now + delayMs)
+                                          sys.TimerStates.[slot] sys.TimerSeqs.[slot] sys.TimerDeadlines.[slot] tt
+                        if ar.Accepted then
+                            sys.TimerTables.[slot] <- timerArmTable ar
+                            sys.TimerTags.[slot].[idx] <- tag
+                            controlStep sys slot EvSubmit
+                            Ok idx
+                        else Error RpcAdmissionRefused
+                    else Error RpcAdmissionRefused
+                else Error RpcAdmissionRefused
+            else Error RpcAdmissionRefused
+        else Error RpcAdmissionRefused
+    else Error RpcAdmissionRefused
+
+/// Cancels the running actor's timer `timerIdx` through `PlatformAsync.cancel`
+/// (`cancelTimer`). The software timer source always quiesces at once: an accepted cancel
+/// returns `QuiescedNow`, retires the cell, and counts `TeardownCount.[ActiveSlot]` down
+/// (`EvCancel QuiescedNow`). A refused cancel (unknown, already fired or stale timer) reports
+/// `CancelPending`, so a caller never reads a refusal as quiescence.
+let rtCancelTimer (sys: ActorSystemCarrier) (timerIdx: int) : CancelResult =
+    ensure fun r -> (0 <= timerIdx && timerIdx < sys.MaxTimers) || cancelResultRank r = 1
+    if 1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+       && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+       && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+       && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+       && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+       && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+       && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+       && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+       && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+       && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+       && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+       && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+       && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+       && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+       && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+       && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+       && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+       && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+       && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+       && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+       && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+       && sys.SpawnSeq.Length = 1 then
+        let slot = sys.ActiveSlot.[0]
+        if 0 <= slot && slot < sys.MaxActors && 0 <= timerIdx && timerIdx < sys.MaxTimers then
+            let gen = sys.Plane.Header.[slot].Gen
+            let tt = sys.TimerTables.[slot]
+            if 0 <= gen && gen <= MAX_GEN
+               && sys.TimerStates.[slot].Length = sys.MaxTimers && sys.TimerSeqs.[slot].Length = sys.MaxTimers
+               && sys.TimerDeadlines.[slot].Length = sys.MaxTimers
+               && tt.BootEpoch >= 1 && tt.Slot >= 0 && tt.Gen >= 0 && tt.Capacity = sys.MaxTimers
+               && 0 <= tt.Pending && tt.Pending <= tt.Capacity && tt.Pending <= tt.Teardown && tt.Teardown <= MAX_COUNTER
+               && 0 <= tt.Fired && tt.Fired <= MAX_COUNTER && 0 <= tt.Dropped && tt.Dropped <= MAX_COUNTER
+               && 0 <= sys.TimerSeqs.[slot].[timerIdx] && sys.TimerSeqs.[slot].[timerIdx] <= MAX_OP_SEQ then
+                let port : PlatformAsyncPort = { Adapter = AdapterIoUring; BootEpoch = sys.BootEpoch; Slot = slot
+                                                 Gen = gen; Capacity = sys.MaxTimers }
+                let tok = tokenAt sys.BootEpoch slot gen
+                let c = cancelTimer port tok sys.Plane.Header.[slot].State QuiescedNow timerIdx sys.TimerSeqs.[slot].[timerIdx]
+                                    sys.TimerStates.[slot] sys.TimerSeqs.[slot] tt
+                match c.Outcome with
+                | CancelQuiesced ->
+                    sys.TimerTables.[slot] <- timerStepTable c
+                    controlStep sys slot (EvCancel QuiescedNow)
+                    if 0 <= sys.TimerSeqs.[slot].[timerIdx] && sys.TimerSeqs.[slot].[timerIdx] <= MAX_OP_SEQ then
+                        let _ = recycleTimerSlot timerIdx sys.TimerStates.[slot] sys.TimerSeqs.[slot] sys.TimerDeadlines.[slot]
+                    QuiescedNow
+                | CancelOwed -> CancelPending
+                | CancelRejected -> CancelPending
+            else CancelPending
+        else CancelPending
+    else CancelPending
+
+/// Fires every expired timer of `slot` (`fireTimerExpiry` / `PlatformAsync.onComplete`),
+/// counting each completion down (`EvOnComplete`) and delivering a live expiry as an envelope
+/// tagged with the timer's tag. Returns the number of completions.
+let fireSlotTimers (sys: ActorSystemCarrier) (slot: int) (now: int<ms>) : int =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (0 <= slot && slot < sys.MaxActors)
+    ensure fun n -> 0 <= n && n <= sys.MaxTimers
+    let gen = sys.Plane.Header.[slot].Gen
+    let mutable fired = 0
+    if 0 <= gen && gen <= MAX_GEN && isLiveIncarnationState sys.Plane.Header.[slot].State
+       && sys.TimerStates.[slot].Length = sys.MaxTimers && sys.TimerSeqs.[slot].Length = sys.MaxTimers
+       && sys.TimerDeadlines.[slot].Length = sys.MaxTimers && sys.TimerTags.[slot].Length = sys.MaxTimers then
+        let port : PlatformAsyncPort = { Adapter = AdapterIoUring; BootEpoch = sys.BootEpoch; Slot = slot
+                                         Gen = gen; Capacity = sys.MaxTimers }
+        let tok = tokenAt sys.BootEpoch slot gen
+        let mutable i = 0
+        while i < sys.MaxTimers do
+            invariant (0 <= i && i <= sys.MaxTimers && 0 <= fired && fired <= i)
+            decreases (sys.MaxTimers - i)
+            let tt = sys.TimerTables.[slot]
+            if opStateRank sys.TimerStates.[slot].[i] = 1 && sys.TimerDeadlines.[slot].[i] <= now
+               && tt.BootEpoch >= 1 && tt.Slot >= 0 && tt.Gen >= 0 && tt.Capacity = sys.MaxTimers
+               && 0 <= tt.Pending && tt.Pending <= tt.Capacity && tt.Pending <= tt.Teardown && tt.Teardown <= MAX_COUNTER
+               && 0 <= tt.Fired && tt.Fired <= MAX_COUNTER && 0 <= tt.Dropped && tt.Dropped <= MAX_COUNTER
+               && 0 <= sys.TimerSeqs.[slot].[i] && sys.TimerSeqs.[slot].[i] <= MAX_OP_SEQ then
+                let f = fireTimerExpiry port tok sys.Plane.Header.[slot].State i sys.TimerSeqs.[slot].[i]
+                                        sys.TimerStates.[slot] sys.TimerSeqs.[slot] tt
+                if f.Pending = tt.Pending - 1 && f.Teardown = tt.Teardown - 1 then
+                    sys.TimerTables.[slot] <- timerStepTable f
+                    controlStep sys slot EvOnComplete
+                    if f.Delivered then
+                        if pushCtrlTimer sys slot sys.TimerTags.[slot].[i] i then
+                            let _ = enqueueSlot sys slot
+                    if 0 <= sys.TimerSeqs.[slot].[i] && sys.TimerSeqs.[slot].[i] <= MAX_OP_SEQ then
+                        let _ = recycleTimerSlot i sys.TimerStates.[slot] sys.TimerSeqs.[slot] sys.TimerDeadlines.[slot]
+                    fired <- fired + 1
+            i <- i + 1
+    if 0 <= fired && fired <= sys.MaxTimers then fired else 0
+
+/// Settles `caller`'s armed call as `ReplyTimedOut` once its deadline has passed
+/// (`settleReplyAt`, first-claim against reply and fault) and resumes the caller, which then
+/// observes `Error RpcTimeout`. Returns 1 iff a timeout was settled.
+let timeoutSlotReply (sys: ActorSystemCarrier) (caller: int) (now: int<ms>) : int =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (0 <= caller && caller < sys.MaxActors)
+    ensure fun r -> 0 <= r && r <= 1
+    let e = sys.ReplyTable.[caller]
+    if replyStateRank e.State = 1 && sys.ReplyDeadline.[caller] <= now
+       && e.BootEpoch >= 1 && e.Slot = caller && e.Gen >= 0 && 0 <= e.Seq && e.Seq <= MAX_SEQ then
+        let k : ReplyKey = { Caller = tokenAt e.BootEpoch caller e.Gen; Seq = e.Seq }
+        if 0 <= k.Caller.Slot && k.Caller.Slot < sys.ReplyTable.Length && k.Caller.BootEpoch >= 1 && k.Caller.Gen >= 0 && 0 <= k.Seq && k.Seq <= MAX_SEQ
+           && settleReplyAt sys.ReplyTable k ReplyTimedOut RpcTimeout then
+            sys.ReplyCallee.[caller] <- NO_CALLER
+            let _ = resumeCaller sys caller
+            1
+        else 0
+    else 0
+
+/// Core of `rtAdvanceClock` over a well-shaped carrier. Advances the logical clock by `deltaMs` (saturating at `RT_MAX_DELAY` ms), fires every
+/// expired timer of every live incarnation, and settles every armed call whose deadline has
+/// passed as `ReplyTimedOut` (`settleReplyAt`), resuming its caller with `RpcTimeout`.
+/// Returns the number of edges fired (timer completions plus call timeouts).
+let advanceClockCore (sys: ActorSystemCarrier) (deltaMs: int<ms>) : int =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (deltaMs >= 0<ms> && deltaMs <= RT_MAX_DELAY * 1<ms>)
+    ensure fun n -> n >= 0
+    let cur = sys.NowMs.[0]
+    let base = if cur >= 0<ms> && cur <= RT_MAX_DELAY * 1<ms> then cur else 0<ms>
+    let raw = base + deltaMs
+    let now = if raw <= RT_MAX_DELAY * 1<ms> then raw else RT_MAX_DELAY * 1<ms>
+    sys.NowMs.[0] <- now
+    let mutable fired = 0
+    let mutable s = 0
+    while s < sys.MaxActors do
+        invariant (0 <= s && s <= sys.MaxActors && 0 <= fired && fired <= MAX_COUNTER)
+        decreases (sys.MaxActors - s)
+        let n = fireSlotTimers sys s now
+        let t = timeoutSlotReply sys s now
+        fired <- satAddCounter (satAddCounter fired n) t
+        s <- s + 1
+    fired
+
+/// Advances the logical clock by `deltaMs` (saturating at `RT_MAX_DELAY` ms), fires every
+/// expired timer of every live incarnation, and settles every armed call whose deadline has
+/// passed as `ReplyTimedOut`, resuming its caller with `RpcTimeout`. Returns the number of
+/// edges fired (timer completions plus call timeouts).
+let rtAdvanceClock (sys: ActorSystemCarrier) (deltaMs: int<ms>) : int =
+    require (deltaMs >= 0<ms> && deltaMs <= RT_MAX_DELAY * 1<ms>)
+    ensure fun n -> n >= 0
+    if 1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+       && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+       && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+       && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+       && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+       && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+       && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+       && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+       && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+       && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+       && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+       && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+       && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+       && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+       && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+       && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+       && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+       && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+       && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+       && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+       && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+       && sys.SpawnSeq.Length = 1 then advanceClockCore sys deltaMs
+    else 0
+
+/// Core of `rtCrashAndSupervise` over a well-shaped carrier and an in-range `slot`.
+let superviseAfterCrash (sys: ActorSystemCarrier) (slot: int) (strategy: RestartStrategy) (maxRestarts: int) (windowMs: int<ms>) : SupervisorDirective =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    require (0 <= slot && slot < sys.MaxActors)
+    require (1 <= maxRestarts && maxRestarts <= MAX_COUNTER && windowMs >= 0<ms>)
+    if crashSlot sys slot RpcCalleeCrashed then
+        let ring = sys.Telemetry.[0]
+        let now = sys.NowMs.[0]
+        if ring.Capacity = sys.MaxActors && ring.Capacity <= MAX_RING_CAPACITY
+           && 0 <= ring.ReadCursor && ring.ReadCursor <= ring.WriteCursor && ring.WriteCursor <= MAX_COUNTER
+           && 0 <= ring.DroppedCount && ring.DroppedCount <= MAX_COUNTER && now >= 0<ms>
+           && 0 <= sys.Plane.TeardownCount.[slot] && sys.Plane.TeardownCount.[slot] <= MAX_COUNTER
+           && sys.Plane.RestartCount.[slot] >= 0 && sys.Plane.WindowStart.[slot] >= 0<ms> then
+            let res = superviseDomainStep strategy MAX_GEN sys.BootEpoch sys.MaxActors now windowMs maxRestarts slot
+                                          sys.SpawnOrder sys.ExecActive sys.TelCells ring sys.Plane
+            sys.Telemetry.[0] <- res.Ring
+            if strategyRank strategy = strategyRank Temporary then
+                syncSlotState sys slot
+                DirStop
+            elif res.Escalate then
+                syncSlotState sys slot
+                DirEscalate
+            else
+                if res.Quarantined >= 1 then
+                    let mutable i = 0
+                    while i < sys.MaxActors do
+                        invariant (0 <= i && i <= sys.MaxActors)
+                        decreases (sys.MaxActors - i)
+                        if i <> slot && slotStateRank sys.Plane.Header.[i].State = SLOT_RANK_QUARANTINED then
+                            stageOneCut sys i
+                            stageTwoQuiesce sys i RpcCalleeStopped
+                        i <- i + 1
+                    let r2 = sys.Telemetry.[0]
+                    if r2.Capacity = sys.MaxActors && r2.Capacity <= MAX_RING_CAPACITY
+                       && 0 <= r2.ReadCursor && r2.ReadCursor <= r2.WriteCursor && r2.WriteCursor <= MAX_COUNTER
+                       && 0 <= r2.DroppedCount && r2.DroppedCount <= MAX_COUNTER then
+                        let isRest = strategyRank strategy = strategyRank RestForOne
+                        let sib = superviseSiblings strategy isRest MAX_GEN sys.BootEpoch sys.MaxActors slot
+                                                    sys.SpawnOrder.[slot] 0 0 r2.WriteCursor
+                                                    sys.SpawnOrder sys.ExecActive sys.TelCells r2 sys.Plane
+                        sys.Telemetry.[0] <- sib.Ring
+                let restarted = activateRestarted sys
+                let fr = slotStateRank sys.Plane.Header.[slot].State
+                if fr = SLOT_RANK_RETIRED then DirRetire
+                elif fr = SLOT_RANK_ACTIVE && restarted >= 1 then DirRestart
+                else DirEscalate
+        else
+            if strategyRank strategy = strategyRank Temporary then DirStop else DirEscalate
+    else DirStop
+
+/// A crash of `slot` and the supervisor's response (§§6-7): Stage 1 `cutClaim` by Prospero,
+/// fate claim into SlotQuarantined, Stage 2 (`quiesceCallerReply`, callee-fault of pending
+/// calls, `drainQuarantinedPool`, timer cancellation, ledger finalization) into SlotDown, then
+/// `superviseDomainStep` under `strategy`. For `OneForAll` / `RestForOne` the siblings it
+/// stops are quiesced in turn and restarted by a second `superviseSiblings` pass. Every
+/// restarted slot carries `Gen + 1`, so tokens of the crashed incarnation go stale.
+/// Returns `DirRestart`, `DirEscalate` (restart intensity exceeded), `DirRetire` (generation
+/// saturated) or `DirStop` (`Temporary`, or no live incarnation in `slot`).
+let rtCrashAndSupervise (sys: ActorSystemCarrier) (slot: int) (strategy: RestartStrategy) (maxRestarts: int) (windowMs: int<ms>) : SupervisorDirective =
+    require (1 <= maxRestarts && maxRestarts <= MAX_COUNTER && windowMs >= 0<ms>)
+    ensure fun d -> (0 <= slot && slot < sys.MaxActors) || directiveRank d = 1
+    ensure fun d -> strategyRank strategy <> 3 || directiveRank d = 1
+    if 1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+       && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+       && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+       && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+       && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+       && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+       && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+       && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+       && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+       && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+       && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+       && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+       && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+       && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+       && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+       && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+       && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+       && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+       && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+       && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+       && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+       && sys.SpawnSeq.Length = 1 then
+        if 0 <= slot && slot < sys.MaxActors then
+            let d = superviseAfterCrash sys slot strategy maxRestarts windowMs
+            match strategy with
+            | Temporary -> DirStop
+            | OneForOne -> d
+            | OneForAll -> d
+            | RestForOne -> d
+        else DirStop
+    else DirStop
+
+/// Core of `rtDispatchNext` over a well-shaped carrier. Ariel dispatch: dequeues the next `DispReady` dispatchable slot (`dequeueReady`, skipping
+/// stale entries of slots that stopped while queued), marks it running, and loads its turn
+/// input into `CurMsg`: `RESUME_TAG` for a frame a resumption edge claimed, else the head
+/// envelope (or `NO_MESSAGE_TAG`). Returns the slot, or `NO_ACTOR` when quiescent.
+let dispatchCore (sys: ActorSystemCarrier) : int =
+    require (1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+             && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+             && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+             && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+             && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+             && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+             && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+             && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+             && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+             && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+             && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+             && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+             && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+             && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+             && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+             && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+             && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+             && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+             && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+             && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+             && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+             && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+             && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+             && sys.SpawnSeq.Length = 1)
+    ensure fun r -> NO_ACTOR <= r && r < sys.MaxActors
+    let mutable result = NO_ACTOR
+    let mutable budget = sys.MaxActors + 1
+    while budget > 0 do
+        invariant (0 <= budget && budget <= sys.MaxActors + 1 && NO_ACTOR <= result && result < sys.MaxActors)
+        decreases budget
+        let r = sys.Ready.[0]
+        if r.Capacity = sys.MaxActors && r.Capacity <= MAX_RING_CAPACITY && 0 <= r.Head && r.Head < r.Capacity
+           && 0 <= r.Count && r.Count <= r.Capacity && r.Count >= 1 then
+            let d = dequeueReady ParkCarrier sys.SlotStates sys.ReadySlots sys.Disp r
+            sys.Ready.[0] <- stepRing d
+            if decisionRank d.Decision = 0 && 0 <= d.Actor && d.Actor < sys.MaxActors then
+                result <- d.Actor
+                sys.ActiveSlot.[0] <- d.Actor
+                sys.ExecActive.[d.Actor] <- true
+                let tc = sys.TurnCount.[0]
+                if 0 <= tc && tc < MAX_COUNTER then sys.TurnCount.[0] <- tc + 1
+                if suspendStateRank sys.SuspendedState.[d.Actor] = 2 then setCurMsg sys RESUME_TAG
+                elif suspendStateRank sys.SuspendedState.[d.Actor] = 1 then setCurMsg sys NO_MESSAGE_TAG
+                elif popCtrlTimer sys d.Actor then ()
+                elif popEnvelope sys d.Actor then ()
+                else setCurMsg sys NO_MESSAGE_TAG
+                budget <- 0
+            else budget <- budget - 1
+        else budget <- 0
+    result
+
+/// Ariel dispatch: dequeues the next `DispReady` dispatchable slot, marks it running, and
+/// loads its turn input into `CurMsg` (`RESUME_TAG` for a claimed resumption, else the head
+/// envelope or `NO_MESSAGE_TAG`). Returns the slot, or `NO_ACTOR` when quiescent.
+let rtDispatchNext (sys: ActorSystemCarrier) : int =
+    ensure fun r -> NO_ACTOR <= r && (r = NO_ACTOR || r < sys.MaxActors)
+    if 1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+       && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+       && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+       && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+       && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+       && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+       && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+       && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+       && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+       && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+       && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+       && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+       && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+       && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+       && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+       && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+       && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+       && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+       && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+       && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+       && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+       && sys.SpawnSeq.Length = 1 then dispatchCore sys
+    else NO_ACTOR
+
+/// Ends `slot`'s running turn (`completeTurn`). The slot is re-enqueued when it still has
+/// work (`hasMoreWork`, queued envelopes, or a claimed resumption) and is not suspended
+/// awaiting a reply. Returns whether the turn ended.
+let rtEndTurn (sys: ActorSystemCarrier) (slot: int) (hasMoreWork: bool) : bool =
+    ensure fun ok -> ok = false || (0 <= slot && slot < sys.MaxActors)
+    if 1 <= sys.MaxActors && sys.MaxActors <= RT_MAX_DIM && 1 <= sys.MailboxCap
+       && sys.MailboxCap <= RT_MAX_DIM && 1 <= sys.MaxTimers && sys.MaxTimers <= RT_MAX_DIM
+       && 1 <= sys.BootEpoch && sys.BootEpoch <= MAX_COUNTER && sys.Plane.Header.Length = sys.MaxActors
+       && sys.Plane.RestartCount.Length = sys.MaxActors && sys.Plane.WindowStart.Length = sys.MaxActors
+       && sys.Plane.TeardownCount.Length = sys.MaxActors && sys.Plane.Mailbox.Length = sys.MaxActors
+       && sys.SpawnOrder.Length = sys.MaxActors && sys.CutClaim.Length = sys.MaxActors
+       && sys.ExecActive.Length = sys.MaxActors && sys.SlotStates.Length = sys.MaxActors
+       && sys.ActorState.Length = sys.MaxActors && sys.InitialState.Length = sys.MaxActors
+       && sys.Pools.Length = sys.MaxActors && sys.MsgHead.Length = sys.MaxActors
+       && sys.MsgCount.Length = sys.MaxActors && sys.MsgTag.Length = sys.MaxActors
+       && sys.MsgPayload.Length = sys.MaxActors && sys.MsgCallerSlot.Length = sys.MaxActors
+       && sys.MsgCallerGen.Length = sys.MaxActors && sys.MsgCallerSeq.Length = sys.MaxActors
+       && sys.ReplyTable.Length = sys.MaxActors && sys.ReplyCallee.Length = sys.MaxActors
+       && sys.ReplyDeadline.Length = sys.MaxActors && sys.ReplyValue.Length = sys.MaxActors
+       && sys.TimerTables.Length = sys.MaxActors && sys.TimerStates.Length = sys.MaxActors
+       && sys.TimerSeqs.Length = sys.MaxActors && sys.TimerDeadlines.Length = sys.MaxActors
+       && sys.TimerTags.Length = sys.MaxActors && sys.CtrlTimerHead.Length = sys.MaxActors && sys.CtrlTimerCount.Length = sys.MaxActors && sys.CtrlTimerTags.Length = sys.MaxActors && sys.CtrlTimerIdxs.Length = sys.MaxActors && sys.Ledgers.Length = sys.MaxActors
+       && sys.LedgerHandles.Length = sys.MaxActors && sys.LedgerReleased.Length = sys.MaxActors
+       && sys.ReadySlots.Length = sys.MaxActors && sys.Disp.Length = sys.MaxActors
+       && sys.TelCells.Length = sys.MaxActors && sys.SuspendedCut.Length = sys.MaxActors
+       && sys.SuspendedState.Length = sys.MaxActors && sys.CurMsg.Length = CUR_MSG_WIDTH
+       && sys.Ready.Length = 1 && sys.Telemetry.Length = 1 && sys.ActiveSlot.Length = 1
+       && sys.NextSeq.Length = 1 && sys.NowMs.Length = 1 && sys.TurnCount.Length = 1
+       && sys.SpawnSeq.Length = 1 then
+        if 0 <= slot && slot < sys.MaxActors then
+            let r = sys.Ready.[0]
+            if r.Capacity = sys.MaxActors && r.Capacity <= MAX_RING_CAPACITY && 0 <= r.Head && r.Head < r.Capacity
+               && 0 <= r.Count && r.Count <= r.Capacity then
+                let sus = suspendStateRank sys.SuspendedState.[slot]
+                let stillReady = sus <> 1 && (hasMoreWork || sys.CtrlTimerCount.[slot] >= 1 || sys.MsgCount.[slot] >= 1 || sus = 2)
+                let t = completeTurn slot stillReady sys.SlotStates sys.ReadySlots sys.Disp r
+                sys.Ready.[0] <- { Capacity = t.Capacity; Head = t.Head; Count = t.Count }
+                if t.Ended then
+                    sys.ExecActive.[slot] <- false
+                    if sys.ActiveSlot.[0] = slot then sys.ActiveSlot.[0] <- NO_ACTOR
+                    true
+                else false
+            else false
+        else false
+    else false
+
+// ---------------------------------------------------------------------------
+// Observers (read-only projections for Baker turn bodies and native tests)
+// ---------------------------------------------------------------------------
+
+/// Field `field` (`CUR_TAG` .. `CUR_CALLER_SEQ`) of the running turn's current message.
+let rtCurrentField (sys: ActorSystemCarrier) (field: int) : int =
+    require (0 <= field && field < CUR_MSG_WIDTH)
+    if sys.CurMsg.Length = CUR_MSG_WIDTH then sys.CurMsg.[field] else NO_MESSAGE_TAG
+
+/// Rank of `slot`'s SlotState (`slotStateRank`), or `-1` for a slot outside the domain.
+let rtSlotStateRank (sys: ActorSystemCarrier) (slot: int) : int =
+    ensure fun r -> -1 <= r && r <= SLOT_RANK_RETIRED
+    if 0 <= slot && slot < sys.Plane.Header.Length then slotStateRank sys.Plane.Header.[slot].State else -1
+
+/// Current generation of `slot`, or `-1` for a slot outside the domain.
+let rtSlotGen (sys: ActorSystemCarrier) (slot: int) : int =
+    ensure fun g -> -1 <= g && g <= MAX_GEN
+    if 0 <= slot && slot < sys.Plane.Header.Length then
+        let g = sys.Plane.Header.[slot].Gen
+        if 0 <= g && g <= MAX_GEN then g else -1
+    else -1
+
+/// `TeardownCount` of `slot` (armed external edges), or `-1` for a slot outside the domain.
+let rtTeardownOf (sys: ActorSystemCarrier) (slot: int) : int =
+    ensure fun t -> -1 <= t
+    if 0 <= slot && slot < sys.Plane.TeardownCount.Length then
+        let t = sys.Plane.TeardownCount.[slot]
+        if t >= 0 then t else -1
+    else -1
+
+/// Rank of `slot`'s suspension state (`suspendStateRank`), or `-1` outside the domain.
+let rtSuspendRank (sys: ActorSystemCarrier) (slot: int) : int =
+    ensure fun r -> -1 <= r && r <= 2
+    if 0 <= slot && slot < sys.SuspendedState.Length then suspendStateRank sys.SuspendedState.[slot] else -1
+
+/// Number of envelopes and control-plane timer deliveries queued for `slot`, or `-1` outside the domain.
+let rtQueuedOf (sys: ActorSystemCarrier) (slot: int) : int =
+    ensure fun n -> -1 <= n
+    if 0 <= slot && slot < sys.MsgCount.Length && slot < sys.CtrlTimerCount.Length then
+        let m = sys.MsgCount.[slot]
+        let c = sys.CtrlTimerCount.[slot]
+        if m >= 0 && m <= RT_MAX_DIM && c >= 0 && c <= RT_MAX_DIM then m + c else -1
+    else -1

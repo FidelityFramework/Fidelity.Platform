@@ -1,0 +1,897 @@
+module Fidelity.Platform.Runtime.ActorsRuntimeTests
+
+open Clef.Core.Actors
+open Clef.SI
+open Fidelity.Platform.Contracts.PlatformAsync
+open Fidelity.Platform.Runtime.Prospero.ControlPlane
+open Fidelity.Platform.Runtime.Olivier.MailboxAndReply
+open Fidelity.Platform.Runtime.Ariel.Dispatch
+open Fidelity.Platform.Runtime.Ariel.ReactorRuntime
+open Fidelity.Platform.Runtime.Ariel.ActorSystemRuntime
+
+let verify (stats: int array) (name: string) (cond: bool) : unit =
+    require (stats.Length >= 2)
+    if cond then
+        stats.[0] <- stats.[0] + 1
+    else
+        stats.[1] <- stats.[1] + 1
+        Console.writeln (String.concat2 "FAIL: " name)
+
+// ===========================================================================
+// 1. PlatformAsync (MA3-17, MA3-18, MA3-29)
+// ===========================================================================
+let testPlatformAsync (stats: int array) : unit =
+    require (stats.Length >= 2)
+    let port : PlatformAsyncPort = { Adapter = AdapterIoUring; BootEpoch = 2; Slot = 5; Gen = 3; Capacity = 2 }
+
+    // submit acceptance & refusal pinning
+    let tSub = paSubmit port 2 5 3 OpIdle 0
+    verify stats "pa.submit.accept" (tSub.Accepted && opStateRank tSub.State = 1 && tSub.Teardown = 1)
+    let tSubWrong = paSubmit port 2 5 4 OpIdle 0
+    verify stats "pa.submit.rejectWrongGen" (not tSubWrong.Accepted && opStateRank tSubWrong.State = 0 && tSubWrong.Teardown = 0)
+    let tSubFull = paSubmit port 2 5 3 OpIdle 2
+    verify stats "pa.submit.rejectFull" (not tSubFull.Accepted && tSubFull.Teardown = 2)
+
+    // MA3-18: cancel & onComplete reject wrong port binding
+    let tCanBad = paCancel port 2 5 9 QuiescedNow OpArmed 1
+    verify stats "pa.cancel.rejectWrongGen" (not tCanBad.Accepted && opStateRank tCanBad.State = 1 && tCanBad.Teardown = 1)
+    let tCanOk = paCancel port 2 5 3 QuiescedNow OpArmed 1
+    verify stats "pa.cancel.quiescedNow" (tCanOk.Accepted && opStateRank tCanOk.State = 3 && tCanOk.Teardown = 0)
+
+    let tCompBad = paOnComplete port 1 5 3 OpArmed 1
+    verify stats "pa.onComplete.rejectWrongEpoch" (not tCompBad.Accepted && tCompBad.Teardown = 1)
+    let tCompOk = paOnComplete port 2 5 3 OpCancelPending 1
+    verify stats "pa.onComplete.owedDecrements" (tCompOk.Accepted && opStateRank tCompOk.State = 3 && tCompOk.Teardown = 0)
+    let tCompDup = paOnComplete port 2 5 3 OpRetired 1
+    verify stats "pa.onComplete.retiredInert" (not tCompDup.Accepted && tCompDup.Teardown = 1)
+
+    // MA3-17: OpSeq recycling prevents ABA
+    let retiredSlot : OpSlotState = { State = OpRetired; OpSeq = 0 }
+    let recycled = resetRetiredOp retiredSlot
+    verify stats "pa.resetRetiredOp.advancesSeq" (opStateRank recycled.State = 0 && recycled.OpSeq = 1)
+    let liveSlot : OpSlotState = { State = OpArmed; OpSeq = 1 }
+    let notRecycled = resetRetiredOp liveSlot
+    verify stats "pa.resetRetiredOp.refusesArmed" (opStateRank notRecycled.State = 1 && notRecycled.OpSeq = 1)
+    let staleComplete = paOnCompleteWithSeq port 2 5 3 0 liveSlot 1
+    verify stats "pa.onCompleteWithSeq.rejectsStaleABA" (not staleComplete.Accepted && staleComplete.Teardown = 1)
+    let freshComplete = paOnCompleteWithSeq port 2 5 3 1 liveSlot 1
+    verify stats "pa.onCompleteWithSeq.acceptsCurrentSeq" (freshComplete.Accepted && opStateRank freshComplete.State = 3 && freshComplete.Teardown = 0)
+    let satSlot : OpSlotState = { State = OpRetired; OpSeq = MAX_OP_SEQ }
+    let satReset = resetRetiredOp satSlot
+    verify stats "pa.resetRetiredOp.saturates" (opStateRank satReset.State = 3 && satReset.OpSeq = MAX_OP_SEQ)
+
+// ===========================================================================
+// 2. Prospero ControlPlane (MA3-01, MA3-12..16, MA3-24, MA3-29, MA3-35)
+// ===========================================================================
+let testControlPlane (stats: int array) : unit =
+    require (stats.Length >= 2)
+    // MA3-01: EvCancel QuiescedNow in SlotInitializing and SlotActive
+    let sInit : SlotCtl = { Epoch = 1; State = SlotInitializing; Severity = StopUnrequested; Fate = FatePending; Gen = 0; Teardown = 2; ExecActive = false }
+    let sInitAfter = stepInitializing (EvCancel QuiescedNow) sInit
+    verify stats "cp.stepInit.evCancelQuiescedNow" (sInitAfter.Teardown = 1)
+    let sInitPend = stepInitializing (EvCancel CancelPending) sInitAfter
+    verify stats "cp.stepInit.evCancelPending" (sInitPend.Teardown = 1)
+    let sInitZero : SlotCtl = { sInit with Teardown = 0 }
+    let sInitFloor = stepInitializing (EvCancel QuiescedNow) sInitZero
+    verify stats "cp.stepInit.evCancelFloorZero" (sInitFloor.Teardown = 0)
+
+    let sAct : SlotCtl = { Epoch = 1; State = SlotActive; Severity = StopUnrequested; Fate = FatePending; Gen = 0; Teardown = 1; ExecActive = true }
+    let sActAfter = stepActive (EvCancel QuiescedNow) sAct
+    verify stats "cp.stepActive.evCancelQuiescedNow" (sActAfter.Teardown = 0)
+    let sActFloor = stepActive (EvCancel QuiescedNow) sActAfter
+    verify stats "cp.stepActive.evCancelFloorZero" (sActFloor.Teardown = 0)
+
+    // MA3-13: cutClaim exclusivity
+    let c1 = cutClaim CutOpen ClaimantEdge
+    verify stats "cp.cutClaim.edgeWinsOpen" (c1.Won && cutClaimStateRank c1.State = 1)
+    let c2 = cutClaim c1.State ClaimantProspero
+    verify stats "cp.cutClaim.prosperoLosesToEdge" (not c2.Won && cutClaimStateRank c2.State = 1)
+    let c3 = cutClaim CutOpen ClaimantProspero
+    verify stats "cp.cutClaim.prosperoWinsOpen" (c3.Won && cutClaimStateRank c3.State = 2)
+    let c4 = cutClaim c3.State ClaimantEdge
+    verify stats "cp.cutClaim.edgeLosesToProspero" (not c4.Won && cutClaimStateRank c4.State = 2)
+
+    let cuts : CutClaimState array = Array.zeroCreate 2
+    let wonAt0 = cutClaimAt 0 ClaimantEdge cuts
+    let lostAt0 = cutClaimAt 0 ClaimantProspero cuts
+    verify stats "cp.cutClaimAt.exclusive" (wonAt0 && not lostAt0 && cutClaimStateRank cuts.[0] = 1)
+    resetCutClaimAt 0 cuts
+    let wonAfterReset = cutClaimAt 0 ClaimantProspero cuts
+    verify stats "cp.cutClaimAt.afterReset" (wonAfterReset && cutClaimStateRank cuts.[0] = 2)
+
+    // MA3-16: admitRestart checks span < 1 BEFORE w.RestartCount = 0
+    let emptyW : RestartWindow = { WindowStart = 0<ms>; RestartCount = 0 }
+    let badSpan = admitRestart 100<ms> 0<ms> 3 emptyW
+    verify stats "cp.admitRestart.zeroSpanEscalatesOnEmpty" (directiveRank badSpan.Directive = 2 && badSpan.RestartCount = 0)
+    let negSpan = admitRestart 100<ms> (-10<ms>) 3 emptyW
+    verify stats "cp.admitRestart.negSpanEscalatesOnEmpty" (directiveRank negSpan.Directive = 2 && negSpan.RestartCount = 0)
+    let ok1 = admitRestart 100<ms> 500<ms> 2 emptyW
+    verify stats "cp.admitRestart.opensWindow" (directiveRank ok1.Directive = 0 && ok1.RestartCount = 1 && ok1.WindowStart = 100<ms>)
+    let ok2 = admitRestart 200<ms> 500<ms> 2 { WindowStart = ok1.WindowStart; RestartCount = ok1.RestartCount }
+    verify stats "cp.admitRestart.countsWithinWindow" (directiveRank ok2.Directive = 0 && ok2.RestartCount = 2)
+    let esc3 = admitRestart 250<ms> 500<ms> 2 { WindowStart = ok2.WindowStart; RestartCount = ok2.RestartCount }
+    verify stats "cp.admitRestart.exceedsMaxEscalates" (directiveRank esc3.Directive = 2 && esc3.RestartCount = 2)
+
+    // MA3-12 & MA3-35: Split32Seqlock + SPSC TelemetryRing
+    let cell0 : SeqlockCell = { Seq = 0; Lo32 = 0; Hi32 = 0 }
+    let cell1 = seqlockWrite 123 456 cell0
+    verify stats "cp.seqlock.writeAdvancesEven" (cell1.Seq = 2 && cell1.Lo32 = 123 && cell1.Hi32 = 456)
+    let readOk = seqlockTryRead cell1.Seq cell1.Lo32 cell1.Hi32 cell1.Seq
+    let readOdd = seqlockTryRead 1 123 456 1
+    let readTorn = seqlockTryRead 2 123 456 4
+    let okMatches = match readOk with | Some (a, b) -> a = 123 && b = 456 | None -> false
+    let oddRejected = match readOdd with | None -> true | Some _ -> false
+    let tornRejected = match readTorn with | None -> true | Some _ -> false
+    verify stats "cp.seqlock.tryReadSemantics" (okMatches && oddRejected && tornRejected)
+
+    // SPSC TelemetryRing: producer only mutates WriteCursor; consumer only mutates ReadCursor + DroppedCount
+    let zCell : SeqlockCell = { Seq = 0; Lo32 = 0; Hi32 = 0 }
+    let cells : SeqlockCell array = mutable [ zCell; zCell; zCell ]
+    let r0 : TelemetryRing = { WriteCursor = 0; ReadCursor = 0; Capacity = 3; DroppedCount = 0 }
+    if cells.Length = 3 then
+        let r1 = ringPublish EvtTurnFault 1 0 cells r0
+        let r2 = ringPublish EvtRestart 2 1 cells r1
+        let r3 = ringPublish EvtQuarantine 3 0 cells r2
+        let r4 = ringPublish EvtRetire 4 2 cells r3
+        let r5 = ringPublish EvtEscalate 5 1 cells r4
+        verify stats "cp.spsc.producerNeverTouchesReadOrDrop" (r5.WriteCursor = 5 && r5.ReadCursor = 0 && r5.DroppedCount = 0)
+        verify stats "cp.spsc.pendingDropsExact" (ringPendingDrops r5 = 2 && ringLiveCount r5 = 3)
+        if r5.ReadCursor < r5.WriteCursor then
+            let popIdx = ringPopCell r5
+            let poppedCell = cells.[popIdx]
+            let lo = poppedCell.Lo32
+            verify stats "cp.spsc.oldestRetainedIsRecord2"
+                (lo >= 0 && telemetrySlotOf lo = 3 && controlEventKindRank (telemetryKindOf lo) = 5)
+            let r6 = ringPop r5
+            verify stats "cp.spsc.consumerUpdatesReadAndDropOnly" (r6.WriteCursor = 5 && r6.ReadCursor = 3 && r6.DroppedCount = 2)
+        else
+            verify stats "cp.spsc.nonEmptyAfterPublish" false
+    else
+        verify stats "cp.spsc.cellsLen3" false
+
+    // MA3-24: telemetryLo max-slot round trip
+    let maxLo = telemetryLo EvtBootReset MAX_TELEMETRY_SLOT
+    verify stats "cp.telemetryLo.maxSlotRoundTrip" (telemetrySlotOf maxLo = MAX_TELEMETRY_SLOT && controlEventKindRank (telemetryKindOf maxLo) = 7)
+
+    // MA3-15: controlPlaneStepSoA gates admitRestart strictly on eligible states + superviseDomainStep OneForAll & RestForOne
+    let headers : SlotHeader array = Array.zeroCreate 4
+    let rCounts : int array = Array.zeroCreate 4
+    let wStarts : int<ms> array = Array.zeroCreate 4
+    let tdCounts : int array = Array.zeroCreate 4
+    let mboxes : int array = Array.zeroCreate 4
+    headers.[0] <- { State = SlotRetired; Severity = StopUnrequested; Fate = FateStopped; Gen = 1 }
+    headers.[1] <- { State = SlotActive; Severity = StopUnrequested; Fate = FatePending; Gen = 0 }
+    headers.[2] <- { State = SlotQuarantined; Severity = StopGraceful; Fate = FateCrashed; Gen = 0 }
+    tdCounts.[2] <- 1  // unquiesced!
+    headers.[3] <- { State = SlotDown; Severity = StopGraceful; Fate = FateCrashed; Gen = 0 }
+    let cp : ControlPlane =
+        { Header = View.ofArray headers
+          RestartCount = View.ofArray rCounts
+          WindowStart = View.ofArray wStarts
+          TeardownCount = View.ofArray tdCounts
+          Mailbox = View.ofArray mboxes }
+
+    // Retired, Active, and unquiesced Quarantined must NOT invoke admitRestart or escalate even with span = 0<ms>!
+    if cp.Header.Length = 4 && cp.RestartCount.Length = 4 && cp.WindowStart.Length = 4 && cp.TeardownCount.Length = 4 && cp.Mailbox.Length = 4
+       && 0 <= cp.TeardownCount.[0] && cp.TeardownCount.[0] <= MAX_COUNTER && cp.RestartCount.[0] >= 0 && cp.WindowStart.[0] >= 0<ms> then
+        let stRet = controlPlaneStepSoA 5 1 false 100<ms> 0<ms> 1 (EvDirective (DirRestart, OneForOne)) 0 cp
+        verify stats "cp.soa.retiredIgnoresRestart" (not stRet.Escalate && slotStateRank stRet.State = SLOT_RANK_RETIRED && rCounts.[0] = 0)
+        if 0 <= cp.TeardownCount.[1] && cp.TeardownCount.[1] <= MAX_COUNTER && cp.RestartCount.[1] >= 0 && cp.WindowStart.[1] >= 0<ms> then
+            let stAct = controlPlaneStepSoA 5 1 false 100<ms> 0<ms> 1 (EvDirective (DirRestart, OneForOne)) 1 cp
+            verify stats "cp.soa.activeIgnoresRestart" (not stAct.Escalate && slotStateRank stAct.State = SLOT_RANK_ACTIVE && rCounts.[1] = 0)
+        else
+            verify stats "cp.soa.slot1Pre" false
+        if 0 <= cp.TeardownCount.[2] && cp.TeardownCount.[2] <= MAX_COUNTER && cp.RestartCount.[2] >= 0 && cp.WindowStart.[2] >= 0<ms> then
+            let stUnq = controlPlaneStepSoA 5 1 false 100<ms> 0<ms> 1 (EvDirective (DirRestart, OneForOne)) 2 cp
+            verify stats "cp.soa.unquiescedQuarantineIgnoresRestart" (not stUnq.Escalate && slotStateRank stUnq.State = SLOT_RANK_QUARANTINED && rCounts.[2] = 0)
+        else
+            verify stats "cp.soa.slot2Pre" false
+    else
+        verify stats "cp.soa.wellFormed" false
+
+    // RestForOne: slot 1 (order 1) failed (SlotDown); slot 0 (order 0) untouched; slot 2 (order 2, Active) quarantined; slot 3 (order 3, Down) restarted!
+    let h2 : SlotHeader array = Array.zeroCreate 4
+    let rc2 : int array = Array.zeroCreate 4
+    let ws2 : int<ms> array = Array.zeroCreate 4
+    let td2 : int array = Array.zeroCreate 4
+    let mb2 : int array = Array.zeroCreate 4
+    h2.[0] <- { State = SlotActive; Severity = StopUnrequested; Fate = FatePending; Gen = 0 }
+    h2.[1] <- { State = SlotDown; Severity = StopGraceful; Fate = FateCrashed; Gen = 0 }
+    h2.[2] <- { State = SlotActive; Severity = StopUnrequested; Fate = FatePending; Gen = 0 }
+    h2.[3] <- { State = SlotDown; Severity = StopGraceful; Fate = FateCrashed; Gen = 0 }
+    let cp2 : ControlPlane =
+        { Header = View.ofArray h2; RestartCount = View.ofArray rc2; WindowStart = View.ofArray ws2
+          TeardownCount = View.ofArray td2; Mailbox = View.ofArray mb2 }
+    let spawnOrd = [ 0; 1; 2; 3 ]
+    let execAct = [ false; false; false; false ]
+    let telCells : SeqlockCell array = mutable [ zCell; zCell; zCell; zCell; zCell; zCell; zCell; zCell ]
+    let telRing : TelemetryRing = { WriteCursor = 0; ReadCursor = 0; Capacity = 8; DroppedCount = 0 }
+    if cp2.Header.Length = 4 && cp2.RestartCount.Length = 4 && cp2.WindowStart.Length = 4 && cp2.TeardownCount.Length = 4 && cp2.Mailbox.Length = 4
+       && spawnOrd.Length = 4 && execAct.Length = 4 && telCells.Length = 8
+       && 0 <= cp2.TeardownCount.[1] && cp2.TeardownCount.[1] <= MAX_COUNTER && cp2.RestartCount.[1] >= 0 && cp2.WindowStart.[1] >= 0<ms> then
+        let resRfo = superviseDomainStep RestForOne 5 1 4 100<ms> 1000<ms> 3 1 spawnOrd execAct telCells telRing cp2
+        verify stats "cp.supervise.restForOne"
+            (not resRfo.Escalate && resRfo.Restarted = 2 && resRfo.Quarantined = 1
+             && slotStateRank h2.[0].State = SLOT_RANK_ACTIVE
+             && slotStateRank h2.[1].State = SLOT_RANK_INITIALIZING && h2.[1].Gen = 1
+             && slotStateRank h2.[2].State = SLOT_RANK_QUARANTINED
+             && slotStateRank h2.[3].State = SLOT_RANK_INITIALIZING && h2.[3].Gen = 1
+             && resRfo.Ring.WriteCursor = 3)
+
+        // OneForAll: slot 1 fails (SlotDown) -> slot 0 (order 0, Active) ALSO quarantined;
+        // slot 2 (quiesced Quarantined) restarted; slot 3 (Initializing) marked StopGraceful (pre-empts activation).
+        h2.[1] <- { State = SlotDown; Severity = StopGraceful; Fate = FateCrashed; Gen = 1 }
+        let ringAfterRfo = resRfo.Ring
+        if ringAfterRfo.Capacity = 8 && 0 <= ringAfterRfo.ReadCursor && ringAfterRfo.ReadCursor <= ringAfterRfo.WriteCursor
+           && ringAfterRfo.WriteCursor <= MAX_COUNTER && 0 <= ringAfterRfo.DroppedCount && ringAfterRfo.DroppedCount <= MAX_COUNTER
+           && 0 <= cp2.TeardownCount.[1] && cp2.TeardownCount.[1] <= MAX_COUNTER && cp2.RestartCount.[1] >= 0 && cp2.WindowStart.[1] >= 0<ms> then
+            let resOfa = superviseDomainStep OneForAll 5 1 4 200<ms> 1000<ms> 3 1 spawnOrd execAct telCells ringAfterRfo cp2
+            verify stats "cp.supervise.oneForAll"
+                (not resOfa.Escalate && resOfa.Restarted = 2 && resOfa.Quarantined = 1
+                 && slotStateRank h2.[0].State = SLOT_RANK_QUARANTINED
+                 && slotStateRank h2.[1].State = SLOT_RANK_INITIALIZING && h2.[1].Gen = 2
+                 && slotStateRank h2.[2].State = SLOT_RANK_INITIALIZING && h2.[2].Gen = 1
+                 && slotStateRank h2.[3].State = SLOT_RANK_INITIALIZING && severityRank h2.[3].Severity = 1
+                 && resOfa.Ring.WriteCursor > ringAfterRfo.WriteCursor)
+        else
+            verify stats "cp.supervise.oneForAllPre" false
+    else
+        verify stats "cp.supervise.wellFormed" false
+
+    // MA3-24: spawnDynamicActor + recordSpawnOutcome writes SeqlockCell before advancing cursor
+    let hSp : SlotHeader array = Array.zeroCreate 2
+    let rcSp : int array = Array.zeroCreate 2
+    let wsSp : int<ms> array = Array.zeroCreate 2
+    let tdSp : int array = Array.zeroCreate 2
+    let mbSp : int array = Array.zeroCreate 2
+    hSp.[0] <- { State = SlotActive; Severity = StopUnrequested; Fate = FatePending; Gen = 0 }
+    hSp.[1] <- { State = SlotVacant; Severity = StopUnrequested; Fate = FatePending; Gen = 0 }
+    let cpSp : ControlPlane =
+        { Header = View.ofArray hSp; RestartCount = View.ofArray rcSp; WindowStart = View.ofArray wsSp
+          TeardownCount = View.ofArray tdSp; Mailbox = View.ofArray mbSp }
+    if cpSp.Header.Length = 2 && cpSp.RestartCount.Length = 2 && cpSp.WindowStart.Length = 2 && cpSp.TeardownCount.Length = 2 && cpSp.Mailbox.Length = 2 then
+        let sp1 : Result<ActorRef<int>, RpcFault> = spawnDynamicActor 1 2 cpSp
+        let sp1Ok = match sp1 with | Ok a -> a.Slot = 1 && a.BootEpoch = 1 | Error _ -> false
+        verify stats "cp.spawn.claimsVacantSlot1" sp1Ok
+        let sp2 : Result<ActorRef<int>, RpcFault> = spawnDynamicActor 1 2 cpSp
+        let sp2Refused = match sp2 with | Error RpcAdmissionRefused -> true | _ -> false
+        verify stats "cp.spawn.refusesWhenFull" sp2Refused
+        let spCells : SeqlockCell array = mutable [ zCell; zCell ]
+        let spRing0 : TelemetryRing = { WriteCursor = 0; ReadCursor = 0; Capacity = 2; DroppedCount = 0 }
+        if spCells.Length = 2 then
+            let spRing1 = recordSpawnOutcome sp2 1 0 spCells spRing0
+            let lo0 = spCells.[0].Lo32
+            verify stats "cp.recordSpawnOutcome.writesSeqlockCell"
+                (spRing1.WriteCursor = 1 && spCells.[0].Seq = 2 && lo0 >= 0
+                 && telemetrySlotOf lo0 = 1
+                 && controlEventKindRank (telemetryKindOf lo0) = 6)
+        else
+            verify stats "cp.spawn.cellsLen2" false
+    else
+        verify stats "cp.spawn.wellFormed" false
+
+// ===========================================================================
+// 3. Olivier MailboxAndReply (MA3-02, MA3-17..21, MA3-29, MA3-30, MA3-32, MA3-35)
+// ===========================================================================
+let armChecked (table: ReplyEntry array) (k: ReplyKey) : bool =
+    if 0 <= k.Caller.Slot && k.Caller.Slot < table.Length && k.Caller.BootEpoch >= 1 && k.Caller.Gen >= 0 && 0 <= k.Seq && k.Seq <= MAX_SEQ then
+        armReplyAt table k
+    else false
+
+let settleChecked (table: ReplyEntry array) (k: ReplyKey) (outcome: ReplyEntryState) (fault: RpcFault) : bool =
+    if 0 <= k.Caller.Slot && k.Caller.Slot < table.Length && k.Caller.BootEpoch >= 1 && k.Caller.Gen >= 0 && 0 <= k.Seq && k.Seq <= MAX_SEQ then
+        settleReplyAt table k outcome fault
+    else false
+
+let testMailboxAndReply (stats: int array) : unit =
+    require (stats.Length >= 2)
+    // MA3-29 & MA3-32: reserveStep refusal + drainQuarantinedPool
+    let pool0 : EnvelopePool = { Capacity = 4; Used = 0; Reserved = 0; Slab = 0; Freed = 0; Refused = 0 }
+    let poolRef = reserveStep false pool0
+    verify stats "ol.reserveStep.refusesWhenNotAccepting" (poolRef.Used = 0 && poolRef.Reserved = 0)
+    let pool1 = reserveStepRanked 1 pool0
+    let pool1b = reserveStepRanked 1 pool1
+    let pool2 = commitEnvelope pool1b
+    let pool3 = freeSlab pool2
+    let drained = drainQuarantinedPool pool3
+    verify stats "ol.drainQuarantinedPool.zeroesAll" (drained.Used = 0 && drained.Reserved = 0 && drained.Slab = 0 && drained.Freed = 0)
+
+    // MA3-02 & MA3-20: replyTable caller restart supersede, quiesceCallerReply, key-checked resolveCall, slot affinity, Fault reset
+    let zReply : ReplyEntry = { State = ReplyVacant; BootEpoch = 0; Slot = 0; Gen = 0; Seq = 0; Fault = RpcTimeout }
+    let table : ReplyEntry array = mutable [ zReply; zReply; zReply; zReply ]
+    let tok0 : IncarnationToken = { BootEpoch = 1; Slot = 2; Gen = 0 }
+    let k0 : ReplyKey = { Caller = tok0; Seq = 1 }
+    verify stats "ol.reply.armInitial" (armChecked table k0 && replyStateRank table.[2].State = 1)
+    // Same incarnation cannot overwrite live armed entry
+    let k0Dup : ReplyKey = { Caller = tok0; Seq = 2 }
+    verify stats "ol.reply.sameIncarnationRefusedWhileArmed" (not (armChecked table k0Dup))
+    // Strictly newer Gen (caller restarted!) supersedes abandoned ReplyArmed entry!
+    let tok1 : IncarnationToken = { BootEpoch = 1; Slot = 2; Gen = 1 }
+    let k1 : ReplyKey = { Caller = tok1; Seq = 0 }
+    verify stats "ol.reply.newerGenSupersedesArmed" (armChecked table k1 && table.[2].Gen = 1 && table.[2].Seq = 0)
+    // Late callee reply for old tok0 loses!
+    verify stats "ol.reply.staleCalleeReplyLoses" (not (settleChecked table k0 ReplyDelivered RpcTimeout))
+    // Stage-2 quiesceCallerReply settles active caller entry so late callee reply for tok1 loses
+    verify stats "ol.reply.quiesceCallerReply" (table.Length >= 3 && quiesceCallerReply tok1 table && replyStateRank table.[2].State = 4)
+    verify stats "ol.reply.lateReplyAfterQuiesceLoses" (not (settleChecked table k1 ReplyDelivered RpcTimeout))
+    // Re-arming for Gen=2 resets stale Fault (was RpcCalleeStopped) back to RpcTimeout
+    let tok2 : IncarnationToken = { BootEpoch = 1; Slot = 2; Gen = 2 }
+    let k2 : ReplyKey = { Caller = tok2; Seq = 0 }
+    verify stats "ol.reply.rearmResetsStaleFault" (armChecked table k2 && rpcFaultRank table.[2].Fault = 0)
+    // Slot affinity: armReply refuses wrong slot against non-vacant entry
+    let wrongSlotKey : ReplyKey = { Caller = { BootEpoch = 2; Slot = 3; Gen = 0 }; Seq = 1 }
+    let e2 = table.[2]
+    if 0 <= wrongSlotKey.Seq && wrongSlotKey.Seq <= MAX_SEQ && wrongSlotKey.Caller.BootEpoch >= 1 && wrongSlotKey.Caller.Slot >= 0 && wrongSlotKey.Caller.Gen >= 0
+       && e2.BootEpoch >= 0 && e2.Slot >= 0 && e2.Gen >= 0 && 0 <= e2.Seq && e2.Seq <= MAX_SEQ then
+        let wrongSlotClaim = armReply wrongSlotKey e2
+        verify stats "ol.reply.rejectsWrongSlotAffinity" (not wrongSlotClaim.Won)
+    else
+        verify stats "ol.reply.slotAffinityPre" false
+    // Key-checked resolveCall: matches k2, rejects wrong key k1
+    verify stats "ol.reply.settleK2" (settleChecked table k2 ReplyDelivered RpcTimeout)
+    let resGood = match resolveCall k2 table.[2] 42 with | Some (Ok v) -> v = 42 | _ -> false
+    let resWrongKey = match resolveCall k1 table.[2] 42 with | None -> true | _ -> false
+    verify stats "ol.reply.resolveCallKeyChecked" (resGood && resWrongKey)
+
+    // MA3-19: TeardownLedger duplicate rejection + unregisterForeignHandle LIFO preservation
+    let handles : int array = Array.zeroCreate 4
+    let released : int array = Array.zeroCreate 4
+    let l0 : TeardownLedger = { BootEpoch = 1; Slot = 0; Gen = 0; Capacity = 4; Count = 0; Finalized = 0 }
+    let owner : IncarnationToken = { BootEpoch = 1; Slot = 0; Gen = 0 }
+    if handles.Length = 4 && released.Length = 4 then
+        match registerForeignHandle owner ForeignHandleResource 10 handles l0 with
+        | Ok l1 when l1.Capacity = 4 && 0 <= l1.Count && l1.Count <= 4 && 0 <= l1.Finalized && l1.Finalized <= MAX_COUNTER ->
+            match registerForeignHandle owner ForeignHandleResource 20 handles l1 with
+            | Ok l2 when l2.Capacity = 4 && 0 <= l2.Count && l2.Count <= 4 && 0 <= l2.Finalized && l2.Finalized <= MAX_COUNTER ->
+                match registerForeignHandle owner ForeignHandleResource 30 handles l2 with
+                | Ok l3 when l3.Capacity = 4 && 0 <= l3.Count && l3.Count <= 4 && 0 <= l3.Finalized && l3.Finalized <= MAX_COUNTER ->
+                    let dupRejected =
+                        match registerForeignHandle owner ForeignHandleResource 20 handles l3 with
+                        | Error LedgerDuplicate -> true
+                        | _ -> false
+                    verify stats "ol.ledger.rejectsDuplicate" (dupRejected && l3.Count = 3)
+                    let unreg = unregisterForeignHandle owner 20 handles l3
+                    verify stats "ol.ledger.unregisterMiddle" (unreg.Removed && unreg.Ledger.Count = 2)
+                    let lu = unreg.Ledger
+                    if lu.Capacity = 4 && 0 <= lu.Count && lu.Count <= 4 && 0 <= lu.Finalized && lu.Finalized <= MAX_COUNTER then
+                        let fin = finalizeActorLedger handles released lu
+                        verify stats "ol.ledger.finalizeLifoAfterUnreg" (fin.Count = 0 && fin.Finalized = 2 && released.[0] = 30 && released.[1] = 10)
+                    else
+                        verify stats "ol.ledger.unregPost" false
+                | _ -> verify stats "ol.ledger.reg3" false
+            | _ -> verify stats "ol.ledger.reg2" false
+        | _ -> verify stats "ol.ledger.reg1" false
+    else
+        verify stats "ol.ledger.len4" false
+
+    // MA3-17, MA3-18, MA3-35: TimerEdgeTable slot recycle, OpSeq ABA, SlotState, hasExpiredTimer, CancelOwed Pending guard
+    let tPort : PlatformAsyncPort = { Adapter = AdapterMcuInterrupt; BootEpoch = 1; Slot = 1; Gen = 0; Capacity = 4 }
+    let tTok : IncarnationToken = { BootEpoch = 1; Slot = 1; Gen = 0 }
+    let tStates : AsyncOpState array = Array.zeroCreate 2
+    let tSeqs : int array = Array.zeroCreate 2
+    let tDeadlines : int<ms> array = Array.zeroCreate 2
+    let tt0 : TimerEdgeTable = { BootEpoch = 1; Slot = 1; Gen = 0; Capacity = 2; Pending = 0; Teardown = 0; Fired = 0; Dropped = 0 }
+    if tStates.Length = 2 && tSeqs.Length = 2 && tDeadlines.Length = 2 then
+        let arm0 = armTimer tPort SlotActive 0 50<ms> tStates tSeqs tDeadlines tt0
+        verify stats "ol.timer.armAccepted" (arm0.Accepted && arm0.Pending = 1 && arm0.Teardown = 1 && arm0.OpSeq = 0)
+        let tt1 = timerArmTable arm0
+        verify stats "ol.timer.hasExpiredBefore" (not (hasExpiredTimer 40<ms> tStates tDeadlines tt1))
+        verify stats "ol.timer.hasExpiredAtDeadline" (hasExpiredTimer 50<ms> tStates tDeadlines tt1)
+        if 0 <= tSeqs.[0] && tSeqs.[0] <= MAX_OP_SEQ && tt1.Capacity = 2 && tt1.Pending >= 0 && tt1.Teardown >= 0
+           && tt1.Pending <= tt1.Capacity && tt1.Teardown <= tPort.Capacity && tt1.Fired <= MAX_COUNTER && tt1.Dropped <= MAX_COUNTER then
+            let fired0 = fireTimerExpiry tPort tTok SlotActive 0 0 tStates tSeqs tt1
+            verify stats "ol.timer.fireDeliversOnce" (fired0.Delivered && fired0.Pending = 0 && fired0.Teardown = 0 && fired0.Fired = 1)
+            let tt2 = timerStepTable fired0
+            if 0 <= tSeqs.[0] && tSeqs.[0] <= MAX_OP_SEQ then
+                verify stats "ol.timer.recycleRetiredSlot" (recycleTimerSlot 0 tStates tSeqs tDeadlines && opStateRank tStates.[0] = 0 && tSeqs.[0] = 1)
+                if tt2.Capacity = 2 && tt2.Pending >= 0 && tt2.Pending <= tt2.Capacity && tt2.Teardown >= 0 && tt2.Teardown <= tPort.Capacity
+                   && tt2.Fired <= MAX_COUNTER && tt2.Dropped <= MAX_COUNTER && 0 <= tSeqs.[0] && tSeqs.[0] <= MAX_OP_SEQ then
+                    let arm1 = armTimer tPort SlotActive 0 100<ms> tStates tSeqs tDeadlines tt2
+                    verify stats "ol.timer.rearmAfterRecycle" (arm1.Accepted && arm1.OpSeq = 1 && arm1.Pending = 1)
+                    let tt3 = timerArmTable arm1
+                    // Stale OpSeq=0 expiry is rejected (no ABA!)
+                    if 0 <= tSeqs.[0] && tSeqs.[0] <= MAX_OP_SEQ && tt3.Capacity = 2 && tt3.Pending >= 0 && tt3.Pending <= tt3.Capacity
+                       && tt3.Teardown >= 0 && tt3.Teardown <= tPort.Capacity && tt3.Fired <= MAX_COUNTER && tt3.Dropped <= MAX_COUNTER then
+                        let staleFire = fireTimerExpiry tPort tTok SlotActive 0 0 tStates tSeqs tt3
+                        verify stats "ol.timer.rejectsStaleOpSeqABA" (not staleFire.Delivered && staleFire.Pending = 1 && staleFire.Dropped = 1)
+                        // CancelOwed + Quarantined completion counts down without delivery
+                        let tt4 = timerStepTable staleFire
+                        if tt4.Capacity = 2 && tt4.Pending >= 0 && tt4.Pending <= tt4.Capacity && tt4.Teardown >= 0 && tt4.Teardown <= tPort.Capacity
+                           && tt4.Fired <= MAX_COUNTER && tt4.Dropped <= MAX_COUNTER && 0 <= tSeqs.[0] && tSeqs.[0] <= MAX_OP_SEQ then
+                            let canOwed = cancelTimer tPort tTok SlotQuarantined CancelPending 0 1 tStates tSeqs tt4
+                            verify stats "ol.timer.cancelOwedInQuarantine" (canOwed.Pending = 1 && opStateRank tStates.[0] = 2)
+                            let tt5 = timerStepTable canOwed
+                            if tt5.Capacity = 2 && tt5.Pending >= 0 && tt5.Pending <= tt5.Capacity && tt5.Teardown >= 0 && tt5.Teardown <= tPort.Capacity
+                               && tt5.Fired <= MAX_COUNTER && tt5.Dropped <= MAX_COUNTER && 0 <= tSeqs.[0] && tSeqs.[0] <= MAX_OP_SEQ then
+                                let owedComp = fireTimerExpiry tPort tTok SlotQuarantined 0 1 tStates tSeqs tt5
+                                verify stats "ol.timer.owedCompleteCountsDownNoDelivery" (not owedComp.Delivered && owedComp.Pending = 0 && owedComp.Teardown = 0)
+                            else verify stats "ol.timer.tt5Pre" false
+                        else verify stats "ol.timer.tt4Pre" false
+                    else verify stats "ol.timer.tt3Pre" false
+                else verify stats "ol.timer.tt2Pre" false
+            else verify stats "ol.timer.recyclePre" false
+        else verify stats "ol.timer.tt1Pre" false
+    else
+        verify stats "ol.timer.len2" false
+
+    // MA3-21: SelectiveTagTable TagCorrupt detection
+    let tagHeads : int array = Array.zeroCreate 2
+    let tagCounts : int array = Array.zeroCreate 2
+    let tagEnvs : int array = Array.zeroCreate 4
+    let tagTbl : SelectiveTagTable = { Head = View.ofArray tagHeads; Count = View.ofArray tagCounts }
+    if tagTbl.Head.Length = 2 && tagTbl.Count.Length = 2 && tagEnvs.Length = 4 then
+        let enq1 = enqueueByTag 2 0 111 tagEnvs tagTbl
+        let enq2 = enqueueByTag 2 0 222 tagEnvs tagTbl
+        let enqFull = enqueueByTag 2 0 333 tagEnvs tagTbl
+        verify stats "ol.tag.okAndFull" (enq1.Accepted && enq2.Accepted && not enqFull.Accepted && tagOpStatusRank enqFull.Status = 1)
+        let deq1 = tryDequeueByTag 2 0 tagEnvs tagTbl
+        let deq1Ok = match deq1.Envelope with | Some v -> v = 111 | None -> false
+        verify stats "ol.tag.fifoDequeue" (deq1.Accepted && deq1Ok && tagOpStatusRank deq1.Status = 0)
+        // Corrupt cursor must report TagCorrupt, NOT TagFull/TagEmpty
+        tagHeads.[1] <- -5
+        let enqCorrupt = enqueueByTag 2 1 999 tagEnvs tagTbl
+        let deqCorrupt = tryDequeueByTag 2 1 tagEnvs tagTbl
+        verify stats "ol.tag.corruptDetectedExplicitly"
+            (not enqCorrupt.Accepted && tagOpStatusRank enqCorrupt.Status = 3
+             && not deqCorrupt.Accepted && tagOpStatusRank deqCorrupt.Status = 3)
+    else
+        verify stats "ol.tag.lenCheck" false
+
+    // MA3-30: overflow-safe patStepRuntime at MAX_COUNTER + patSessionBalanced
+    let patMax = patStepRuntime PatSend true MAX_COUNTER 0 MAX_COUNTER MAX_COUNTER
+    verify stats "ol.pat.overflowSafeAtMax" (patOutcomeRank patMax.Outcome = 2 && patMax.Sends = MAX_COUNTER)
+    verify stats "ol.pat.balancedCheck" (patSessionBalanced 3 3 && not (patSessionBalanced 3 2))
+
+// ===========================================================================
+// 4. Ariel Dispatch (MA3-06, MA3-07, MA3-08, MA3-28, MA3-29, MA3-32, MA3-35)
+// ===========================================================================
+let testDispatch (stats: int array) : unit =
+    require (stats.Length >= 2)
+    let slotStates : SlotState array = [ SlotActive; SlotActive; SlotActive; SlotQuarantined ]
+    let slots : int array = Array.zeroCreate 4
+    let disp : ActorDispatchState array = Array.zeroCreate 4
+    let r0 : ReadyRing = { Capacity = 4; Head = 0; Count = 0 }
+
+    if slotStates.Length = 4 && slots.Length = 4 && disp.Length = 4 then
+        // MA3-28: non-dispatchable SlotQuarantined rejected by enqueueReady
+        let eqQ = enqueueReady 3 slotStates slots disp r0
+        verify stats "disp.rejectsQuarantinedSlot" (enqueueOutcomeRank eqQ.Outcome = 2 && eqQ.Count = 0)
+
+        // MA3-06: dequeueReady guards disp.[actor] = DispReady (no double-dispatch!)
+        let eq0 = enqueueReady 0 slotStates slots disp r0
+        let r1 = enqueueRing eq0
+        let step0 = dequeueReady WaitForInterrupt slotStates slots disp r1
+        verify stats "disp.dispatchesActor0" (decisionRank step0.Decision = 0 && step0.Actor = 0 && dispStateRank disp.[0] = 2)
+        // Inject corrupt duplicate entry for already-DispRunning actor 0 into ring
+        slots.[step0.Head] <- 0
+        let corruptRing : ReadyRing = { Capacity = 4; Head = step0.Head; Count = 1 }
+        let dupStep = dequeueReady WaitForInterrupt slotStates slots disp corruptRing
+        verify stats "disp.rejectsDoubleDispatchOfRunning" (decisionRank dupStep.Decision = 4 && dupStep.Actor = NO_ACTOR && dispStateRank disp.[0] = 2)
+
+        // MA3-07: stepSingleCoreInterrupt NEVER preempts while actor 0 is DispRunning
+        let rAfterDup = stepRing dupStep
+        let irqWhileRunning = stepSingleCoreInterrupt 1 slotStates slots disp rAfterDup
+        verify stats "disp.singleCoreNoPreemptWhileRunning"
+            (decisionRank irqWhileRunning.Decision = 3 && irqWhileRunning.Actor = NO_ACTOR
+             && dispStateRank disp.[0] = 2 && dispStateRank disp.[1] = 1 && irqWhileRunning.Count = 1)
+        let rQueued1 = stepRing irqWhileRunning
+        let end0 = completeTurn 0 false slotStates slots disp rQueued1
+        verify stats "disp.completeTurn0" (end0.Ended && not end0.Requeued && dispStateRank disp.[0] = 0)
+        let next1 = dispatchNextSingleCore slotStates slots disp { Capacity = end0.Capacity; Head = end0.Head; Count = end0.Count }
+        verify stats "disp.dispatchesQueuedActor1AfterTurnEnd" (decisionRank next1.Decision = 0 && next1.Actor = 1 && dispStateRank disp.[1] = 2)
+
+        // MA3-08: completeTurn with stillReady=true on full ring refuses instead of silently dropping wakeup
+        let fullRing : ReadyRing = { Capacity = 4; Head = 0; Count = 4 }
+        let fullEnd = completeTurn 1 true slotStates slots disp fullRing
+        verify stats "disp.completeTurnRefusesSilentDropOnFullRing"
+            (not fullEnd.Ended && not fullEnd.Requeued && enqueueOutcomeRank fullEnd.RequeueOutcome = 3 && dispStateRank disp.[1] = 2)
+
+        // MA3-28: stepHostedCarrier sorts simultaneous wakeups in canonical ascending slotIndex order
+        let dispH : ActorDispatchState array = Array.zeroCreate 4
+        let slotsH : int array = Array.zeroCreate 4
+        let rH0 : ReadyRing = { Capacity = 4; Head = 0; Count = 0 }
+        let woken = mutable [ 2; 0; 1 ]
+        if dispH.Length = 4 && slotsH.Length = 4 && woken.Length = 3 then
+            let hStep0 = stepHostedCarrier woken slotStates slotsH dispH rH0
+            verify stats "disp.hostedCanonicalOrderFirstIs0" (decisionRank hStep0.Decision = 0 && hStep0.Actor = 0)
+            let rH1 = stepRing hStep0
+            let hStep1 = dequeueReady ParkCarrier slotStates slotsH dispH rH1
+            verify stats "disp.hostedCanonicalOrderSecondIs1" (decisionRank hStep1.Decision = 0 && hStep1.Actor = 1)
+            let rH2 = stepRing hStep1
+            let hStep2 = dequeueReady ParkCarrier slotStates slotsH dispH rH2
+            verify stats "disp.hostedCanonicalOrderThirdIs2" (decisionRank hStep2.Decision = 0 && hStep2.Actor = 2)
+        else
+            verify stats "disp.hostedLenCheck" false
+
+        // MA3-28: replayTrace deterministic enriched ReplayLogEntry { Decision; Actor }
+        let dispR1 : ActorDispatchState array = Array.zeroCreate 4
+        let slotsR1 : int array = Array.zeroCreate 4
+        let logR1 : ReplayLogEntry array = Array.zeroCreate 4
+        let dispR2 : ActorDispatchState array = Array.zeroCreate 4
+        let slotsR2 : int array = Array.zeroCreate 4
+        let logR2 : ReplayLogEntry array = Array.zeroCreate 4
+        let script : ScriptedSource array = [ SrcArrival 2; SrcArrival 3; SrcDispatch; SrcTurnEnd (2, false) ]
+        if dispR1.Length = 4 && slotsR1.Length = 4 && logR1.Length >= script.Length
+           && dispR2.Length = 4 && slotsR2.Length = 4 && logR2.Length >= script.Length then
+            let _ = replayTrace script logR1 slotStates slotsR1 dispR1 r0
+            let _ = replayTrace script logR2 slotStates slotsR2 dispR2 r0
+            verify stats "disp.replayTrace.deterministicAndEnriched"
+                (decisionRank logR1.[1].Decision = 4 && logR1.[1].Actor = NO_ACTOR
+                 && decisionRank logR1.[2].Decision = 0 && logR1.[2].Actor = 2
+                 && decisionRank logR1.[2].Decision = decisionRank logR2.[2].Decision
+                 && logR1.[2].Actor = logR2.[2].Actor)
+        else
+            verify stats "disp.replayLenCheck" false
+    else
+        verify stats "disp.len4" false
+
+    // MA3-32: IsolateManifest (TurnProgress + non-sovereign Authority) + unified SchedulerManifest
+    verify stats "disp.cloudEdgeIsolateConforms" (isolateManifestConforms cloudEdgeIsolateManifest)
+    let badIsoSov : IsolateManifest = { cloudEdgeIsolateManifest with Authority = AuthoritySovereign }
+    verify stats "disp.isolateRejectsSovereignAuthority" (not (isolateManifestConforms badIsoSov))
+    let badIsoProg : IsolateManifest = { cloudEdgeIsolateManifest with TurnProgress = DischargedLocally }
+    verify stats "disp.isolateRejectsWrongTurnProgress" (not (isolateManifestConforms badIsoProg))
+    verify stats "disp.unifiedManifestsConform"
+        (schedulerManifestConforms freestandingSchedulerManifest
+         && schedulerManifestConforms hostedSchedulerManifest
+         && schedulerManifestConforms simulatedSchedulerManifest
+         && schedulerManifestConforms (isolateToSchedulerManifest cloudEdgeIsolateManifest))
+
+// ===========================================================================
+// 5. Ariel ReactorRuntime (MA3-03, MA3-04, MA3-22, MA3-23)
+// ===========================================================================
+let testReactorRuntime (stats: int array) : unit =
+    require (stats.Length >= 2)
+    // MA3-03: incremental-computation.md §6.1: A = X % 2, B = Y, C = A + B
+    // Nodes: 0=X (L0), 1=Y (L0), 2=A (L1), 3=B (L1), 4=C (L2)
+    // Edges: 0->2 (X->A), 1->3 (Y->B), 2->4 (A->C), 3->4 (B->C)
+    let nodeLevels = [ 0; 0; 1; 1; 2 ]
+    let nodeDemanded = [ true; true; true; true; true ]
+    let nodeStale = mutable [ false; false; false; false; false ]
+    let levelOffset = [ 0; 2; 4 ]
+    let levelCount = [ 2; 2; 1 ]
+    let apg : ApgLevelTable =
+        { NodeLevel = View.ofArray nodeLevels
+          NodeDemanded = View.ofArray nodeDemanded
+          NodeStale = View.ofArray nodeStale
+          LevelOffset = View.ofArray levelOffset
+          LevelCount = View.ofArray levelCount }
+
+    let edgeOffset = [ 0; 1; 2; 3; 4 ]
+    let edgeCount = [ 1; 1; 1; 1; 0 ]
+    let edgeTarget = [ 2; 3; 4; 4 ]
+    let nodeDirty = mutable [ 0; 0; 0; 0; 0 ]
+    let edges : ApgEdgeTable =
+        { EdgeOffset = View.ofArray edgeOffset
+          EdgeCount = View.ofArray edgeCount
+          EdgeTarget = View.ofArray edgeTarget
+          NodeDirty = View.ofArray nodeDirty }
+
+    let changedBatch1 = [ true; true; false; true; true ]
+    let order1 : int array = Array.zeroCreate 5
+    let changedBatch2 = [ true; false; false; false; false ]
+    let order2 : int array = Array.zeroCreate 5
+    if apg.NodeLevel.Length = 5 && apg.NodeDemanded.Length = 5 && apg.NodeStale.Length = 5
+       && apg.LevelOffset.Length = 3 && apg.LevelCount.Length = 3
+       && edges.EdgeOffset.Length = 5 && edges.EdgeCount.Length = 5 && edges.NodeDirty.Length = 5
+       && changedBatch1.Length = 5 && order1.Length = 5 && changedBatch2.Length = 5 && order2.Length = 5 then
+        // Batch 1: X: 0->2 (changed=true), Y: 0->1 (changed=true), A = 2%2 = 0 (CUTOFF: changed=false!), B = 1 (changed=true), C = 0+1 = 1 (changed=true)
+        markInputChanged 0 apg edges
+        markInputChanged 1 apg edges
+        verify stats "rr.markStaleCandidatesOk" (markStaleCandidates apg edges)
+        let rep1 = stabilizeWithCutoff 1 0 changedBatch1 order1 apg edges
+        verify stats "rr.cutoff.batch1PreservesBInvalidationOfC"
+            (not rep1.Malformed && rep1.Executed = 5
+             && order1.[0] = 0 && order1.[1] = 1 && order1.[2] = 2 && order1.[3] = 3 && order1.[4] = 4)
+
+        // Batch 2: X: 2->4 (changed=true), Y unchanged -> A = 4%2 = 0 (CUTOFF: changed=false) -> C MUST NOT recompute!
+        markInputChanged 0 apg edges
+        verify stats "rr.markStaleCandidatesBatch2" (markStaleCandidates apg edges)
+        let rep2 = stabilizeWithCutoff 2 0 changedBatch2 order2 apg edges
+        verify stats "rr.cutoff.batch2SkipsCOnFullCutoff"
+            (not rep2.Malformed && rep2.Executed = 2 && order2.[0] = 0 && order2.[1] = 2
+             && not nodeStale.[4] && nodeDirty.[4] = DIRTY_CLEAN)
+    else
+        verify stats "rr.apgLenCheck" false
+
+    // Batch 3 (reversed L1 order: B=2 before A=3): B sets DIRTY_INPUT_CHANGED on C, THEN A hits cutoff -> C STILL recomputes!
+    let eTargetRev = [ 3; 2; 4; 4 ]  // 0(X)->3(A), 1(Y)->2(B), 2(B)->4(C), 3(A)->4(C)
+    let dirtyRev = mutable [ 0; 0; 0; 0; 0 ]
+    let staleRev = mutable [ false; false; false; false; false ]
+    let revLevels = [ 0; 0; 1; 1; 2 ]
+    let revDem = [ true; true; true; true; true ]
+    let revLOff = [ 0; 2; 4 ]
+    let revLCnt = [ 2; 2; 1 ]
+    let apgRev : ApgLevelTable =
+        { NodeLevel = View.ofArray revLevels
+          NodeDemanded = View.ofArray revDem
+          NodeStale = View.ofArray staleRev
+          LevelOffset = View.ofArray revLOff
+          LevelCount = View.ofArray revLCnt }
+    let revEOff = [ 0; 1; 2; 3; 4 ]
+    let revECnt = [ 1; 1; 1; 1; 0 ]
+    let edgesRev : ApgEdgeTable =
+        { EdgeOffset = View.ofArray revEOff
+          EdgeCount = View.ofArray revECnt
+          EdgeTarget = View.ofArray eTargetRev
+          NodeDirty = View.ofArray dirtyRev }
+    let changedRev = [ true; true; true; false; true ]  // B(2)=true runs BEFORE A(3)=false!
+    let order3 : int array = Array.zeroCreate 5
+    if apgRev.NodeLevel.Length = 5 && apgRev.NodeDemanded.Length = 5 && apgRev.NodeStale.Length = 5
+       && apgRev.LevelOffset.Length = 3 && apgRev.LevelCount.Length = 3
+       && edgesRev.EdgeOffset.Length = 5 && edgesRev.EdgeCount.Length = 5 && edgesRev.NodeDirty.Length = 5
+       && changedRev.Length = 5 && order3.Length = 5 then
+        markInputChanged 0 apgRev edgesRev
+        markInputChanged 1 apgRev edgesRev
+        let _ = markStaleCandidates apgRev edgesRev
+        let rep3 = stabilizeWithCutoff 3 0 changedRev order3 apgRev edgesRev
+        verify stats "rr.cutoff.reversedOrderADoesNotEraseBOnC"
+            (not rep3.Malformed && rep3.Executed = 5 && order3.[4] = 4)
+    else
+        verify stats "rr.apgRevLenCheck" false
+
+    // MA3-04: validateApgLayout catches malformed L1 BEFORE mutating L0's NodeStale.[0]
+    let badLevels = [ 0; 0 ]   // L1 claims node 1, whose NodeLevel is 0 (malformed!)
+    let badDem = [ true; true ]
+    let badStale = mutable [ true; true ]
+    let badLOff = [ 0; 1 ]
+    let badLCnt = [ 1; 1 ]
+    let badApg : ApgLevelTable =
+        { NodeLevel = View.ofArray badLevels
+          NodeDemanded = View.ofArray badDem
+          NodeStale = View.ofArray badStale
+          LevelOffset = View.ofArray badLOff
+          LevelCount = View.ofArray badLCnt }
+    let badOrd : int array = Array.zeroCreate 2
+    if badApg.NodeLevel.Length = 2 && badApg.NodeDemanded.Length = 2 && badApg.NodeStale.Length = 2
+       && badApg.LevelOffset.Length = 2 && badApg.LevelCount.Length = 2 && badOrd.Length = 2 then
+        let badRep = stabilizeTag 1 0 badOrd badApg
+        verify stats "rr.validateApgLayout.zeroMutationsOnMalformed"
+            (badRep.Malformed && badRep.Executed = 0 && badStale.[0] && badStale.[1])
+    else
+        verify stats "rr.badApgLenCheck" false
+
+    // MA3-22: PortSplit + rescaleShare + portJoinShares
+    let whole : PortShare = { Denominator = 2; Units = 2 }
+    let rescaled = rescaleShare 2 whole
+    verify stats "rr.portShare.rescale" (rescaled.Denominator = 4 && rescaled.Units = 4)
+    if rescaled.Units > 1 then
+        let sp = portSplit rescaled 1
+        verify stats "rr.portShare.splitInvariant" (sp.ShareA = 1 && sp.ShareB = 3 && sp.ShareA + sp.ShareB = sp.Total)
+    else
+        verify stats "rr.portShare.splitPre" false
+    let pA : PortShare = { Denominator = 4; Units = 1 }
+    let pB : PortShare = { Denominator = 4; Units = 3 }
+    let joinedOk = match portJoinShares pA pB with | Some p -> p.Denominator = 4 && p.Units = 4 | None -> false
+    let pOver : PortShare = { Denominator = 4; Units = 4 }
+    let joinOver = match portJoinShares pA pOver with | None -> true | Some _ -> false
+    let pDiff : PortShare = { Denominator = 2; Units = 1 }
+    let joinDiff = match portJoinShares pA pDiff with | None -> true | Some _ -> false
+    verify stats "rr.portShare.joinShares" (joinedOk && joinOver && joinDiff)
+
+    // MA3-23: samplePort tag-0 hazard fixed by explicit produced flag
+    let unprod0 = match samplePort false 0 0 99 with | None -> true | Some _ -> false
+    let prod0 = match samplePort true 0 0 99 with | Some v -> v = 99 | None -> false
+    let prodMismatch = match samplePort true 0 1 99 with | None -> true | Some _ -> false
+    verify stats "rr.samplePort.tag0HazardFixed" (unprod0 && prod0 && prodMismatch)
+
+// ===========================================================================
+// 6. ActorSystemRuntime: live multi-actor carrier (Wave 3 Baker entry points)
+// ===========================================================================
+
+/// True iff `r` is `Ok` naming slot `slot` of boot epoch `epoch`.
+let refIs (r: Result<ActorRef<int>, RpcFault>) (epoch: int) (slot: int) : bool =
+    match r with
+    | Ok a -> a.BootEpoch = epoch && a.Slot = slot
+    | Error _ -> false
+
+/// True iff a unit result is `Ok`.
+let unitOk (r: Result<unit, RpcFault>) : bool =
+    match r with
+    | Ok _ -> true
+    | Error _ -> false
+
+/// True iff a result is `Error f` with `rpcFaultRank f = rank`.
+let unitFault (r: Result<unit, RpcFault>) (rank: int) : bool =
+    match r with
+    | Ok _ -> false
+    | Error f -> rpcFaultRank f = rank
+
+let intFault (r: Result<int, RpcFault>) (rank: int) : bool =
+    match r with
+    | Ok _ -> false
+    | Error f -> rpcFaultRank f = rank
+
+let intOkIs (r: Result<int, RpcFault>) (v: int) : bool =
+    match r with
+    | Ok x -> x = v
+    | Error _ -> false
+
+/// The `Ok` payload of an int result, or `-1`.
+let intOkOr (r: Result<int, RpcFault>) : int =
+    match r with
+    | Ok x -> x
+    | Error _ -> -1
+
+/// Spawn, self, tell, dispatch and mailbox admission.
+let testRtSpawnTell (stats: int array) : unit =
+    require (stats.Length >= 2)
+    let sys = rtCreateSystem 4 4 2 1
+    let a0 = rtSpawnSlot sys 10
+    let a1 = rtSpawnSlot sys 20
+    verify stats "rt.spawn.lowestVacantSlots" (refIs a0 1 0 && refIs a1 1 1)
+    verify stats "rt.spawn.vacantInitializingActive" (rtSlotStateRank sys 0 = 2 && rtSlotStateRank sys 1 = 2
+                                                      && rtSlotStateRank sys 2 = 0 && rtSlotGen sys 1 = 0)
+    let root = rtSelfRef sys
+    verify stats "rt.self.outsideTurnIsRoot" (root.BootEpoch = 1 && root.Slot = 0)
+    let r1 : ActorRef<int> = { BootEpoch = 1; Slot = 1 }
+    verify stats "rt.tell.accepted" (unitOk (rtTellSlot sys r1 7 99) && rtQueuedOf sys 1 = 1)
+    let d1 = rtDispatchNext sys
+    let me = rtSelfRef sys
+    let myTok = rtSelfToken sys
+    verify stats "rt.dispatch.selfIsActiveSlot" (d1 = 1 && me.Slot = 1 && me.BootEpoch = 1 && myTok.Slot = 1 && myTok.Gen = 0)
+    verify stats "rt.dispatch.deliversEnvelope" (rtCurrentField sys CUR_TAG = 7 && rtCurrentField sys CUR_PAYLOAD = 99
+                                                 && rtCurrentField sys CUR_CALLER_SLOT = NO_CALLER && rtQueuedOf sys 1 = 0)
+    verify stats "rt.endTurn.idle" (rtEndTurn sys 1 false && rtDispatchNext sys = NO_ACTOR)
+    let staleEpoch : ActorRef<int> = { BootEpoch = 2; Slot = 1 }
+    let vacant : ActorRef<int> = { BootEpoch = 1; Slot = 3 }
+    verify stats "rt.tell.staleEpochStopped" (unitFault (rtTellSlot sys staleEpoch 1 1) 2)
+    verify stats "rt.tell.vacantStopped" (unitFault (rtTellSlot sys vacant 1 1) 2)
+    let t1 = rtTellSlot sys r1 1 1
+    let t2 = rtTellSlot sys r1 2 2
+    let t3 = rtTellSlot sys r1 3 3
+    let t4 = rtTellSlot sys r1 4 4
+    let t5 = rtTellSlot sys r1 5 5
+    verify stats "rt.tell.poolCreditBound" (unitOk t1 && unitOk t2 && unitOk t3 && unitOk t4 && unitFault t5 4
+                                            && rtQueuedOf sys 1 = 4)
+    let d2 = rtDispatchNext sys
+    verify stats "rt.dispatch.fifoHead" (d2 = 1 && rtCurrentField sys CUR_TAG = 1)
+    verify stats "rt.endTurn.requeuesWithWork" (rtEndTurn sys 1 false && rtDispatchNext sys = 1 && rtCurrentField sys CUR_TAG = 2)
+    let a2 = rtSpawnSlot sys 30
+    let a3 = rtSpawnSlot sys 40
+    let a4 = rtSpawnSlot sys 50
+    let a4Refused = match a4 with | Ok _ -> false | Error f -> rpcFaultRank f = 4
+    verify stats "rt.spawn.fullDomainRefused" (refIs a2 1 2 && refIs a3 1 3 && a4Refused)
+
+/// Suspended `postAndReply`: arm, request delivery, `rtCompleteReply` resume, poll, timeout.
+let testRtPostAndReply (stats: int array) : unit =
+    require (stats.Length >= 2)
+    let sys = rtCreateSystem 4 4 2 1
+    let c0 = rtSpawnSlot sys 0
+    let c1 = rtSpawnSlot sys 0
+    let r0 : ActorRef<int> = { BootEpoch = 1; Slot = 0 }
+    let r1 : ActorRef<int> = { BootEpoch = 1; Slot = 1 }
+    verify stats "rt.rpc.setup" (refIs c0 1 0 && refIs c1 1 1 && unitOk (rtTellSlot sys r0 1 0) && rtDispatchNext sys = 0)
+    verify stats "rt.rpc.selfCallRefused" (intFault (rtBeginPostAndReply sys r0 1 100<ms>) 4)
+    let call = rtBeginPostAndReply sys r1 55 100<ms>
+    let seq = intOkOr call
+    verify stats "rt.rpc.beginSuspendsCaller" (seq >= 0 && rtSuspendRank sys 0 = 1 && rtQueuedOf sys 1 = 1)
+    verify stats "rt.rpc.suspendedNotRequeued" (rtEndTurn sys 0 false)
+    let d1 = rtDispatchNext sys
+    verify stats "rt.rpc.requestCarriesReplyKey" (d1 = 1 && rtCurrentField sys CUR_TAG = RPC_REQUEST_TAG
+                                                  && rtCurrentField sys CUR_PAYLOAD = 55
+                                                  && rtCurrentField sys CUR_CALLER_SLOT = 0
+                                                  && rtCurrentField sys CUR_CALLER_GEN = 0
+                                                  && rtCurrentField sys CUR_CALLER_SEQ = seq)
+    verify stats "rt.rpc.pollWhileArmedRefused" (intFault (rtPollReply sys 0 seq) 4)
+    if 0 <= seq && seq <= MAX_SEQ then
+        let done1 = rtCompleteReply sys 0 1 0 seq 110
+        let dup = rtCompleteReply sys 0 1 0 seq 111
+        verify stats "rt.rpc.completeClaimsCutOnce" (done1 && not dup && rtSuspendRank sys 0 = 2)
+        verify stats "rt.rpc.staleGenReplyRejected" (not (rtCompleteReply sys 0 1 1 seq 7))
+    else verify stats "rt.rpc.seqRange" false
+    verify stats "rt.rpc.calleeEndsTurn" (rtEndTurn sys 1 false)
+    let d2 = rtDispatchNext sys
+    verify stats "rt.rpc.resumeDispatch" (d2 = 0 && rtCurrentField sys CUR_TAG = RESUME_TAG)
+    verify stats "rt.rpc.pollDelivered" (intOkIs (rtPollReply sys 0 seq) 110 && rtSuspendRank sys 0 = 0)
+    // Timeout: the deadline edge settles the entry first, so a late reply loses.
+    let call2 = rtBeginPostAndReply sys r1 66 30<ms>
+    let seq2 = intOkOr call2
+    verify stats "rt.rpc.secondCallArmed" (seq2 > seq && rtEndTurn sys 0 false)
+    let fired = rtAdvanceClock sys 50<ms>
+    verify stats "rt.rpc.timeoutFires" (fired >= 1 && rtSuspendRank sys 0 = 2)
+    if 0 <= seq2 && seq2 <= MAX_SEQ then
+        verify stats "rt.rpc.lateReplyLoses" (not (rtCompleteReply sys 0 1 0 seq2 5))
+    else verify stats "rt.rpc.seq2Range" false
+    verify stats "rt.rpc.pollTimedOut" (intFault (rtPollReply sys 0 seq2) 0 && rtSuspendRank sys 0 = 0)
+
+/// Standalone timers: arm, `QuiescedNow` cancel, capacity, expiry delivery.
+let testRtTimers (stats: int array) : unit =
+    require (stats.Length >= 2)
+    let sys = rtCreateSystem 2 4 2 1
+    let s0 = rtSpawnSlot sys 0
+    let r0 : ActorRef<int> = { BootEpoch = 1; Slot = 0 }
+    verify stats "rt.timer.setup" (refIs s0 1 0 && unitOk (rtTellSlot sys r0 1 0) && rtDispatchNext sys = 0)
+    let t0 = rtArmTimer sys 100<ms> 5
+    let t1 = rtArmTimer sys 10<ms> 6
+    let t2 = rtArmTimer sys 10<ms> 7
+    verify stats "rt.timer.armCountsTeardown" (intOkIs t0 0 && intOkIs t1 1 && rtTeardownOf sys 0 = 2)
+    verify stats "rt.timer.capacityRefused" (intFault t2 4)
+    let c0 = rtCancelTimer sys 0
+    verify stats "rt.timer.cancelQuiescedNow" (cancelResultRank c0 = 0 && rtTeardownOf sys 0 = 1)
+    verify stats "rt.timer.cancelTwiceNotQuiescence" (cancelResultRank (rtCancelTimer sys 0) = 1 && rtTeardownOf sys 0 = 1)
+    verify stats "rt.timer.cancelOutOfRange" (cancelResultRank (rtCancelTimer sys 9) = 1)
+    verify stats "rt.timer.endTurn" (rtEndTurn sys 0 false)
+    let early = rtAdvanceClock sys 5<ms>
+    verify stats "rt.timer.notYetExpired" (early = 0 && rtTeardownOf sys 0 = 1)
+    let fired = rtAdvanceClock sys 10<ms>
+    verify stats "rt.timer.expiryCountsDown" (fired = 1 && rtTeardownOf sys 0 = 0 && rtQueuedOf sys 0 = 1)
+    verify stats "rt.timer.expiryDelivered" (rtDispatchNext sys = 0 && rtCurrentField sys CUR_TAG = 6
+                                             && rtEndTurn sys 0 false)
+    verify stats "rt.timer.reusesRecycledCell" (unitOk (rtTellSlot sys r0 1 0) && rtDispatchNext sys = 0
+                                                && intOkIs (rtArmTimer sys 10<ms> 8) 0)
+
+/// Crash and supervision: two-stage quiescence, OneForOne / OneForAll / RestForOne /
+/// Temporary, escalation, stale-token rejection, and callee-crash fault delivery.
+let testRtSupervision (stats: int array) : unit =
+    require (stats.Length >= 2)
+    let sys = rtCreateSystem 4 4 2 1
+    let s0 = rtSpawnSlot sys 0
+    let s1 = rtSpawnSlot sys 0
+    let s2 = rtSpawnSlot sys 0
+    let r0 : ActorRef<int> = { BootEpoch = 1; Slot = 0 }
+    let r1 : ActorRef<int> = { BootEpoch = 1; Slot = 1 }
+    let r2 : ActorRef<int> = { BootEpoch = 1; Slot = 2 }
+    verify stats "rt.sup.setup" (refIs s0 1 0 && refIs s1 1 1 && refIs s2 1 2)
+    // Slot 1 arms a timer, so its crash must cancel the edge before it may restart.
+    verify stats "rt.sup.armBeforeCrash" (unitOk (rtTellSlot sys r1 1 0) && rtDispatchNext sys = 1
+                                          && intOkIs (rtArmTimer sys 500<ms> 1) 0 && rtTeardownOf sys 1 = 1
+                                          && rtEndTurn sys 1 false)
+    // Slot 0 calls slot 2 and suspends; slot 2 then crashes.
+    let call = rtBeginPostAndReply sys r2 9 1000<ms>
+    verify stats "rt.sup.callerSuspends" (unitOk (rtTellSlot sys r0 1 0) && rtDispatchNext sys = 0)
+    let call2 = rtBeginPostAndReply sys r2 9 1000<ms>
+    let seq = intOkOr call2
+    verify stats "rt.sup.callArmed" (intFault call 4 && seq >= 0 && rtEndTurn sys 0 false && rtSuspendRank sys 0 = 1)
+    let tok1 : IncarnationToken = { BootEpoch = 1; Slot = 1; Gen = 0 }
+    let d1 = rtCrashAndSupervise sys 1 OneForOne 3 1000<ms>
+    verify stats "rt.sup.oneForOneRestart" (directiveRank d1 = 0 && rtSlotGen sys 1 = 1 && rtSlotStateRank sys 1 = 2
+                                            && rtTeardownOf sys 1 = 0 && rtSlotGen sys 0 = 0 && rtSlotGen sys 2 = 0)
+    verify stats "rt.sup.staleTokenRejected" (unitFault (rtSendWithToken sys tok1 1 1) 2)
+    let tok1b : IncarnationToken = { BootEpoch = 1; Slot = 1; Gen = 1 }
+    verify stats "rt.sup.freshTokenAccepted" (unitOk (rtSendWithToken sys tok1b 1 1))
+    verify stats "rt.sup.actorRefSurvivesRestart" (unitOk (rtTellSlot sys r1 2 2))
+    let d2 = rtCrashAndSupervise sys 2 OneForOne 3 1000<ms>
+    verify stats "rt.sup.calleeCrashFaultsCaller" (directiveRank d2 = 0 && rtSlotGen sys 2 = 1 && rtSuspendRank sys 0 = 2
+                                                   && intFault (rtPollReply sys 0 seq) 1)
+    let d3 = rtCrashAndSupervise sys 0 OneForAll 3 1000<ms>
+    verify stats "rt.sup.oneForAllRestartsAll" (directiveRank d3 = 0 && rtSlotGen sys 0 = 1 && rtSlotGen sys 1 = 2
+                                                && rtSlotGen sys 2 = 2 && rtSlotStateRank sys 0 = 2
+                                                && rtSlotStateRank sys 1 = 2 && rtSlotStateRank sys 2 = 2
+                                                && rtQueuedOf sys 1 = 0)
+    let d4 = rtCrashAndSupervise sys 1 RestForOne 3 1000<ms>
+    verify stats "rt.sup.restForOneLaterSiblings" (directiveRank d4 = 0 && rtSlotGen sys 1 = 3 && rtSlotGen sys 2 = 3
+                                                   && rtSlotGen sys 0 = 1 && rtSlotStateRank sys 2 = 2)
+    let d5 = rtCrashAndSupervise sys 2 Temporary 3 1000<ms>
+    verify stats "rt.sup.temporaryRetires" (directiveRank d5 = 1 && rtSlotStateRank sys 2 = 5
+                                            && unitFault (rtTellSlot sys r2 1 1) 2)
+    verify stats "rt.sup.vacantSlotNoop" (directiveRank (rtCrashAndSupervise sys 3 OneForOne 3 1000<ms>) = 1
+                                          && directiveRank (rtCrashAndSupervise sys 9 OneForOne 3 1000<ms>) = 1)
+    let esc = rtCreateSystem 1 2 1 1
+    let e0 = rtSpawnSlot esc 0
+    let e1 = rtCrashAndSupervise esc 0 OneForOne 1 1000<ms>
+    let e2 = rtCrashAndSupervise esc 0 OneForOne 1 1000<ms>
+    verify stats "rt.sup.intensityEscalates" (refIs e0 1 0 && directiveRank e1 = 0 && directiveRank e2 = 2
+                                              && rtSlotStateRank esc 0 = 4 && rtSlotGen esc 0 = 1)
+
+[<EntryPoint>]
+let main (argv: string array) : int =
+    let stats : int array = Array.zeroCreate 2
+    if stats.Length >= 2 then
+        testPlatformAsync stats
+        testControlPlane stats
+        testMailboxAndReply stats
+        testDispatch stats
+        testReactorRuntime stats
+        testRtSpawnTell stats
+        testRtPostAndReply stats
+        testRtTimers stats
+        testRtSupervision stats
+        Console.writeln
+            (String.concat2
+                (String.concat2 "ActorsRuntimeTests: passed=" (Format.int stats.[0]))
+                (String.concat2 ", failed=" (Format.int stats.[1])))
+        if stats.[1] = 0 then 0 else 1
+    else
+        Console.writeln "FAIL: stats allocation"
+        1
