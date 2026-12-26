@@ -12,5 +12,4 @@ its own implementation and board acceptance evidence.
 [IO_MAP.md](IO_MAP.md) describes all package/board connections, interface sharing,
 manual corrections and credential bring-up implications. [CONNECTOR_MAP.md](CONNECTOR_MAP.md)
 lists all 355 connector contacts, including all 160 native-header contacts.
-The typed declarations are checked against the pinned vendor netlist by the .NET
-[Composer I/O-map test project](../../../../../../Composer/tests/IOMap); no vendor assets are required to build HelloBlinky.
+The original .NET I/O map tests compared the typed declarations with the pinned vendor netlist. Current Composer no longer includes that test project. Building HelloBlinky does not require the vendor assets.

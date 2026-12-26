@@ -2,7 +2,7 @@
 
 Platform declarations, hardware descriptions, execution environments, protocols, and workload profiles for the Fidelity framework.
 
-Normative specifications for `PlatformDescriptor`, package ownership and selection, MMIO/device-access predicates, and scoped callbacks live in [`clef-lang-spec`](../clef-lang-spec/spec/platform-bindings.md).
+Normative specifications for `PlatformDescriptor`, package ownership and selection, MMIO/device-access predicates, and scoped callbacks live in [clef-lang-spec](https://forge.brdpt.dev/FidelityFramework/clef-lang-spec/src/branch/main/spec/platform-bindings.md).
 
 ## Layout
 
@@ -25,6 +25,8 @@ platform = { path = "../../../../Fidelity.Platform/Profiles/EK_RA6M5_HelloBlinky
 ```
 
 ## Reference Checks
+
+The [admission test harness](tests/Admission/Admission.Tests.fsproj) uses F# and .NET to check platform declarations. The command below runs that harness. Native Clef applications select their platform through the project manifest above.
 
 ```sh
 dotnet run --project tests/Admission/Admission.Tests.fsproj
