@@ -43,18 +43,20 @@ module PosixDurableStore : gradeZero =
         DurableStorage.linuxPosixFilesystemFreshness
 
     let fsyncFdRetry (fd: int) : bool =
-        let mutable doneFlag = false
-        let mutable ok = false
-        while not doneFlag do
-            let r = c_fsync fd
-            if r = 0 then
-                ok <- true
-                doneFlag <- true
-            else
-                if readErrno () <> EINTR then
-                    ok <- false
+        if fd < 0 || fd > 2147483647 then false
+        else
+            let mutable doneFlag = false
+            let mutable ok = false
+            while not doneFlag do
+                let r = c_fsync fd
+                if r = 0 then
+                    ok <- true
                     doneFlag <- true
-        ok
+                else
+                    if readErrno () <> EINTR then
+                        ok <- false
+                        doneFlag <- true
+            ok
 
     let syncDirectory (dirPath: string) : Result<unit, DurableStorageError> =
         match c_opendir dirPath with
@@ -112,33 +114,35 @@ module PosixDurableStore : gradeZero =
         | _ -> false
 
     let writeAllChunks (fd: int) (data: ReadOnlyView<int>) (len: int) : bool =
-        let mutable off = 0
-        let mutable ok = true
-        let bufCap = ioChunkBuf.Length
-        while off < len && ok do
-            let rem = len - off
-            let chunk0 = if rem > IO_CHUNK then IO_CHUNK else rem
-            let chunk = if chunk0 > bufCap then bufCap else chunk0
-            if chunk <= 0 then
-                ok <- false
-            else
-                let mutable i = 0
-                while i < chunk do
-                    ioChunkBuf.[i] <- data.[off + i] &&& 255
-                    i <- i + 1
-                let nw = c_write fd ioChunkBuf chunk
-                if nw > 0 then
-                    off <- off + nw
-                elif nw < 0 && readErrno () = EINTR then
-                    ()
-                else
+        if fd < 0 || fd > 2147483647 then false
+        else
+            let mutable off = 0
+            let mutable ok = true
+            let bufCap = ioChunkBuf.Length
+            while off < len && ok do
+                let rem = len - off
+                let chunk0 = if rem > IO_CHUNK then IO_CHUNK else rem
+                let chunk = if chunk0 > bufCap then bufCap else chunk0
+                if chunk <= 0 then
                     ok <- false
-        // Clear scratch buffer after write
-        let mutable k = 0
-        while k < bufCap do
-            ioChunkBuf.[k] <- 0
-            k <- k + 1
-        ok
+                else
+                    let mutable i = 0
+                    while i < chunk do
+                        ioChunkBuf.[i] <- data.[off + i] &&& 255
+                        i <- i + 1
+                    let nw = c_write fd ioChunkBuf chunk
+                    if nw > 0 then
+                        off <- off + nw
+                    elif nw < 0 && readErrno () = EINTR then
+                        ()
+                    else
+                        ok <- false
+            // Clear scratch buffer after write
+            let mutable k = 0
+            while k < bufCap do
+                ioChunkBuf.[k] <- 0
+                k <- k + 1
+            ok
 
     /// Kernel-atomic exclusive creation: writes + fsyncs temp file, then publishes via `link(tmp, final)`
     /// which atomically fails with EEXIST if `final` already exists (zero check-then-replace race, #59 M1),
