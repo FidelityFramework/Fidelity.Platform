@@ -114,7 +114,8 @@ module PosixDurableStore : gradeZero =
         | _ -> false
 
     let writeAllChunks (fd: int) (data: ReadOnlyView<int>) (len: int) : bool =
-        if fd < 0 || fd > 2147483647 then false
+        let dLen = View.length data
+        if fd < 0 || fd > 2147483647 || len < 0 || len > dLen then false
         else
             let mutable off = 0
             let mutable ok = true
@@ -127,16 +128,21 @@ module PosixDurableStore : gradeZero =
                     ok <- false
                 else
                     let mutable i = 0
-                    while i < chunk do
-                        ioChunkBuf.[i] <- data.[off + i] &&& 255
+                    while i < chunk && ok do
+                        let idx = off + i
+                        if idx >= 0 && idx < dLen then
+                            ioChunkBuf.[i] <- data.[idx] &&& 255
+                        else
+                            ok <- false
                         i <- i + 1
-                    let nw = c_write fd ioChunkBuf chunk
-                    if nw > 0 then
-                        off <- off + nw
-                    elif nw < 0 && readErrno () = EINTR then
-                        ()
-                    else
-                        ok <- false
+                    if ok then
+                        let nw = c_write fd ioChunkBuf chunk
+                        if nw > 0 then
+                            off <- off + nw
+                        elif nw < 0 && readErrno () = EINTR then
+                            ()
+                        else
+                            ok <- false
             // Clear scratch buffer after write
             let mutable k = 0
             while k < bufCap do
