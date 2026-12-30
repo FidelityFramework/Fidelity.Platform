@@ -1,0 +1,105 @@
+///{ Pure-libc Linux x86_64 errorcheck pthread mutex Layer 2 wrapper.
+     Zero [link] libraries (glibc 2.34+ exposes pthread_mutex_* directly in libc.so.6),
+     zero variadic libc calls, zero exceptions, zero box, pinned 40-byte calloc CHandle<unit>.
+     Configured with PTHREAD_MUTEX_ERRORCHECK so re-entrant lock returns EDEADLK and
+     invalid unlock returns EPERM instead of deadlocking or invoking undefined behavior.
+}///
+module Fidelity.Platform.Sync.Linux.PosixMutex
+
+open Fidelity.Platform.Sync.PosixMutexRaw
+
+let literal ERRNO_EBUSY_VAL = 16
+let literal ERRNO_EDEADLK_VAL = 35
+let literal ERRNO_EPERM_VAL = 1
+let literal ERRNO_EINVAL_VAL = 22
+let literal ERRNO_ENOMEM_VAL = 12
+let literal SIZEOF_PTHREAD_MUTEX_T = 40
+let literal SIZEOF_PTHREAD_MUTEXATTR_T = 4
+
+signature
+    type NativeMutex
+
+    /// Allocate and initialize a PTHREAD_MUTEX_ERRORCHECK mutex.
+    val create () : Result<NativeMutex, int>
+
+    /// Acquire the mutex (returns Error EDEADLK if already held by calling thread, Error EINVAL if destroyed).
+    val lock (m: NativeMutex) : Result<unit, int>
+
+    /// Attempt to acquire the mutex without blocking (Ok false on EBUSY, Error EINVAL if destroyed).
+    val tryLock (m: NativeMutex) : Result<bool, int>
+
+    /// Release the mutex (returns Error EPERM if not held by calling thread, Error EINVAL if destroyed).
+    val unlock (m: NativeMutex) : Result<unit, int>
+
+    /// Destroy and free the mutex. Fails closed with Error EBUSY without freeing if still locked.
+    val destroy (m: NativeMutex) : Result<unit, int>
+end
+
+module PosixMutex : gradeZero =
+    type NativeMutex = {
+        Handle: CHandle<unit>
+        mutable Destroyed: bool
+    }
+
+    let create () : Result<NativeMutex, int> =
+        match c_calloc 1 SIZEOF_PTHREAD_MUTEX_T with
+        | None -> Error ENOMEM
+        | Some mPtr ->
+            match c_calloc 1 SIZEOF_PTHREAD_MUTEXATTR_T with
+            | None ->
+                c_free mPtr
+                Error ENOMEM
+            | Some aPtr ->
+                let rInitAttr = c_mutexattr_init aPtr
+                if rInitAttr <> 0 then
+                    c_free aPtr
+                    c_free mPtr
+                    Error rInitAttr
+                else
+                    let rSetType = c_mutexattr_settype aPtr PTHREAD_MUTEX_ERRORCHECK
+                    if rSetType <> 0 then
+                        let _ = c_mutexattr_destroy aPtr
+                        c_free aPtr
+                        c_free mPtr
+                        Error rSetType
+                    else
+                        let rInitM = c_mutex_init mPtr aPtr
+                        let _ = c_mutexattr_destroy aPtr
+                        c_free aPtr
+                        if rInitM <> 0 then
+                            c_free mPtr
+                            Error rInitM
+                        else
+                            Ok { Handle = mPtr; Destroyed = false }
+
+    let lock (m: NativeMutex) : Result<unit, int> =
+        if m.Destroyed then Error EINVAL
+        else
+            let rc = c_mutex_lock m.Handle
+            if rc = 0 then Ok () else Error rc
+
+    let tryLock (m: NativeMutex) : Result<bool, int> =
+        if m.Destroyed then Error EINVAL
+        else
+            let rc = c_mutex_trylock m.Handle
+            if rc = 0 then Ok true
+            elif rc = EBUSY then Ok false
+            else Error rc
+
+    let unlock (m: NativeMutex) : Result<unit, int> =
+        if m.Destroyed then Error EINVAL
+        else
+            let rc = c_mutex_unlock m.Handle
+            if rc = 0 then Ok () else Error rc
+
+    let destroy (m: NativeMutex) : Result<unit, int> =
+        if m.Destroyed then Error EINVAL
+        else
+            let rc = c_mutex_destroy m.Handle
+            if rc <> 0 then
+                // Fail closed without freeing or marking destroyed (e.g. EBUSY while held).
+                Error rc
+            else
+                m.Destroyed <- true
+                c_free m.Handle
+                Ok ()

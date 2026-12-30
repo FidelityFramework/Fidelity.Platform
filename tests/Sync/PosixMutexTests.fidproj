@@ -1,0 +1,22 @@
+[package]
+name = "Fidelity.Platform.Sync.Linux.Tests"
+version = "0.1.0"
+description = "Native verification tests for pure-libc Fidelity.Platform.Sync.Linux errorcheck pthread mutex."
+
+[compilation]
+target = "executable"
+
+[platform]
+os = "linux"
+arch = "x86_64"
+word_size = 64
+
+[dependencies]
+Fidelity.Platform.Sync.Linux = { path = "../../Environments/Linux/x86_64/Sync/Fidelity.Platform.Sync.Linux.fidproj" }
+
+[build]
+output = "PosixMutexTests"
+output_kind = "executable"
+sources = [
+    "PosixMutexTests.clef"
+]

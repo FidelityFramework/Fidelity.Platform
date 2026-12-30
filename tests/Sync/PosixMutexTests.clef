@@ -1,0 +1,86 @@
+///{ Native verification suite for Fidelity.Platform.Sync.Linux.PosixMutex.
+     Tests create, lock/unlock, tryLock (free -> Ok true, held -> Ok false),
+     re-entrant lock (EDEADLK), unlock-when-unlocked (EPERM),
+     destroy-while-held (EBUSY without freeing), destroy after unlock,
+     and post-destroy EINVAL refusal across all operations.
+}///
+module Fidelity.Platform.Sync.Linux.Tests
+
+open Fidelity.Platform.Sync.Linux.PosixMutex
+
+let checkTest (st: int array) (cond: bool) (label: string) : unit =
+    if st.Length >= 2 then
+        if cond then
+            st.[0] <- st.[0] + 1
+            Console.writeln $"[OK] {label}"
+        else
+            st.[1] <- st.[1] + 1
+            Console.writeln $"[FAIL] {label}"
+
+let isErrCode (res: Result<unit, int>) (want: int) : bool =
+    match res with
+    | Error e -> e = want
+    | Ok () -> false
+
+let isOkUnit (res: Result<unit, int>) : bool =
+    match res with
+    | Ok () -> true
+    | Error _ -> false
+
+let runAll () : int =
+    let st : int array = Array.zeroCreate 2
+
+    match PosixMutex.create () with
+    | Error _ -> checkTest st false "mutex-create"
+    | Ok m ->
+        checkTest st true "mutex-create"
+
+        // Unlocking when unlocked must fail with EPERM (proves PTHREAD_MUTEX_ERRORCHECK active).
+        checkTest st (isErrCode (PosixMutex.unlock m) ERRNO_EPERM_VAL) "unlock-unlocked-eperm"
+
+        // tryLock when free succeeds.
+        let tryFreeOk =
+            match PosixMutex.tryLock m with
+            | Ok true -> true
+            | _ -> false
+        checkTest st tryFreeOk "trylock-free-true"
+
+        // Re-entrant lock must fail with EDEADLK.
+        checkTest st (isErrCode (PosixMutex.lock m) ERRNO_EDEADLK_VAL) "reentrant-lock-edeadlk"
+
+        // tryLock while held returns Ok false (EBUSY).
+        let tryHeldFalse =
+            match PosixMutex.tryLock m with
+            | Ok false -> true
+            | _ -> false
+        checkTest st tryHeldFalse "trylock-held-false"
+
+        // destroy while held fails closed with EBUSY and keeps mutex usable.
+        checkTest st (isErrCode (PosixMutex.destroy m) ERRNO_EBUSY_VAL) "destroy-held-ebusy"
+        checkTest st (isOkUnit (PosixMutex.unlock m)) "unlock-after-ebusy-destroy"
+
+        // Normal lock -> unlock -> destroy cycle.
+        checkTest st (isOkUnit (PosixMutex.lock m)) "lock-ok"
+        checkTest st (isOkUnit (PosixMutex.unlock m)) "unlock-ok"
+        checkTest st (isOkUnit (PosixMutex.destroy m)) "destroy-ok"
+
+        // Post-destroy operations fail closed with EINVAL.
+        checkTest st (isErrCode (PosixMutex.lock m) ERRNO_EINVAL_VAL) "post-destroy-lock-einval"
+        let tryPostErr =
+            match PosixMutex.tryLock m with
+            | Error e -> e = ERRNO_EINVAL_VAL
+            | Ok _ -> false
+        checkTest st tryPostErr "post-destroy-trylock-einval"
+        checkTest st (isErrCode (PosixMutex.unlock m) ERRNO_EINVAL_VAL) "post-destroy-unlock-einval"
+        checkTest st (isErrCode (PosixMutex.destroy m) ERRNO_EINVAL_VAL) "post-destroy-destroy-einval"
+
+    Console.writeln $"PosixMutexTests: {st.[0]} passed, {st.[1]} failed"
+    if st.[1] = 0 then
+        Console.writeln "POSIX_MUTEX_TESTS_OK"
+        0
+    else
+        1
+
+[<EntryPoint>]
+let main (_argv: string array) : int =
+    runAll ()

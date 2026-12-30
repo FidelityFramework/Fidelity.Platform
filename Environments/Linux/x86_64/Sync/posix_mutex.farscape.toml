@@ -1,0 +1,93 @@
+[library]
+module = "Fidelity.Platform.Sync.PosixMutexRaw"
+name = "c"
+target = "x86_64-unknown-linux-gnu"
+# Pure-libc non-variadic Linux x86_64 errorcheck pthread mutex overlay for Zone-B host serialization (Fidelity.Storage#34 Item 1).
+# glibc 2.34+ exposes pthread_mutex_* directly in libc.so.6 with zero [link] libraries.
+defines = ["_POSIX_C_SOURCE=200809L"]
+headers = [
+  "pthread.h",
+  "stdlib.h",
+  "errno.h"
+]
+constants = [
+  "PTHREAD_MUTEX_ERRORCHECK",
+  "EBUSY",
+  "EDEADLK",
+  "EPERM",
+  "EINVAL",
+  "ENOMEM"
+]
+functions = [
+  "calloc",
+  "free",
+  "pthread_mutexattr_init",
+  "pthread_mutexattr_settype",
+  "pthread_mutexattr_destroy",
+  "pthread_mutex_init",
+  "pthread_mutex_lock",
+  "pthread_mutex_trylock",
+  "pthread_mutex_unlock",
+  "pthread_mutex_destroy"
+]
+
+[functions.calloc]
+clef_name = "c_calloc"
+ret_clef_type = "option<CHandle<unit>>"
+
+[functions.free]
+clef_name = "c_free"
+
+[functions.free.params.__ptr]
+clef_type = "CHandle<unit>"
+
+[functions.pthread_mutexattr_init]
+clef_name = "c_mutexattr_init"
+
+[functions.pthread_mutexattr_init.params.__attr]
+clef_type = "CHandle<unit>"
+
+[functions.pthread_mutexattr_settype]
+clef_name = "c_mutexattr_settype"
+
+[functions.pthread_mutexattr_settype.params.__attr]
+clef_type = "CHandle<unit>"
+
+[functions.pthread_mutexattr_destroy]
+clef_name = "c_mutexattr_destroy"
+
+[functions.pthread_mutexattr_destroy.params.__attr]
+clef_type = "CHandle<unit>"
+
+[functions.pthread_mutex_init]
+clef_name = "c_mutex_init"
+
+[functions.pthread_mutex_init.params.__mutex]
+clef_type = "CHandle<unit>"
+
+[functions.pthread_mutex_init.params.__mutexattr]
+clef_type = "CHandle<unit>"
+
+[functions.pthread_mutex_lock]
+clef_name = "c_mutex_lock"
+
+[functions.pthread_mutex_lock.params.__mutex]
+clef_type = "CHandle<unit>"
+
+[functions.pthread_mutex_trylock]
+clef_name = "c_mutex_trylock"
+
+[functions.pthread_mutex_trylock.params.__mutex]
+clef_type = "CHandle<unit>"
+
+[functions.pthread_mutex_unlock]
+clef_name = "c_mutex_unlock"
+
+[functions.pthread_mutex_unlock.params.__mutex]
+clef_type = "CHandle<unit>"
+
+[functions.pthread_mutex_destroy]
+clef_name = "c_mutex_destroy"
+
+[functions.pthread_mutex_destroy.params.__mutex]
+clef_type = "CHandle<unit>"
