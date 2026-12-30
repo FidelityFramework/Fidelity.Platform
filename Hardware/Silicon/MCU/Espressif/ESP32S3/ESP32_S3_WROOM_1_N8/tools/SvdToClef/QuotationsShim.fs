@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.Contracts
+namespace Platform.Contracts
 
 [<AutoOpen>]
 module internal ClefQuotationsShim =

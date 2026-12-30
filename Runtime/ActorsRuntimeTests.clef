@@ -1,13 +1,13 @@
-module Fidelity.Platform.Runtime.ActorsRuntimeTests
+module Platform.Runtime.ActorsRuntimeTests
 
 open Clef.Core.Actors
 open Clef.SI
-open Fidelity.Platform.Contracts.PlatformAsync
-open Fidelity.Platform.Runtime.Prospero.ControlPlane
-open Fidelity.Platform.Runtime.Olivier.MailboxAndReply
-open Fidelity.Platform.Runtime.Ariel.Dispatch
-open Fidelity.Platform.Runtime.Ariel.ReactorRuntime
-open Fidelity.Platform.Runtime.Ariel.ActorSystemRuntime
+open Platform.Contracts.PlatformAsync
+open Platform.Runtime.Prospero.ControlPlane
+open Platform.Runtime.Olivier.MailboxAndReply
+open Platform.Runtime.Ariel.Dispatch
+open Platform.Runtime.Ariel.ReactorRuntime
+open Platform.Runtime.Ariel.ActorSystemRuntime
 
 let verify (stats: int array) (name: string) (cond: bool) : unit =
     require (stats.Length >= 2)

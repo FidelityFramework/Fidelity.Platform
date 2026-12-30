@@ -20,6 +20,6 @@ Composer owns bundle metadata, packaging and signing. Support both portrait
 and landscape on iPad and allow window resizing per
 [Apple TN3192](https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key).
 
-Check with `clef check Environments/iOS/aarch64/Fidelity.Platform.iOS.fidproj --analysis`
+Check with `clef check Environments/iOS/aarch64/Platform.iOS.fidproj --analysis`
 from the package root. The executable in `tests/Mobile` exercises geometry
 without making UIKit or Android calls.

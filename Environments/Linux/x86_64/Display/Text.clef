@@ -50,14 +50,14 @@ let private readPtrAt (ptr: nativeint) (offset: int) : nativeint =
 
 /// Render a text string into an RGBA pixel buffer.
 /// Returns pixmap nativeint (0n on failure). Writes width/height to outWidth/outHeight.
-/// Caller must free pixmap via Fidelity.Libc.Memory.free.
+/// Caller must free pixmap via Libc.Memory.free.
 /// Text is rendered in a single color (r, g, b) with grayscale glyph alpha.
 /// outWidth/outHeight are pointers to int-sized storage (8 bytes each on x86-64).
 let renderText (fontPath: string) (fontSize: int) (text: string)
                (r: int) (g: int) (b: int)
                (outWidth: nativeint) (outHeight: nativeint) : nativeint =
     // Init FreeType
-    match Fidelity.Libc.Memory.malloc (unativeint 8) with
+    match Libc.Memory.malloc (unativeint 8) with
     | None ->
         Console.writeln "Text: malloc failed for library storage"
         0n
@@ -66,7 +66,7 @@ let renderText (fontPath: string) (fontSize: int) (text: string)
     let err = Fidelity.Font.FreeType.Core.FT_Init_FreeType (Some libStorage)
     if err <> 0 then
         Console.writeln "Text: FT_Init_FreeType failed"
-        Fidelity.Libc.Memory.free (Some libStorage)
+        Libc.Memory.free (Some libStorage)
         0n
     else
 
@@ -74,11 +74,11 @@ let renderText (fontPath: string) (fontSize: int) (text: string)
     let ftLib = FT_Library.ofHandle lib
 
     // Load face
-    match Fidelity.Libc.Memory.malloc (unativeint 8) with
+    match Libc.Memory.malloc (unativeint 8) with
     | None ->
         Console.writeln "Text: malloc failed for face storage"
         Fidelity.Font.FreeType.Core.FT_Done_FreeType ftLib |> ignore
-        Fidelity.Libc.Memory.free (Some libStorage)
+        Libc.Memory.free (Some libStorage)
         0n
     | Some faceStorage ->
 
@@ -86,9 +86,9 @@ let renderText (fontPath: string) (fontSize: int) (text: string)
     if faceErr <> 0 then
         Console.write "Text: FT_New_Face failed for "
         Console.writeln fontPath
-        Fidelity.Libc.Memory.free (Some faceStorage)
+        Libc.Memory.free (Some faceStorage)
         Fidelity.Font.FreeType.Core.FT_Done_FreeType ftLib |> ignore
-        Fidelity.Libc.Memory.free (Some libStorage)
+        Libc.Memory.free (Some libStorage)
         0n
     else
 
@@ -100,9 +100,9 @@ let renderText (fontPath: string) (fontSize: int) (text: string)
     if sizeErr <> 0 then
         Console.writeln "Text: FT_Set_Pixel_Sizes failed"
         Fidelity.Font.FreeType.Core.FT_Done_Face face |> ignore
-        Fidelity.Libc.Memory.free (Some faceStorage)
+        Libc.Memory.free (Some faceStorage)
         Fidelity.Font.FreeType.Core.FT_Done_FreeType ftLib |> ignore
-        Fidelity.Libc.Memory.free (Some libStorage)
+        Libc.Memory.free (Some libStorage)
         0n
     else
 
@@ -139,9 +139,9 @@ let renderText (fontPath: string) (fontSize: int) (text: string)
     if not measureOk then
         Console.writeln "Text: glyph measurement failed"
         Fidelity.Font.FreeType.Core.FT_Done_Face face |> ignore
-        Fidelity.Libc.Memory.free (Some faceStorage)
+        Libc.Memory.free (Some faceStorage)
         Fidelity.Font.FreeType.Core.FT_Done_FreeType ftLib |> ignore
-        Fidelity.Libc.Memory.free (Some libStorage)
+        Libc.Memory.free (Some libStorage)
         0n
     else
 
@@ -161,16 +161,16 @@ let renderText (fontPath: string) (fontSize: int) (text: string)
     NativePtr.write (NativePtr.ofNativeInt<int> outHeight) pixHeight
 
     // Allocate RGBA buffer (zeroed — transparent black)
-    match Fidelity.Libc.Memory.malloc (unativeint bufSize) with
+    match Libc.Memory.malloc (unativeint bufSize) with
     | None ->
         Console.writeln "Text: pixmap malloc failed"
         Fidelity.Font.FreeType.Core.FT_Done_Face face |> ignore
-        Fidelity.Libc.Memory.free (Some faceStorage)
+        Libc.Memory.free (Some faceStorage)
         Fidelity.Font.FreeType.Core.FT_Done_FreeType ftLib |> ignore
-        Fidelity.Libc.Memory.free (Some libStorage)
+        Libc.Memory.free (Some libStorage)
         0n
     | Some pixmap ->
-        let _ = Fidelity.Libc.Memory.memset (Some pixmap) 0 (unativeint bufSize)
+        let _ = Libc.Memory.memset (Some pixmap) 0 (unativeint bufSize)
 
         let pixels = NativePtr.ofNativeInt<byte> pixmap
         let baseline = maxAscent
@@ -216,8 +216,8 @@ let renderText (fontPath: string) (fontSize: int) (text: string)
 
         // Cleanup FreeType resources
         Fidelity.Font.FreeType.Core.FT_Done_Face face |> ignore
-        Fidelity.Libc.Memory.free (Some faceStorage)
+        Libc.Memory.free (Some faceStorage)
         Fidelity.Font.FreeType.Core.FT_Done_FreeType ftLib |> ignore
-        Fidelity.Libc.Memory.free (Some libStorage)
+        Libc.Memory.free (Some libStorage)
 
         pixmap

@@ -1,4 +1,4 @@
-/// Console I/O operations for Fidelity.Platform
+/// Console I/O operations for Platform
 /// Writes explicitly borrow immutable string bytes with that string's extent.
 /// CCS/Baker settles storage, bounds and the selected endpoint's ABI.
 ///

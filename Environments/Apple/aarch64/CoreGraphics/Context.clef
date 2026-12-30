@@ -1,4 +1,4 @@
-module Fidelity.Platform.Apple.CoreGraphics
+module Platform.Apple.CoreGraphics
 
 // CoreGraphics.framework/Headers/CGContext.h. On Apple arm64 CGFloat is
 // binary64. The caller borrows a live context for the drawing scope only.

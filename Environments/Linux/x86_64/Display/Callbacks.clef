@@ -2,7 +2,7 @@
 ///
 /// These functions are compiled to native symbols, resolved at runtime
 /// via dlsym(RTLD_DEFAULT, "Platform.Display.Callbacks.*") by the
-/// listener builder functions in Fidelity.Wayland.Bridge.
+/// listener builder functions in Wayland.Bridge.
 ///
 /// Callback parameters are ABI-fixed (nativeint from the Wayland C runtime).
 /// Protocol dispatch functions take nativeint directly (CCS FieldLabels
@@ -10,9 +10,9 @@
 /// This is the membrane — C idioms (NativePtr, strcmp, dlsym) are correct here.
 module Platform.Display.Callbacks
 
-open Fidelity.Wayland.Bridge.Protocol
-open Fidelity.Wayland.Bridge.XdgShell
-open Fidelity.Wayland.Bridge.ProtocolInterfaces
+open Wayland.Bridge.Protocol
+open Wayland.Bridge.XdgShell
+open Wayland.Bridge.ProtocolInterfaces
 
 // ═══════════════════════════════════════════════════════════
 // REGISTRY CALLBACKS
@@ -24,9 +24,9 @@ open Fidelity.Wayland.Bridge.ProtocolInterfaces
 let registryGlobal (data: nativeint) (registry: nativeint) (name: uint32)
                     (iface: nativeptr<byte>) (version: uint32) : unit =
     let dataPtr = NativePtr.ofNativeInt data
-    if Fidelity.Libc.String.strcmp (Some iface) (Some "wl_compositor".Pointer) = 0 then
+    if Libc.String.strcmp (Some iface) (Some "wl_compositor".Pointer) = 0 then
         let ifacePtr =
-            match Fidelity.Libc.DynamicLink.dlsym (Some 0n) (Some "wl_compositor_interface".Pointer) with
+            match Libc.DynamicLink.dlsym (Some 0n) (Some "wl_compositor_interface".Pointer) with
             | Some v -> v
             | None -> 0n
         match wl_registry_bind registry name ifacePtr (uint32 4) with
@@ -34,14 +34,14 @@ let registryGlobal (data: nativeint) (registry: nativeint) (name: uint32)
         | None -> ()
     else
         ()
-    if Fidelity.Libc.String.strcmp (Some iface) (Some "xdg_wm_base".Pointer) = 0 then
+    if Libc.String.strcmp (Some iface) (Some "xdg_wm_base".Pointer) = 0 then
         let ifacePtr = xdgWmBase ()
         match wl_registry_bind registry name ifacePtr (uint32 2) with
         | Some bound -> let _ = NativePtr.set dataPtr 1 bound in ()
         | None -> ()
     else
         ()
-    if Fidelity.Libc.String.strcmp (Some iface) (Some "zwp_linux_dmabuf_v1".Pointer) = 0 then
+    if Libc.String.strcmp (Some iface) (Some "zwp_linux_dmabuf_v1".Pointer) = 0 then
         let ifacePtr = zwpLinuxDmabufV1 ()
         match wl_registry_bind registry name ifacePtr (uint32 3) with
         | Some bound -> let _ = NativePtr.set dataPtr 2 bound in ()

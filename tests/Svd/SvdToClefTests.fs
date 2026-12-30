@@ -7,7 +7,7 @@ open System.Security.Cryptography
 open System.Text
 open Expecto
 open BAREWire.Platform
-open Fidelity.Platform.Tools.SvdToClef.Generator
+open Platform.Tools.SvdToClef.Generator
 
 let private repoRoot =
     Path.GetFullPath(Path.Combine(__SOURCE_DIRECTORY__, "../.."))

@@ -39,7 +39,7 @@ strcmp = [0, 1]
 memcpyPixels = [0, 1]
 mempcpyPixels = [0, 1]
 [[namespace]]
-name = "Fidelity.Display.Native"
+name = "Display.Native"
 library = "c"
 description = "Typed display file and pixel buffer boundary"
 functions = ["openRenderNode", "close", "strcmp", "memcpyPixels", "mempcpyPixels"]

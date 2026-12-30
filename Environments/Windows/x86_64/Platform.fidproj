@@ -1,0 +1,19 @@
+[package]
+name = "Platform.Environments.Windows.X86_64"
+version = "0.1.0"
+description = "Win32 AMD64 scalar console execution; no implicit CRT or foreign C ABI."
+
+[compilation]
+target = "library"
+
+[platform]
+runtime_model = "win32"
+os = "windows"
+arch = "x86_64"
+
+[dependencies]
+architecture = { path = "../../../Hardware/Silicon/CPU/x86_64/Platform.fidproj" }
+
+[build]
+sources = ["Description.clef"]
+output_kind = "library"

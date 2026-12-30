@@ -267,37 +267,37 @@ xrtXclbinAllocAxlf = [0]
 xrtXclbinAllocRawData = [0]
 
 [[namespace]]
-name = "Fidelity.XRT.Device"
+name = "XRT.Device"
 description = "Device open, close, and xclbin registration"
 library = "xrt_coreutil"
 prefixes = ["xrtDevice"]
 
 [[namespace]]
-name = "Fidelity.XRT.Buffer"
+name = "XRT.Buffer"
 description = "Buffer object allocation, mapping, sync, read, write"
 library = "xrt_coreutil"
 prefixes = ["xrtBO"]
 
 [[namespace]]
-name = "Fidelity.XRT.Kernel"
+name = "XRT.Kernel"
 description = "Kernel handle acquisition, argument setting, run dispatch and wait"
 library = "xrt_coreutil"
 prefixes = ["xrtKernel", "xrtRun", "xrtPLKernel"]
 
 [[namespace]]
-name = "Fidelity.XRT.Xclbin"
+name = "XRT.Xclbin"
 description = "Xclbin loading and UUID management"
 library = "xrt_coreutil"
 prefixes = ["xrtXclbin"]
 
 [[namespace]]
-name = "Fidelity.XRT.Graph"
+name = "XRT.Graph"
 description = "AIE graph management"
 library = "xrt_coreutil"
 prefixes = ["xrtGraph"]
 
 [[namespace]]
-name = "Fidelity.XRT.AIE"
+name = "XRT.AIE"
 description = "AIE array operations, sync, profiling"
 library = "xrt_coreutil"
 prefixes = ["xrtAIE"]

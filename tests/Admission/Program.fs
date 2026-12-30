@@ -6,9 +6,9 @@ open System.IO
 open BAREWire.Hardware
 open BAREWire.Descriptors
 open BAREWire.Platform
-open Fidelity.Platform.Contracts.Admission
-open Fidelity.Platform.Profiles.BPF_Reference
-open Fidelity.Platform.Profiles.AppleSilicon_Metal_FPGA_Reference
+open Platform.Contracts.Admission
+open Platform.Profiles.BPF_Reference
+open Platform.Profiles.AppleSilicon_Metal_FPGA_Reference
 open PhgPlatformReader
 
 [<Literal>]
@@ -94,7 +94,7 @@ let report: AnalysisReport = {
         { Name = name; Standing = "discharged"; Evidence = "fixture-discharge" })
 }
 let run selected result = Check.run selected "fixture-artifact-digest" result
-let sidecar = Fidelity.Platform.Contracts.Sidecar.Check.run
+let sidecar = Platform.Contracts.Sidecar.Check.run
 
 // ===========================================================================
 // PHG structural extractors for BAREWire.Platform.PlatformDescription and
@@ -494,18 +494,18 @@ do
     test "dma-needs-mapping" (fun () ->
         require (sidecar { Handoffs.hostToFpga with Mechanism = "dma" } |> Array.contains "Aliasing or DMA mapping evidence is unresolved.") "DMA mapping assumed")
     test "strix-uma-needs-mapping-too" (fun () ->
-        let strix = Fidelity.Platform.Profiles.StrixHalo_ArtyLab.Handoffs.cpuToGpu
+        let strix = Platform.Profiles.StrixHalo_ArtyLab.Handoffs.cpuToGpu
         require (sidecar strix |> Array.contains "Aliasing or DMA mapping evidence is unresolved.") "Strix UMA invented a GPU mapping")
     test "strix-and-metal-share-contract-not-bindings" (fun () ->
-        let strix = Fidelity.Platform.Profiles.StrixHalo_ArtyLab.Handoffs.cpuToGpu
+        let strix = Platform.Profiles.StrixHalo_ArtyLab.Handoffs.cpuToGpu
         require (strix.Transport.Kind = Handoffs.cpuToGpu.Transport.Kind) "Shared handoff lost common transport"
         require (strix.ConsumerRelease <> Handoffs.cpuToGpu.ConsumerRelease) "Vendor completion obligations collapsed")
     test "linux-x86_64-default-and-libc-ccs-and-platform-resolution" (fun () ->
         let root = Path.GetFullPath(Path.Combine(__SOURCE_DIRECTORY__, "../.."))
         for relative in [
-            "Profiles/Linux_x86_64_Default/Fidelity.Platform.fidproj"
-            "Environments/Linux/x86_64/Fidelity.Libc.fidproj"
-            "Environments/Linux/x86_64/Fidelity.SQLite.fidproj"
+            "Profiles/Linux_x86_64_Default/Platform.fidproj"
+            "Environments/Linux/x86_64/Libc.fidproj"
+            "Environments/Linux/x86_64/SQLite.fidproj"
         ] do
             let path = Path.Combine(root, relative)
             match checkProject path with
@@ -536,13 +536,13 @@ do
             if proc.ExitCode <> 0 then failwith ("cvc5 failed: " + stderr + " " + stdout)
             stdout
         let root = Path.GetFullPath(Path.Combine(__SOURCE_DIRECTORY__, "../.."))
-        // Compile Fidelity.Libc.fidproj once to cross-check every foreign call-role binding in sharedBufferRegions
-        let libcPath = Path.Combine(root, "Environments/Linux/x86_64/Fidelity.Libc.fidproj")
+        // Compile Libc.fidproj once to cross-check every foreign call-role binding in sharedBufferRegions
+        let libcPath = Path.Combine(root, "Environments/Linux/x86_64/Libc.fidproj")
         let libcGraph =
             match checkProject libcPath with
-            | Error message -> failwith ("Failed to check Fidelity.Libc.fidproj: " + message)
+            | Error message -> failwith ("Failed to check Libc.fidproj: " + message)
             | Ok libcProj ->
-                require (not (hasErrors libcProj)) ("Fidelity.Libc.fidproj had errors: " + String.concat "\n" (getErrorMessages libcProj))
+                require (not (hasErrors libcProj)) ("Libc.fidproj had errors: " + String.concat "\n" (getErrorMessages libcProj))
                 libcProj
         let pilotTomlText = File.ReadAllText(Path.Combine(root, "Environments/Linux/x86_64/pilot/libc.pilot.toml"))
         require (pilotTomlText.Contains("nonnull_returns = [\"mmap\", \"mmapDeviceUnified\", \"mmapFileMapped\"]"))
@@ -593,25 +593,25 @@ do
                         let resultRangeOpt = Map.tryFind b.QualifiedName resultRangeByBinding
                         Some (b.QualifiedName, (b.GlobalId, cName, hasReturnResource, hasPointerParam, returnCase, ownershipCase, resultRangeOpt)))
             |> Map.ofList
-        // Verify auxiliary POSIX fd/shm contracts in Fidelity.Libc.fidproj and libc.pilot.toml
+        // Verify auxiliary POSIX fd/shm contracts in Libc.fidproj and libc.pilot.toml
         for auxBinding, expectedCName, expectedOwnership, expectedHypIdentity in [
-            "Fidelity.Libc.Memory.shm_open", "shm_open", "CallerOwns", "libc.shm_open.fd-result"
-            "Fidelity.Libc.Memory.shm_unlink", "shm_unlink", "Undeclared", "libc.shm_unlink.status-result"
-            "Fidelity.Libc.IO.open", "open", "CallerOwns", "libc.open.fd-result"
-            "Fidelity.Libc.IO.close", "close", "CalleeOwns", "libc.close.status-result"
-            "Fidelity.Libc.IO.fsync", "fsync", "Undeclared", "libc.fsync.status-result"
-            "Fidelity.Libc.IO.pread", "pread", "Undeclared", "libc.pread.relational-result"
+            "Libc.Memory.shm_open", "shm_open", "CallerOwns", "libc.shm_open.fd-result"
+            "Libc.Memory.shm_unlink", "shm_unlink", "Undeclared", "libc.shm_unlink.status-result"
+            "Libc.IO.open", "open", "CallerOwns", "libc.open.fd-result"
+            "Libc.IO.close", "close", "CalleeOwns", "libc.close.status-result"
+            "Libc.IO.fsync", "fsync", "Undeclared", "libc.fsync.status-result"
+            "Libc.IO.pread", "pread", "Undeclared", "libc.pread.relational-result"
         ] do
             match Map.tryFind auxBinding libcExternContractsByQualifiedName with
-            | None -> failwith ("Auxiliary POSIX contract '" + auxBinding + "' not found in Fidelity.Libc.fidproj")
+            | None -> failwith ("Auxiliary POSIX contract '" + auxBinding + "' not found in Libc.fidproj")
             | Some (_, cName, _, _, retCase, ownCase, rrOpt) ->
                 require (cName = expectedCName && retCase = "Integer" && ownCase = expectedOwnership && rrOpt.IsSome)
                     ("Unexpected FunctionDescriptor/ResultRangeDescriptor contract on '" + auxBinding + "'")
                 require (rrOpt.Value = expectedHypIdentity && pilotTomlText.Contains("identity = \"" + expectedHypIdentity + "\""))
-                    ("Expected ResultRangeDescriptor hypothesis '" + expectedHypIdentity + "' in Fidelity.Libc.fidproj and libc.pilot.toml")
+                    ("Expected ResultRangeDescriptor hypothesis '" + expectedHypIdentity + "' in Libc.fidproj and libc.pilot.toml")
         for relative, expectedId, requireZeroRawProjectErrors in [
-            "Profiles/Linux_x86_64_Default/Fidelity.Platform.fidproj", "cpu-linux-x86_64", true
-            "Profiles/Linux_x86_64_WrenHello/Fidelity.Platform.fidproj", "cpu-linux-x86_64-wrenhello", false
+            "Profiles/Linux_x86_64_Default/Platform.fidproj", "cpu-linux-x86_64", true
+            "Profiles/Linux_x86_64_WrenHello/Platform.fidproj", "cpu-linux-x86_64-wrenhello", false
         ] do
             let path = Path.Combine(root, relative)
             match checkProject path with
@@ -629,9 +629,9 @@ do
                 let desc = extractPlatformDescription graph expectedId
                 require (desc.Id = expectedId) ("Expected platform Id " + expectedId + " but got " + desc.Id)
                 for spaceName, expectedAccess in [
-                    "Fidelity.Platform.HostShared", "rw"
-                    "Fidelity.Platform.DeviceUnified", "rw"
-                    "Fidelity.Platform.FileMapped", "r"
+                    "Platform.HostShared", "rw"
+                    "Platform.DeviceUnified", "rw"
+                    "Platform.FileMapped", "r"
                 ] do
                     let spaceOpt = desc.Spaces |> Array.tryFind (fun s -> s.Name = spaceName)
                     require spaceOpt.IsSome ("Missing shared space " + spaceName + " in " + relative)
@@ -639,9 +639,9 @@ do
                     require (sp.Capacity = ExpectedSharedSpaceCapacityBytes && sp.Alignment = ExpectedSharedPageAlignmentBytes && sp.Granularity = ExpectedSharedPageGranularityBytes && sp.Access = expectedAccess)
                         ("Unexpected shared space attributes on " + spaceName + " in " + relative)
                 for bufName, expectedSpace, expectedSchema in [
-                    "sharedTensorTileHost", "Fidelity.Platform.HostShared", "SharedTensorTileHost"
-                    "sharedTensorTileDevice", "Fidelity.Platform.DeviceUnified", "SharedTensorTileDevice"
-                    "sharedTensorTileFile", "Fidelity.Platform.FileMapped", "SharedTensorTileFile"
+                    "sharedTensorTileHost", "Platform.HostShared", "SharedTensorTileHost"
+                    "sharedTensorTileDevice", "Platform.DeviceUnified", "SharedTensorTileDevice"
+                    "sharedTensorTileFile", "Platform.FileMapped", "SharedTensorTileFile"
                 ] do
                     let bufOpt = desc.Buffers |> Array.tryFind (fun b -> b.Name = bufName)
                     require bufOpt.IsSome ("Missing shared buffer " + bufName + " in " + relative)
@@ -700,7 +700,7 @@ do
                     let verdict = BAREWire.Hardware.Validator.validate Abi.sysvAmd64 p.StructLayout
                     require (verdict.Agrees && Array.isEmpty verdict.Findings)
                         ("StructDescriptor " + p.StructLayout.Name + " failed SysV AMD64 ABI validation with " + string verdict.Findings.Length + " findings")
-                // Validate SharedBufferRegionDescriptor call roles and cross-check every binding against Fidelity.Libc.fidproj and libc.pilot.toml
+                // Validate SharedBufferRegionDescriptor call roles and cross-check every binding against Libc.fidproj and libc.pilot.toml
                 let regionFindings = BAREWire.Platform.Check.checkSharedBufferRegions placements regions
                 require (Array.isEmpty regionFindings) ("SharedBufferRegionDescriptor check failed on " + relative + ": " + BAREWire.Platform.Check.explain regionFindings)
                 for reg in regions do
@@ -717,7 +717,7 @@ do
                             ("Region role binding '" + roleBinding + "' is missing from namespace functions or [[options.bindings]] in libc.pilot.toml")
                         match Map.tryFind roleBinding libcExternContractsByQualifiedName with
                         | None ->
-                            failwith ("Region role binding '" + roleBinding + "' on placement '" + reg.Placement + "' is not a verified [<FidelityExtern>] with FunctionDescriptor in Fidelity.Libc.fidproj")
+                            failwith ("Region role binding '" + roleBinding + "' on placement '" + reg.Placement + "' is not a verified [<FidelityExtern>] with FunctionDescriptor in Libc.fidproj")
                         | Some (_, cName, hasReturnResource, hasPointerParam, returnCase, ownershipCase, resultRangeOpt) ->
                             require hasPointerParam
                                 ("Region role binding '" + roleBinding + "' on placement '" + reg.Placement + "' must declare a Pointer parameter in FunctionDescriptor.Parameters")
@@ -737,7 +737,7 @@ do
                             match returnCase with
                             | "Integer" ->
                                 require resultRangeOpt.IsSome
-                                    ("Integer-returning region role binding '" + roleBinding + "' is missing a ResultRangeDescriptor in Fidelity.Libc.fidproj")
+                                    ("Integer-returning region role binding '" + roleBinding + "' is missing a ResultRangeDescriptor in Libc.fidproj")
                                 let hypId = resultRangeOpt.Value
                                 require (pilotTomlText.Contains("identity = \"" + hypId + "\""))
                                     ("ResultRangeDescriptor hypothesis '" + hypId + "' for '" + roleBinding + "' is missing from libc.pilot.toml")
@@ -835,17 +835,17 @@ do
                 // 5th Negative control: FormKind.SharedBufferSpaceExtent (overlapping placements in one space)
                 let overlappingHostPlacement = { hostPlacement with Name = "overlappingHostPlacement"; SpaceOffset = OverlappingPlacementOffsetBytes }
                 let overlapFindings = BAREWire.Platform.Check.checkSharedBuffers desc [| hostPlacement; overlappingHostPlacement |]
-                require (overlapFindings |> Array.exists (fun f -> f.Kind = FindingKind.SharedBufferExtentInvalid && f.Subject = "Fidelity.Platform.HostShared"))
-                    "Expected FS9221 SharedBufferExtentInvalid finding on Fidelity.Platform.HostShared for overlapping placements"
+                require (overlapFindings |> Array.exists (fun f -> f.Kind = FindingKind.SharedBufferExtentInvalid && f.Subject = "Platform.HostShared"))
+                    "Expected FS9221 SharedBufferExtentInvalid finding on Platform.HostShared for overlapping placements"
                 let spaceExtentObs =
                     BAREWire.Platform.Obligations.sharedBufferObligations desc [| hostPlacement; overlappingHostPlacement |]
                     |> Array.filter (fun o -> o.Form.Kind = FormKind.SharedBufferSpaceExtent && o.Id = "fs9221_space_fidelity_platform_hostshared")
-                require (spaceExtentObs.Length = ExpectedSingleObligationCount) "Expected 1 SharedBufferSpaceExtent obligation for Fidelity.Platform.HostShared"
+                require (spaceExtentObs.Length = ExpectedSingleObligationCount) "Expected 1 SharedBufferSpaceExtent obligation for Platform.HostShared"
                 let overlapVerdict = runCvc5 (BAREWire.Platform.Obligations.smtLib spaceExtentObs.[0])
                 require (overlapVerdict = "sat") ("Expected sat (counterexample) for overlapping SharedBufferSpaceExtent but got " + overlapVerdict))
     test "ccs-checks-original-clef-packages" (fun () ->
         let root = Path.GetFullPath(Path.Combine(__SOURCE_DIRECTORY__, "../.."))
-        for relative in [ "Profiles/BPF_Reference/Fidelity.Platform.fidproj"; "Profiles/AppleSilicon_Metal_FPGA_Reference/Fidelity.Platform.fidproj"; "Profiles/StrixHalo_ArtyLab/Fidelity.Platform.Handoffs.fidproj" ] do
+        for relative in [ "Profiles/BPF_Reference/Platform.fidproj"; "Profiles/AppleSilicon_Metal_FPGA_Reference/Platform.fidproj"; "Profiles/StrixHalo_ArtyLab/Platform.Handoffs.fidproj" ] do
             let path = Path.Combine(root, relative)
             match checkProject path with
             | Error message -> failwith message
@@ -882,7 +882,7 @@ let main args =
     | [] ->
         let admissionExit = runAdmissionChecks ()
         let expectoSuite =
-            Expecto.Tests.testList "Fidelity.Platform .NET validation suites" [
+            Expecto.Tests.testList "Platform .NET validation suites" [
                 PthreadAbiTests.tests
                 ArielLifecycleModelTests.tests
                 SvdToClefTests.tests

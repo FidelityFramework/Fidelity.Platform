@@ -4,9 +4,9 @@
      Configured with PTHREAD_MUTEX_ERRORCHECK so re-entrant lock returns EDEADLK and
      invalid unlock returns EPERM instead of deadlocking or invoking undefined behavior.
 }///
-module Fidelity.Platform.Sync.Linux.PosixMutex
+module Platform.Sync.Linux.PosixMutex
 
-open Fidelity.Platform.Sync.PosixMutexRaw
+open Platform.Sync.PosixMutexRaw
 
 let literal ERRNO_EBUSY_VAL = 16
 let literal ERRNO_EDEADLK_VAL = 35

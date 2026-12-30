@@ -22,7 +22,7 @@ the existing declaration records that distinction.
 - [HelloArty profile](../../../../Profiles/ArtyA7_HelloArty/README.md): selected
   report schema, buffer ceiling, UART transport and assembled BAREWire description.
 
-The [product manifest](Fidelity.Platform.fidproj) selects its Contracts descriptor.
+The [product manifest](Platform.fidproj) selects its Contracts descriptor.
 HelloArty selects the profile, which carries the BAREWire description and depends
 on this product. The BAREWire surface currently has three endpoints; the full
 pin map remains authoritative in the Contracts bindings.

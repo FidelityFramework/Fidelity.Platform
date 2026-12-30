@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.Hardware.Silicon.MCU.ST.STM32H7
+namespace Platform.Hardware.Silicon.MCU.ST.STM32H7
 
 /// Common family identity; the address below is scoped to the H747 slice.
 /// Source: pinned cmsis-device-h7 stm32h747xx.h, DBGMCU_BASE.

@@ -1,14 +1,14 @@
 # Strix Halo and Arty: ThreeBody physical reference
 
 [Profile.clef](Profile.clef) retains the existing list of intended target IDs.
-The [manifest](Fidelity.Platform.fidproj) references GPU/NPU silicon scaffolds
+The [manifest](Platform.fidproj) references GPU/NPU silicon scaffolds
 and the Digilent product at their new paths.
 
 [Handoffs.clef](Handoffs.clef) adds the intended Strix CPU/GPU shared allocation
 and host-to-Arty Ethernet boundary, using the common BAREWire-backed handoff
 contract. HIP and Linux eBPF facts remain in their environment packages. USB
 programming/UART bring-up and the planned Ethernet workload link are distinct.
-The independent [handoff manifest](Fidelity.Platform.Handoffs.fidproj) permits
+The independent [handoff manifest](Platform.Handoffs.fidproj) permits
 checking this design without compiling generated native ROCm bindings.
 
 This package is a catalogue of intended components. It selects no authoritative

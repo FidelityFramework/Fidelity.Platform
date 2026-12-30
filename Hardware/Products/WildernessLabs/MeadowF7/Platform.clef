@@ -1,8 +1,8 @@
-namespace Fidelity.Platform.MCU.ST.STM32F7.MeadowF7
+namespace Platform.MCU.ST.STM32F7.MeadowF7
 
-open Fidelity.Platform.Contracts
+open Platform.Contracts
 
-module Silicon = Fidelity.Platform.Hardware.Silicon.MCU.ST.STM32F7
+module Silicon = Platform.Hardware.Silicon.MCU.ST.STM32F7
 
 module Platform =
     // Endpoint families to populate once authoritative docs are staged in docs/.

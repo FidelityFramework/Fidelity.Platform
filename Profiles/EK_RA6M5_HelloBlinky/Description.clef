@@ -1,10 +1,10 @@
-namespace Fidelity.Platform.Profiles.EK_RA6M5_HelloBlinky
+namespace Platform.Profiles.EK_RA6M5_HelloBlinky
 
 open BAREWire.Platform
 open BAREWire.Hardware
 
-module Part = Fidelity.Platform.Hardware.Silicon.MCU.Renesas.RA6M5.R7FA6M5BH3CFC.Description
-module Execution = Fidelity.Platform.Environments.Freestanding.Arm_Cortex_M33.Description
+module Part = Platform.Hardware.Silicon.MCU.Renesas.RA6M5.R7FA6M5BH3CFC.Description
+module Execution = Platform.Environments.Freestanding.Arm_Cortex_M33.Description
 
 /// One selected image. Shared regions remain direct references to the silicon declarations.
 module Description =

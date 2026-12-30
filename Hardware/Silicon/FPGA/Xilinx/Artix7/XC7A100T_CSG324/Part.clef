@@ -1,6 +1,6 @@
 /// XC7A100T, CSG324 package, speed grade -1, as populated on the Arty A7-100T.
 /// Resource counts retain the source-backed declarations from the product description.
-module Fidelity.Platform.Hardware.Silicon.FPGA.Xilinx.Artix7.XC7A100T_CSG324
+module Platform.Hardware.Silicon.FPGA.Xilinx.Artix7.XC7A100T_CSG324
 
 open BAREWire.Platform
 

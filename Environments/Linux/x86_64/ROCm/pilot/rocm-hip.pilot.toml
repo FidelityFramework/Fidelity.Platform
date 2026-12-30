@@ -21,40 +21,40 @@ opaque_handles = true
 flags_enums = true
 
 [[namespace]]
-name = "Fidelity.ROCm.Device"
+name = "ROCm.Device"
 description = "Device management and properties"
 library = "amdhip64"
 prefixes = ["hipDevice", "hipGetDevice"]
 functions = ["hipInit", "hipDriverGetVersion", "hipRuntimeGetVersion"]
 
 [[namespace]]
-name = "Fidelity.ROCm.Memory"
+name = "ROCm.Memory"
 description = "Memory allocation and transfer"
 library = "amdhip64"
 prefixes = ["hipMalloc", "hipFree", "hipMemcpy", "hipMemset"]
 functions = ["hipHostMalloc", "hipHostFree", "hipHostGetDevicePointer", "hipImportExternalMemory", "hipExternalMemoryGetMappedBuffer", "hipDestroyExternalMemory"]
 
 [[namespace]]
-name = "Fidelity.ROCm.Stream"
+name = "ROCm.Stream"
 description = "Async command streams"
 library = "amdhip64"
 prefixes = ["hipStream"]
 
 [[namespace]]
-name = "Fidelity.ROCm.Event"
+name = "ROCm.Event"
 description = "Timing and synchronization events"
 library = "amdhip64"
 prefixes = ["hipEvent"]
 
 [[namespace]]
-name = "Fidelity.ROCm.Module"
+name = "ROCm.Module"
 description = "Kernel module loading and launch"
 library = "amdhip64"
 prefixes = ["hipModule"]
 functions = ["hipLaunchKernel", "hipFuncGetAttributes"]
 
 [[namespace]]
-name = "Fidelity.ROCm.Error"
+name = "ROCm.Error"
 description = "Error query functions"
 library = "amdhip64"
 functions = ["hipGetErrorString", "hipGetErrorName", "hipGetLastError", "hipPeekAtLastError"]

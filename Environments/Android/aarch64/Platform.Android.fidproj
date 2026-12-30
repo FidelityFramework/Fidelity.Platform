@@ -1,0 +1,13 @@
+[package]
+name = "Platform.Android"
+version = "0.1.0"
+
+[compilation]
+target = "library"
+
+[build]
+output_kind = "library"
+sources = ["Window.clef"]
+
+[dependencies]
+viewport = { path = "../../../Contracts/Platform.Viewport.fidproj" }

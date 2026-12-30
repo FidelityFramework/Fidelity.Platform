@@ -1,13 +1,13 @@
-namespace Fidelity.Platform.Profiles.STM32H747I_DISCO_HelloDISCO_Display
+namespace Platform.Profiles.STM32H747I_DISCO_HelloDISCO_Display
 
 open BAREWire.Platform
 open BAREWire.Hardware
 
-module Core = Fidelity.Platform.Hardware.Silicon.CPU.Arm.CortexM7.Description
-module Family = Fidelity.Platform.Hardware.Silicon.MCU.ST.STM32H7.Family
-module Part = Fidelity.Platform.Hardware.Silicon.MCU.ST.STM32H7.STM32H747XIH6.Description
-module Display = Fidelity.Platform.Hardware.Silicon.MCU.ST.STM32H7.STM32H747XIH6.DisplayRegisters
-module Execution = Fidelity.Platform.Environments.Freestanding.Arm_Cortex_M7.Description
+module Core = Platform.Hardware.Silicon.CPU.Arm.CortexM7.Description
+module Family = Platform.Hardware.Silicon.MCU.ST.STM32H7.Family
+module Part = Platform.Hardware.Silicon.MCU.ST.STM32H7.STM32H747XIH6.Description
+module Display = Platform.Hardware.Silicon.MCU.ST.STM32H7.STM32H747XIH6.DisplayRegisters
+module Execution = Platform.Environments.Freestanding.Arm_Cortex_M7.Description
 
 module Description =
     let image: CortexMImageDescriptor = {

@@ -1,6 +1,6 @@
 # HelloArty profile
 
-The [manifest](Fidelity.Platform.fidproj) selects the BAREWire description in
+The [manifest](Platform.fidproj) selects the BAREWire description in
 [Description.clef](Description.clef), with the existing platform ID and public
 declaration namespace preserved. It depends on the
 [Digilent product](../../Hardware/Products/Digilent/ArtyA7_100T/README.md), whose

@@ -1,6 +1,6 @@
 /// WebSocket frame codec: RFC 6455 §5 header parsing, masking, and frame building.
 /// Pure over bytes; every environment binds the medium underneath (Protocols/WebSocket/README.md).
-namespace Fidelity.Platform.WebSocket
+namespace Platform.WebSocket
 
 /// WebSocket frame operations
 module Frame =

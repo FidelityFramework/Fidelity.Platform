@@ -1,11 +1,11 @@
-namespace Fidelity.Platform.Profiles.StrixHalo_ArtyLab
+namespace Platform.Profiles.StrixHalo_ArtyLab
 open BAREWire.Platform
-open Fidelity.Platform.Contracts.Sidecar
+open Platform.Contracts.Sidecar
 module Handoffs =
     // ThreeBody's physical reference is Strix Halo plus Arty A7. This fixture
     // describes its intended handoffs; it does not allocate or run the demo.
-    let gpuMemory = Fidelity.Platform.Environments.Linux.X86_64.ROCm.MemoryContract.sharedStorage
-    let packetHost = Fidelity.Platform.Environments.Linux.EBPF.Contract.description
+    let gpuMemory = Platform.Environments.Linux.X86_64.ROCm.MemoryContract.sharedStorage
+    let packetHost = Platform.Environments.Linux.EBPF.Contract.description
     let payload: BufferSchema = {
         Name = "threebody-payload"; Schema = "threebody-wire-layout-pending"; Capacity = 1024L
         Framing = "capped"; Delimiter = -1; TrimDelimiter = false

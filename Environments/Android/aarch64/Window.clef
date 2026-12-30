@@ -1,6 +1,6 @@
-module Fidelity.Platform.Android.Window
+module Platform.Android.Window
 
-open Fidelity.Platform.Viewport
+open Platform.Viewport
 
 // android/native_window.h. Borrow only while the host owns the surface.
 type ANativeWindow = | NativeWindowTag

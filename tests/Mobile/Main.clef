@@ -1,8 +1,8 @@
 module Mobile.Tests
 
-open Fidelity.Platform.Viewport
-open Fidelity.Platform.iOS.UIKit
-open Fidelity.Platform.Android.Window
+open Platform.Viewport
+open Platform.iOS.UIKit
+open Platform.Android.Window
 
 [<EntryPoint>]
 let main (args: string array) : int =

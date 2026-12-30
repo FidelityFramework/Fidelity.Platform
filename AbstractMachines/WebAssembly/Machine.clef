@@ -1,4 +1,4 @@
-module Fidelity.Platform.AbstractMachines.WebAssembly.Machine
+module Platform.AbstractMachines.WebAssembly.Machine
 
 // WebAssembly Core, numeric types and linear memory. Addresses are byte
 // offsets within a memory, independent of the embedding process's pointers.

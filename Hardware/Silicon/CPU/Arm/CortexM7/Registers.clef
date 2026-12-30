@@ -1,6 +1,6 @@
-module Fidelity.Platform.Hardware.Silicon.CPU.Arm.CortexM7.Registers
+module Platform.Hardware.Silicon.CPU.Arm.CortexM7.Registers
 
-open Fidelity.Platform.Contracts
+open Platform.Contracts
 
 // Hand-written: Arm ships no SVD for the core, so the System Control Space
 // is transcribed from the Armv7-M Architecture Reference Manual (ARM DDI

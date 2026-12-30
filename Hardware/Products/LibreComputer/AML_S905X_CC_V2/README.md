@@ -43,7 +43,7 @@ The [KeyStation reference profile](../../../../Profiles/SweetPotato_KeyStation_R
 describes the intended environment choices and resource policy. The
 [native port plan](../../../../docs/SWEET_POTATO_UI_PORT.md) covers boot, display,
 input and Mali. The
-[Fidelity.UI design](../../../../../Fidelity.UI/docs/09_sweet_potato_keystation.md)
+[UI design](../../../../../UI/docs/09_sweet_potato_keystation.md)
 covers reactive areas, drawing and transitions. Key-authority behavior, Renesas
 HUK integration and storage cryptography are outside this graphics scaffold.
 

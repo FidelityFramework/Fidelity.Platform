@@ -1,6 +1,6 @@
-namespace Fidelity.Platform.Profiles.AppleSilicon_Metal_FPGA_Reference
+namespace Platform.Profiles.AppleSilicon_Metal_FPGA_Reference
 open BAREWire.Platform
-open Fidelity.Platform.Contracts.Sidecar
+open Platform.Contracts.Sidecar
 module Handoffs =
     // Synthetic 1024-byte payload capacity. This is not an allocated resource,
     // a chosen Ethernet MTU, or an implemented wire protocol.

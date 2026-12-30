@@ -1,6 +1,6 @@
-namespace Fidelity.Platform.GPU.AMD.RDNA3_5.StrixHalo_iGPU
+namespace Platform.GPU.AMD.RDNA3_5.StrixHalo_iGPU
 
-open Fidelity.Platform.Contracts
+open Platform.Contracts
 
 module Platform =
     let descriptor: PlatformDescriptor = {

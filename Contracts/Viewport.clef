@@ -1,4 +1,4 @@
-module Fidelity.Platform.Viewport
+module Platform.Viewport
 
 // All coordinates are window-local logical units. Exclude right and bottom.
 type Viewport = {

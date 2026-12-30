@@ -1,6 +1,6 @@
-module Fidelity.Platform.Hardware.Silicon.MCU.ST.STM32H7.STM32H747XIH6.Registers
+module Platform.Hardware.Silicon.MCU.ST.STM32H7.STM32H747XIH6.Registers
 
-open Fidelity.Platform.Contracts
+open Platform.Contracts
 
 // The region retains the exact original MemorySpace declaration.
 // GPIO access semantics cross-checked with the local SVD; header offsets

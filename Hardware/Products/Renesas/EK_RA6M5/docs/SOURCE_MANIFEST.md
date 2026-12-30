@@ -47,7 +47,7 @@ cecdf253b68fbc0811b5fb3a85c739b369e8b326e00095cd2c04b384aaad5e43  SCACHE-1.40
   line numbers or configuration with the installed generated project.
 - Initial bring-up used Composer baseline `cf48225a` and Clef baseline `534429798`
   plus then-uncommitted changes. The implemented path is now committed in Composer
-  `7bf2c83`, clef `3b74dd020`, BAREWire `98be0f9` and Fidelity.Platform `6164b87`.
+  `7bf2c83`, clef `3b74dd020`, BAREWire `98be0f9` and Platform `6164b87`.
   See [hardware acceptance](HELLOBLINKY_HARDWARE.md) for the dated board evidence.
 
 ## Local design package acquired

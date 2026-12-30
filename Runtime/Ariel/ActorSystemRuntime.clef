@@ -1,11 +1,11 @@
-module Fidelity.Platform.Runtime.Ariel.ActorSystemRuntime
+module Platform.Runtime.Ariel.ActorSystemRuntime
 
 open Clef.Core.Actors
 open Clef.SI
-open Fidelity.Platform.Contracts.PlatformAsync
-open Fidelity.Platform.Runtime.Prospero.ControlPlane
-open Fidelity.Platform.Runtime.Olivier.MailboxAndReply
-open Fidelity.Platform.Runtime.Ariel.Dispatch
+open Platform.Contracts.PlatformAsync
+open Platform.Runtime.Prospero.ControlPlane
+open Platform.Runtime.Olivier.MailboxAndReply
+open Platform.Runtime.Ariel.Dispatch
 
 // Live multi-actor runtime carrier (clef-lang-spec/spec/prospero-supervision.md §§2-9,
 // spec/scheduler-contract.md §§3-9, spec/synchronous-rpc-liveness.md, spec/platform-bindings.md

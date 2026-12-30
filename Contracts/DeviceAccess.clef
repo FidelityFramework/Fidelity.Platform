@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.Contracts
+namespace Platform.Contracts
 
 /// A source predicate is typed Clef syntax, read by CCS. The source names the
 /// engineering requirement; it is not a certificate or an executable callback.

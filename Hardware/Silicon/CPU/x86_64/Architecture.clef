@@ -1,6 +1,6 @@
 /// Shared x86-64 integer/register and baseline SSE2 representation facts.
 /// Pointer representation and execution services belong to the selected ABI/environment.
-module Fidelity.Platform.Hardware.Silicon.CPU.X86_64
+module Platform.Hardware.Silicon.CPU.X86_64
 
 open BAREWire.Platform
 

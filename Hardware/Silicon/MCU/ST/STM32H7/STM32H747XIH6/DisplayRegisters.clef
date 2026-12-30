@@ -1,8 +1,8 @@
-module Fidelity.Platform.Hardware.Silicon.MCU.ST.STM32H7.STM32H747XIH6.DisplayRegisters
+module Platform.Hardware.Silicon.MCU.ST.STM32H7.STM32H747XIH6.DisplayRegisters
 
 open BAREWire.Platform
 open BAREWire.Hardware
-open Fidelity.Platform.Contracts
+open Platform.Contracts
 
 // Bounded static-display slice; not full peripheral coverage.
 // Offsets/bit fields: ST cmsis-device-h7 81db1ec63cdc191fae1565b772da3ea5aa29a683,

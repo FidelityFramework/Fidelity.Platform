@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.Profiles.STM32H747I_DISCO_Synth_Reference
+namespace Platform.Profiles.STM32H747I_DISCO_Synth_Reference
 
 /// Proposed workload policy, not discovered hardware facts or an admission
 /// result. No platform export, MemorySpace, mapping, or grant is declared here.

@@ -1,5 +1,5 @@
 /// Literal hosted-platform facts. Allowed affinity remains runtime information.
-module Fidelity.Platform.Linux_x86_64.ArielCapabilities
+module Platform.Linux_x86_64.ArielCapabilities
 
 let has_shared_memory: Expr<bool> = <@ true @>
 let has_posix_threads: Expr<bool> = <@ true @>

@@ -1,0 +1,13 @@
+[package]
+name = "Platform.Profiles.BPF.Reference"
+version = "0.1.0"
+description = "Admission reference data, not a deployable platform selection."
+[compilation]
+target = "library"
+[build]
+sources = ["Profile.clef"]
+output_kind = "library"
+[dependencies]
+linux = { path = "../../Environments/Linux/eBPF/Platform.fidproj" }
+windows = { path = "../../Environments/Windows/eBPF/Platform.fidproj" }
+macos = { path = "../../Environments/macOS/BPF/Platform.fidproj" }

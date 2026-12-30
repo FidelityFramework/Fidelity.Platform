@@ -1,7 +1,7 @@
 module WebAssembly.Tests
 
-open Fidelity.Platform.AbstractMachines.WebAssembly.Machine
-open Fidelity.Platform.Environments.Browser.Wasm32
+open Platform.AbstractMachines.WebAssembly.Machine
+open Platform.Environments.Browser.Wasm32
 
 [<EntryPoint>]
 let main (args: string array) : int =

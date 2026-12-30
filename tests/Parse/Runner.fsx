@@ -28,7 +28,7 @@ let cases =
       "BelowDigit", Some "Parse.int \"/\" = 0"
       "AboveDigitFraction", Some "Parse.float \"1.:2\" = 0.0"
       "NonAsciiDigit", Some "Parse.int \"٩\" = 0" ]
-let surface = Path.Combine(platform, "Environments/Linux/x86_64/Fidelity.Platform.CompilerSurface.fidproj")
+let surface = Path.Combine(platform, "Environments/Linux/x86_64/Platform.CompilerSurface.fidproj")
 for name, invalid in cases do
     match invalid with
     | Some condition ->

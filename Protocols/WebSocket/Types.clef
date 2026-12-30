@@ -1,6 +1,6 @@
 /// WebSocket protocol types: RFC 6455 opcodes, close codes, the parsed frame header,
 /// connection state, and the decoded inbound message. Environment-neutral.
-namespace Fidelity.Platform.WebSocket
+namespace Platform.WebSocket
 
 /// WebSocket frame opcode (RFC 6455 Section 5.2)
 type Opcode =

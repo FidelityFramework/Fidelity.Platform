@@ -7,10 +7,10 @@
 module Platform.Display.Connection
 
 open Console
-open Fidelity.Wayland.Core
-open Fidelity.Wayland.Core.Api
-open Fidelity.Wayland.Bridge.Protocol
-open Fidelity.Wayland.Bridge.Callbacks
+open Wayland.Core
+open Wayland.Core.Api
+open Wayland.Bridge.Protocol
+open Wayland.Bridge.Callbacks
 
 // ═══════════════════════════════════════════════════════════
 // DISPLAY LIFECYCLE
@@ -30,7 +30,7 @@ let connect (globalsOut: nativeptr<nativeint>) : nativeint =
 
     // Transient callback data buffer: 3 nativeint slots for registry globals
     let globalsRaw =
-        match Fidelity.Libc.Memory.malloc (unativeint 24) with
+        match Libc.Memory.malloc (unativeint 24) with
         | Some v -> v
         | None -> 0n
     let globalsPtr = NativePtr.ofNativeInt<nativeint> globalsRaw
@@ -41,7 +41,7 @@ let connect (globalsOut: nativeptr<nativeint>) : nativeint =
     match wl_display_get_registry disp with
     | None ->
         Console.writeln "Platform.Display: Failed to get registry"
-        let _ = Fidelity.Libc.Memory.free (Some globalsRaw)
+        let _ = Libc.Memory.free (Some globalsRaw)
         0n
     | Some reg ->
 
@@ -55,7 +55,7 @@ let connect (globalsOut: nativeptr<nativeint>) : nativeint =
     let _ = NativePtr.set globalsOut 1 (NativePtr.get globalsPtr 0)
     let _ = NativePtr.set globalsOut 2 (NativePtr.get globalsPtr 1)
     let _ = NativePtr.set globalsOut 3 (NativePtr.get globalsPtr 2)
-    let _ = Fidelity.Libc.Memory.free (Some globalsRaw)
+    let _ = Libc.Memory.free (Some globalsRaw)
 
     disp
 

@@ -1,13 +1,13 @@
-///{ Linux x86-64 POSIX atomic durable persistence backend implementing Fidelity.Platform.Contracts.DurableStorage.
+///{ Linux x86-64 POSIX atomic durable persistence backend implementing Platform.Contracts.DurableStorage.
      Provides crash-atomic file publication:
        creat(tmp, 0600) -> full write loop -> fsync(fd) -> close(fd) -> rename(tmp, final) -> opendir/dirfd/fsync(dir)/closedir.
      Zero variadic libc calls (Farscape-generated PosixStorage), zero exceptions, zero silent fallbacks.
      §9.10 Freshness: explicitly reports FilesystemAtomicOnlyNoRollbackProtection (TrustedMonotonicStatePresent = false).
 }///
-module Fidelity.Platform.Storage.Linux.PosixDurableStore
+module Platform.Storage.Linux.PosixDurableStore
 
-open Fidelity.Platform.Contracts.DurableStorage
-open Fidelity.Platform.Storage.PosixStorage
+open Platform.Contracts.DurableStorage
+open Platform.Storage.PosixStorage
 
 signature
     val targetFreshness () : TargetFreshnessStatement

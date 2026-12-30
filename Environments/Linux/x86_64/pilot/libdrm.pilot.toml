@@ -13,7 +13,7 @@ directory = "../Bindings/DRM"
 opaque_handles = true
 
 [[namespace]]
-name = "Fidelity.DRM.Core"
+name = "DRM.Core"
 description = "Device access, capability queries, and PRIME buffer sharing"
 library = "drm"
 functions = [
@@ -28,7 +28,7 @@ functions = [
 ]
 
 [[namespace]]
-name = "Fidelity.DRM.Mode"
+name = "DRM.Mode"
 description = "KMS: resources, connectors, CRTCs, encoders, planes, framebuffers, atomic commit"
 library = "drm"
 prefixes = ["drmMode"]

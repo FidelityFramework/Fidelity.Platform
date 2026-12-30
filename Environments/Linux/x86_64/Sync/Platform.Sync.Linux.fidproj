@@ -1,0 +1,19 @@
+# Pure-libc non-variadic Linux x86_64 errorcheck pthread mutex bindings for Zone-B host serialization.
+# Zero [link] libraries (glibc 2.34+ exposes pthread_mutex_* in libc.so.6), zero Linux_x86_64_Default dep.
+
+[package]
+name = "Platform.Sync.Linux"
+version = "0.1.0"
+description = "Pure-libc non-variadic Linux x86_64 PTHREAD_MUTEX_ERRORCHECK wrapper over Farscape-generated PosixMutexRaw."
+
+[platform]
+os = "linux"
+arch = "x86_64"
+word_size = 64
+
+[build]
+output_kind = "library"
+sources = [
+    "Generated/PosixMutexRaw.clef",
+    "PosixMutex.clef"
+]

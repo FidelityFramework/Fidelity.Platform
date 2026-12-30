@@ -1,4 +1,4 @@
-# Fidelity.Platform
+# Platform
 
 Platform declarations, hardware descriptions, execution environments, protocols, and workload profiles for the Fidelity framework.
 
@@ -21,7 +21,7 @@ Applications select a profile through their `platform` dependency in `.fidproj`:
 
 ```toml
 [dependencies]
-platform = { path = "../../../../Fidelity.Platform/Profiles/EK_RA6M5_HelloBlinky/Fidelity.Platform.fidproj" }
+platform = { path = "../../../../Platform/Profiles/EK_RA6M5_HelloBlinky/Platform.fidproj" }
 ```
 
 ## Reference Checks

@@ -1,4 +1,4 @@
-module Fidelity.Platform.Apple.Metal
+module Platform.Apple.Metal
 
 // Borrowed for the active encoding scope. No ownership transfer, no
 // submission or waits inside these operations. Zero rejects the operation.

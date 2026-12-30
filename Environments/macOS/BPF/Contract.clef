@@ -1,11 +1,11 @@
-namespace Fidelity.Platform.Environments.macOS.BPF
+namespace Platform.Environments.macOS.BPF
 open BAREWire.Platform
-open Fidelity.Platform.Contracts.Admission
+open Platform.Contracts.Admission
 module Contract =
     /// Reference subset only. Required facts and budgets must be resolved.
     let description: HostContract = {
         Id = "macos-cbpf-ethernet-reference"
-        Machine = Fidelity.Platform.AbstractMachines.CBPF.Machine.description
+        Machine = Platform.AbstractMachines.CBPF.Machine.description
         Surface = {
             Name = "macos-cbpf-ethernet-reference"; Kind = "host-api"
             Endpoints = [

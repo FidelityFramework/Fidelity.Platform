@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.Contracts.Sidecar
+namespace Platform.Contracts.Sidecar
 
 open BAREWire.Platform
 

@@ -1,14 +1,14 @@
-module Fidelity.Platform.Runtime.Ariel.Dispatch
+module Platform.Runtime.Ariel.Dispatch
 
 open Clef.Core.Actors
-open Fidelity.Platform.Runtime.Prospero.ControlPlane
+open Platform.Runtime.Prospero.ControlPlane
 
 // Ariel actor dispatch (clef-lang-spec/spec/scheduler-contract.md §§3-8).
 // One bounded ready queue with per-actor dispatch uniqueness (§6), Prospero SlotState
 // gating, and the profile legs that step it: the freestanding single-core
 // interrupt-to-`resume` binding, the hosted event-loop carrier with §7.1 canonical
 // `slotIndex` wakeup ordering, and the §7 simulated replay driver. The hosted leg is
-// asynchronous event-loop dispatch beside `Fidelity.Ariel.Region`
+// asynchronous event-loop dispatch beside `Ariel.Region`
 // (Environments/Linux/x86_64/Ariel/Region.clef), the synchronous fork-join pool; the two
 // share no ready queue (§5).
 // Mechanized proofs: ClefSpec.Semantics.Prospero `single_core_replay_deterministic`,

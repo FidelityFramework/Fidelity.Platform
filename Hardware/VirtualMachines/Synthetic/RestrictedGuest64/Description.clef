@@ -1,7 +1,7 @@
-namespace Fidelity.Platform.Hardware.VirtualMachines.Synthetic.RestrictedGuest64
+namespace Platform.Hardware.VirtualMachines.Synthetic.RestrictedGuest64
 
 open BAREWire.Platform
-open Fidelity.Platform.Contracts
+open Platform.Contracts
 
 /// Synthetic device inventory for compiler validation. These addresses do not
 /// describe a running hypervisor or a supported virtio machine.

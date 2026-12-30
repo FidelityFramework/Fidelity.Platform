@@ -1,6 +1,6 @@
-module Fidelity.Platform.Hardware.Silicon.MCU.Renesas.RA6M5.R7FA6M5BH3CFC.Registers
+module Platform.Hardware.Silicon.MCU.Renesas.RA6M5.R7FA6M5BH3CFC.Registers
 
-open Fidelity.Platform.Contracts
+open Platform.Contracts
 
 // Inventory names the transactions permitted by this driver-facing register
 // view. Grants live with the workload. Register transitions, PFS protection

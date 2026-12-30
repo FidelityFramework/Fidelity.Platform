@@ -1,12 +1,12 @@
 /// HelloArty selection over the Digilent product and its Xilinx silicon.
 /// Preserves the accepted report schema, buffer budget and UART cadence.
-module Fidelity.Platform.FPGA.Xilinx.Artix7.ArtyA7_100T.Description
+module Platform.FPGA.Xilinx.Artix7.ArtyA7_100T.Description
 
 open BAREWire.Platform
-open Fidelity.Platform.Hardware.Silicon.FPGA.Xilinx.Artix7.XC7A100T_CSG324
-open Fidelity.Platform.Hardware.Products.Digilent.ArtyA7_100T.Inventory
+open Platform.Hardware.Silicon.FPGA.Xilinx.Artix7.XC7A100T_CSG324
+open Platform.Hardware.Products.Digilent.ArtyA7_100T.Inventory
 
-module ProductUart = Fidelity.Platform.FPGA.Xilinx.Artix7.ArtyA7_100T.Bindings.Uart
+module ProductUart = Platform.FPGA.Xilinx.Artix7.ArtyA7_100T.Bindings.Uart
 
 // ---------------------------------------------------------------------------
 // Buffer schemas

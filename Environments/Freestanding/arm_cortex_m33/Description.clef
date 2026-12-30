@@ -1,8 +1,8 @@
-namespace Fidelity.Platform.Environments.Freestanding.Arm_Cortex_M33
+namespace Platform.Environments.Freestanding.Arm_Cortex_M33
 
 open BAREWire.Platform
 
-module Core = Fidelity.Platform.Hardware.Silicon.CPU.Arm.CortexM33.Description
+module Core = Platform.Hardware.Silicon.CPU.Arm.CortexM33.Description
 
 /// Existing Cortex-M33 Thumb soft-float execution contract; startup is image-owned.
 module Description =

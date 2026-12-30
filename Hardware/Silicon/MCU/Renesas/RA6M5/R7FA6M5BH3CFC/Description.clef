@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.Hardware.Silicon.MCU.Renesas.RA6M5.R7FA6M5BH3CFC
+namespace Platform.Hardware.Silicon.MCU.Renesas.RA6M5.R7FA6M5BH3CFC
 
 open BAREWire.Platform
 open BAREWire.Hardware

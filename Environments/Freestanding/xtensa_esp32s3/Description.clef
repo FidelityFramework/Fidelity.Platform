@@ -1,8 +1,8 @@
-namespace Fidelity.Platform.Environments.Freestanding.Xtensa_ESP32S3
+namespace Platform.Environments.Freestanding.Xtensa_ESP32S3
 
 open BAREWire.Platform
 
-module Core = Fidelity.Platform.Hardware.Silicon.MCU.Espressif.ESP32S3.ESP32_S3_WROOM_1_N8.Description
+module Core = Platform.Hardware.Silicon.MCU.Espressif.ESP32S3.ESP32_S3_WROOM_1_N8.Description
 
 /// Freestanding execution contract for one Xtensa LX7 core of an ESP32-S3.
 /// Startup, the vector block and every peripheral initialization are

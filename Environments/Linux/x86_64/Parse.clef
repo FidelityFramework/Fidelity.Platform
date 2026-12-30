@@ -1,4 +1,4 @@
-/// Parse operations for Fidelity.Platform
+/// Parse operations for Platform
 /// String-to-numeric conversion using compiler intrinsics.
 /// Same compilation pattern as Format.int - source flows through CCS -> PSG -> Baker -> Alex.
 module Parse

@@ -1,6 +1,6 @@
 /// Preserved budgets and mapping assumptions of the original Linux platform.
 /// These values are explicit compatibility policy, not universal x86-64 or Linux capacities.
-module Fidelity.Platform.Profiles.Linux_x86_64_Default.CompatibilityBudgets
+module Platform.Profiles.Linux_x86_64_Default.CompatibilityBudgets
 
 open BAREWire.Hardware
 open BAREWire.Descriptors
@@ -135,7 +135,7 @@ let region: MemorySpace = {
 /// fd=-1, offset=0. The libc wrapper returns MAP_FAILED, not a raw errno.
 let regionMemory: Expr<RegionMemoryDescriptor> =
     <@ { Space = "region"; EscapeSpace = "heap"
-         Acquire = "Fidelity.Libc.Memory.mmap"; Release = "Fidelity.Libc.Memory.munmap"
+         Acquire = "Libc.Memory.mmap"; Release = "Libc.Memory.munmap"
          Address = 0; Protection = 3; Flags = 34; FileDescriptor = -1; Offset = 0
          FailureValue = -1; ReleaseSuccess = 0; FailureAction = "Abort" } @>
 
@@ -162,7 +162,7 @@ let heap: MemorySpace = {
 
 // ===========================================================================
 // M10 zero-copy shared-memory spaces, buffer schemas, BAREWire layout
-// descriptors, and placements (Farscape #122, #123; Fidelity.Platform #5).
+// descriptors, and placements (Farscape #122, #123; Platform #5).
 // Shared across Linux x86-64 profiles that import CompatibilityBudgets.
 // ===========================================================================
 
@@ -238,7 +238,7 @@ let literal UnframedDelimiterSentinel : int = -1
 /// Default slot index for unslotted buffer declarations.
 let literal UnslottedBufferSlot : int = 0
 
-/// Pointer-free 32-byte Clef record type for host shared-memory tensor tile views (`Fidelity.Platform.HostShared`).
+/// Pointer-free 32-byte Clef record type for host shared-memory tensor tile views (`Platform.HostShared`).
 type SharedTensorTileHost = {
     Seq: int
     Extent: int
@@ -246,7 +246,7 @@ type SharedTensorTileHost = {
     Flags: int
 }
 
-/// Pointer-free 32-byte Clef record type for unified shared-memory tensor tile views (`Fidelity.Platform.DeviceUnified`).
+/// Pointer-free 32-byte Clef record type for unified shared-memory tensor tile views (`Platform.DeviceUnified`).
 type SharedTensorTileDevice = {
     Seq: int
     Extent: int
@@ -254,7 +254,7 @@ type SharedTensorTileDevice = {
     Flags: int
 }
 
-/// Pointer-free 32-byte Clef record type for read-only file-mapped tensor tile views (`Fidelity.Platform.FileMapped`).
+/// Pointer-free 32-byte Clef record type for read-only file-mapped tensor tile views (`Platform.FileMapped`).
 type SharedTensorTileFile = {
     Seq: int
     Extent: int
@@ -262,12 +262,12 @@ type SharedTensorTileFile = {
     Flags: int
 }
 
-/// Host shared-memory region (`Fidelity.Platform.HostShared`): POSIX `shm_open(3)`
+/// Host shared-memory region (`Platform.HostShared`): POSIX `shm_open(3)`
 /// and `mmap(2)` page-aligned zero-copy backing store (Farscape #122, #123).
 /// 64 KiB (16 pages at 4096-byte page granularity) read-write budget for shared
 /// BAREWire struct/tensor views across process and foreign C/C++ library calls.
 let hostShared: MemorySpace = {
-    Name = "Fidelity.Platform.HostShared"
+    Name = "Platform.HostShared"
     Kind = MemoryKind.ViewBacked
     Capacity = SharedSpaceCapacityBytes
     Alignment = SharedPageAlignmentBytes
@@ -281,11 +281,11 @@ let hostShared: MemorySpace = {
     Until = ""
 }
 
-/// Unified host/device shared-memory region (`Fidelity.Platform.DeviceUnified`):
+/// Unified host/device shared-memory region (`Platform.DeviceUnified`):
 /// zero-copy page-aligned view-backed memory region for foreign C/C++ library
 /// handoffs without intermediate staging copies (Farscape #122, #123).
 let deviceUnified: MemorySpace = {
-    Name = "Fidelity.Platform.DeviceUnified"
+    Name = "Platform.DeviceUnified"
     Kind = MemoryKind.ViewBacked
     Capacity = SharedSpaceCapacityBytes
     Alignment = SharedPageAlignmentBytes
@@ -299,11 +299,11 @@ let deviceUnified: MemorySpace = {
     Until = ""
 }
 
-/// Read-only file-mapped shared region (`Fidelity.Platform.FileMapped`):
+/// Read-only file-mapped shared region (`Platform.FileMapped`):
 /// POSIX `mmap(2)` read-only file-backed page-aligned view-backed region for
 /// immutable BAREWire zero-copy views over mapped files (Farscape #122, #123).
 let fileMapped: MemorySpace = {
-    Name = "Fidelity.Platform.FileMapped"
+    Name = "Platform.FileMapped"
     Kind = MemoryKind.ViewBacked
     Capacity = SharedSpaceCapacityBytes
     Alignment = SharedPageAlignmentBytes
@@ -317,7 +317,7 @@ let fileMapped: MemorySpace = {
     Until = ""
 }
 
-/// Host shared-memory buffer (`Fidelity.Platform.HostShared`): one 4096-byte
+/// Host shared-memory buffer (`Platform.HostShared`): one 4096-byte
 /// page-aligned `SharedTensorTileHost` mapped read-write via `shm_open` + `mmap`
 /// for zero-copy C/C++ library sharing without copying (Farscape #122, #123).
 let sharedTensorTileHost: BufferSchema = {
@@ -327,13 +327,13 @@ let sharedTensorTileHost: BufferSchema = {
     Framing = Framing.Fixed
     Delimiter = UnframedDelimiterSentinel
     TrimDelimiter = false
-    Space = "Fidelity.Platform.HostShared"
+    Space = "Platform.HostShared"
     Lifetime = Lifetime.Session
     Access = Access.ReadWrite
     Slot = UnslottedBufferSlot
 }
 
-/// Unified shared-memory buffer (`Fidelity.Platform.DeviceUnified`):
+/// Unified shared-memory buffer (`Platform.DeviceUnified`):
 /// one 4096-byte page-aligned `SharedTensorTileDevice` mapped read-write for
 /// zero-copy foreign library handoff (Farscape #122, #123).
 let sharedTensorTileDevice: BufferSchema = {
@@ -343,13 +343,13 @@ let sharedTensorTileDevice: BufferSchema = {
     Framing = Framing.Fixed
     Delimiter = UnframedDelimiterSentinel
     TrimDelimiter = false
-    Space = "Fidelity.Platform.DeviceUnified"
+    Space = "Platform.DeviceUnified"
     Lifetime = Lifetime.Session
     Access = Access.ReadWrite
     Slot = UnslottedBufferSlot
 }
 
-/// Read-only file-mapped shared buffer (`Fidelity.Platform.FileMapped`): one
+/// Read-only file-mapped shared buffer (`Platform.FileMapped`): one
 /// 4096-byte page-aligned `SharedTensorTileFile` mapped read-only via `mmap`
 /// over an open file descriptor (Farscape #122, #123).
 let sharedTensorTileFile: BufferSchema = {
@@ -359,7 +359,7 @@ let sharedTensorTileFile: BufferSchema = {
     Framing = Framing.Fixed
     Delimiter = UnframedDelimiterSentinel
     TrimDelimiter = false
-    Space = "Fidelity.Platform.FileMapped"
+    Space = "Platform.FileMapped"
     Lifetime = Lifetime.Session
     Access = Access.ReadOnly
     Slot = UnslottedBufferSlot
@@ -497,12 +497,12 @@ let sharedTensorTileFileStruct : Expr<StructDescriptor> =
           Documentation = Some "Pointer-free read-only 32-byte file-mapped shared tensor tile record (System V AMD64 ABI aligned)" }
     @>
 
-/// Zero-copy shared-buffer placement in `Fidelity.Platform.HostShared` (Farscape #122, #123).
+/// Zero-copy shared-buffer placement in `Platform.HostShared` (Farscape #122, #123).
 let hostSharedTilePlacement : Expr<SharedBufferPlacement> =
     <@
         { Name = "hostSharedTilePlacement"
           SpaceDescriptor =
-            { Space = "Fidelity.Platform.HostShared"
+            { Space = "Platform.HostShared"
               MemoryRegion = MemoryRegionKind.SRAM
               Access = "ReadWrite"
               ByteOrder = "little"
@@ -574,12 +574,12 @@ let hostSharedTilePlacement : Expr<SharedBufferPlacement> =
           MaxAccessedElementIndex = SharedTileMaxElementIndex }
     @>
 
-/// Zero-copy shared-buffer placement in `Fidelity.Platform.DeviceUnified` (Farscape #122, #123).
+/// Zero-copy shared-buffer placement in `Platform.DeviceUnified` (Farscape #122, #123).
 let deviceUnifiedTilePlacement : Expr<SharedBufferPlacement> =
     <@
         { Name = "deviceUnifiedTilePlacement"
           SpaceDescriptor =
-            { Space = "Fidelity.Platform.DeviceUnified"
+            { Space = "Platform.DeviceUnified"
               MemoryRegion = MemoryRegionKind.SRAM
               Access = "ExclusiveMutable"
               ByteOrder = "little"
@@ -651,12 +651,12 @@ let deviceUnifiedTilePlacement : Expr<SharedBufferPlacement> =
           MaxAccessedElementIndex = SharedTileMaxElementIndex }
     @>
 
-/// Zero-copy shared-buffer placement in `Fidelity.Platform.FileMapped` (Farscape #122, #123).
+/// Zero-copy shared-buffer placement in `Platform.FileMapped` (Farscape #122, #123).
 let fileMappedTilePlacement : Expr<SharedBufferPlacement> =
     <@
         { Name = "fileMappedTilePlacement"
           SpaceDescriptor =
-            { Space = "Fidelity.Platform.FileMapped"
+            { Space = "Platform.FileMapped"
               MemoryRegion = MemoryRegionKind.SRAM
               Access = "ReadOnly"
               ByteOrder = "little"
@@ -729,45 +729,45 @@ let fileMappedTilePlacement : Expr<SharedBufferPlacement> =
     @>
 
 /// Declared foreign call-role bindings (`Acquire`, `Release`, `Sync`, `ForeignUses`)
-/// for `hostSharedTilePlacement` in `Fidelity.Platform.HostShared` (`Fidelity.Libc.Memory`).
+/// for `hostSharedTilePlacement` in `Platform.HostShared` (`Libc.Memory`).
 let hostSharedRegionDescriptor : Expr<SharedBufferRegionDescriptor> =
     <@
         { Placement = "hostSharedTilePlacement"
-          Acquire = "Fidelity.Libc.Memory.mmap"
-          Release = Some "Fidelity.Libc.Memory.munmap"
-          Sync = [ "Fidelity.Libc.Memory.msync" ]
+          Acquire = "Libc.Memory.mmap"
+          Release = Some "Libc.Memory.munmap"
+          Sync = [ "Libc.Memory.msync" ]
           ForeignUses =
             [
-              "Fidelity.Libc.Memory.mlock"
-              "Fidelity.Libc.Memory.munlock"
+              "Libc.Memory.mlock"
+              "Libc.Memory.munlock"
             ] }
     @>
 
 /// Declared foreign call-role bindings (`Acquire`, `Release`, `Sync`, `ForeignUses`)
-/// for `deviceUnifiedTilePlacement` in `Fidelity.Platform.DeviceUnified` (`Fidelity.Libc.Memory`).
+/// for `deviceUnifiedTilePlacement` in `Platform.DeviceUnified` (`Libc.Memory`).
 let deviceUnifiedRegionDescriptor : Expr<SharedBufferRegionDescriptor> =
     <@
         { Placement = "deviceUnifiedTilePlacement"
-          Acquire = "Fidelity.Libc.Memory.mmapDeviceUnified"
-          Release = Some "Fidelity.Libc.Memory.munmapDeviceUnified"
-          Sync = [ "Fidelity.Libc.Memory.msyncDeviceUnified" ]
+          Acquire = "Libc.Memory.mmapDeviceUnified"
+          Release = Some "Libc.Memory.munmapDeviceUnified"
+          Sync = [ "Libc.Memory.msyncDeviceUnified" ]
           ForeignUses =
             [
-              "Fidelity.Libc.Memory.mprotect"
-              "Fidelity.Libc.Memory.mincore"
+              "Libc.Memory.mprotect"
+              "Libc.Memory.mincore"
             ] }
     @>
 
 /// Declared foreign call-role bindings (`Acquire`, `Release`, `Sync`, `ForeignUses`)
-/// for `fileMappedTilePlacement` in `Fidelity.Platform.FileMapped` (`Fidelity.Libc.Memory`).
+/// for `fileMappedTilePlacement` in `Platform.FileMapped` (`Libc.Memory`).
 let fileMappedRegionDescriptor : Expr<SharedBufferRegionDescriptor> =
     <@
         { Placement = "fileMappedTilePlacement"
-          Acquire = "Fidelity.Libc.Memory.mmapFileMapped"
-          Release = Some "Fidelity.Libc.Memory.munmapFileMapped"
+          Acquire = "Libc.Memory.mmapFileMapped"
+          Release = Some "Libc.Memory.munmapFileMapped"
           Sync = []
           ForeignUses =
             [
-              "Fidelity.Libc.Memory.madvise"
+              "Libc.Memory.madvise"
             ] }
     @>

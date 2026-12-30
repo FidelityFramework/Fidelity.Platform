@@ -1,6 +1,6 @@
-module Fidelity.Platform.iOS.UIKit
+module Platform.iOS.UIKit
 
-open Fidelity.Platform.Viewport
+open Platform.Viewport
 
 // UIKit/UIAccessibility.h. Query on the main thread after launch and when
 // accessibility settings change. The arm64 BOOL carrier is one byte.

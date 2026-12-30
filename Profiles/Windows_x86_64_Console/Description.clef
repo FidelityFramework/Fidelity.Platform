@@ -1,12 +1,12 @@
-module Fidelity.Platform.Profiles.Windows_x86_64_Console.Description
+module Platform.Profiles.Windows_x86_64_Console.Description
 
 open BAREWire.Platform
-open Fidelity.Platform.Environments.Windows.X86_64
+open Platform.Environments.Windows.X86_64
 
 let kernel32ProcessLink: ProcessLinkContract = {
     Identity = "fidelity-windows-amd64-kernel32-process-link"
     Version = "1"
-    Source = "Fidelity.Platform.Profiles.Windows_x86_64_Console.Description.kernel32ProcessLink"
+    Source = "Platform.Profiles.Windows_x86_64_Console.Description.kernel32ProcessLink"
     Library = "kernel32"; Runtime = "win32"; Os = "windows"; Arch = "x86_64"
     LoadAt = "ProcessStartup"; LiveUntil = "ProcessTermination"
     Unloading = "Forbidden"; ExportedLibrary = "Forbidden"

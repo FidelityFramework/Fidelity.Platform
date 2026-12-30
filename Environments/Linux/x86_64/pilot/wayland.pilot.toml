@@ -16,7 +16,7 @@ directory = "../Bindings/Wayland"
 
 [protocol]
 marshal_function = "wl_proxy_marshal_array_flags"
-marshal_module = "Fidelity.Wayland.Core"
+marshal_module = "Wayland.Core"
 version_function = "wl_proxy_get_version"
 interface_resolution = "dlsym"
 destroy_flag = 1
@@ -25,14 +25,14 @@ destroy_flag = 1
 opaque_handles = true
 
 [[namespace]]
-name = "Fidelity.Wayland.Core"
+name = "Wayland.Core"
 description = "Display connection, proxy management, and event dispatch"
 library = "wayland-client"
 prefixes = ["wl_display", "wl_proxy", "wl_event_queue"]
 functions = ["wl_log_set_handler_client"]
 
 [[namespace]]
-name = "Fidelity.Wayland.Protocol"
+name = "Wayland.Protocol"
 description = "Core Wayland protocol interfaces"
 library = "wayland-client"
 xml_interfaces = [
@@ -44,7 +44,7 @@ xml_interfaces = [
 ]
 
 [[namespace]]
-name = "Fidelity.Wayland.XdgShell"
+name = "Wayland.XdgShell"
 description = "XDG shell window management protocol"
 library = "wayland-client"
 xml_interfaces = [
@@ -53,7 +53,7 @@ xml_interfaces = [
 ]
 
 [[namespace]]
-name = "Fidelity.Wayland.DmaBuf"
+name = "Wayland.DmaBuf"
 description = "Linux DMA-BUF buffer sharing protocol"
 library = "wayland-client"
 xml_interfaces = [

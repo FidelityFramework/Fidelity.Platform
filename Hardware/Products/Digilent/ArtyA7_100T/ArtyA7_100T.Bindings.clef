@@ -1,8 +1,8 @@
-namespace Fidelity.Platform.FPGA.Xilinx.Artix7.ArtyA7_100T.Bindings
+namespace Platform.FPGA.Xilinx.Artix7.ArtyA7_100T.Bindings
 
-open Fidelity.Platform.Contracts
+open Platform.Contracts
 
-module Part = Fidelity.Platform.Hardware.Silicon.FPGA.Xilinx.Artix7.XC7A100T_CSG324
+module Part = Platform.Hardware.Silicon.FPGA.Xilinx.Artix7.XC7A100T_CSG324
 
 module Pins =
     let sysClk: ClockEndpoint = {

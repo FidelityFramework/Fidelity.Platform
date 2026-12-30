@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.Hardware.Silicon.CPU.Arm.CortexM7
+namespace Platform.Hardware.Silicon.CPU.Arm.CortexM7
 
 open BAREWire.Platform
 

@@ -10,13 +10,13 @@ every directory on the host.
 
 ## Path keys and scope
 
-- `F/` means `/home/hhh/repos/Fidelity.Platform/`.
+- `F/` means `/home/hhh/repos/Platform/`.
 - `B/` means `/home/hhh/repos/MCU/ST/STM32H747I-DISCO/`.
 - `BSP` means `B/reference/stm32cubeh7/stm32h747i-disco-bsp/`.
 - `HDR` means `B/reference/stm32cubeh7/cmsis-device-h7/Include/stm32h747xx.h`.
 
 These prefixes and suffixes identify exact local paths; `B/` sources are a sibling
-checkout and are not packaged by a Fidelity.Platform manifest. No applicable
+checkout and are not packaged by a Platform manifest. No applicable
 `AGENTS.md` was found in the inspected ancestors or hardware subtrees.
 Datasheet dates, document revisions, PCB revisions, and silicon revisions are
 distinct identities.

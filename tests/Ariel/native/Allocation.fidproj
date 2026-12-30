@@ -6,8 +6,8 @@ version = "0.1.0"
 target = "cpu"
 
 [dependencies]
-platform = { path = "../../../Environments/Linux/x86_64/Fidelity.Platform.CompilerSurface.fidproj" }
-pthread = { path = "../../../Environments/Linux/x86_64/Fidelity.Pthread.fidproj" }
+platform = { path = "../../../Environments/Linux/x86_64/Platform.CompilerSurface.fidproj" }
+pthread = { path = "../../../Environments/Linux/x86_64/Pthread.fidproj" }
 
 [build]
 sources = ["Allocation.clef"]

@@ -1,11 +1,11 @@
-namespace Fidelity.Platform.Environments.Windows.EBPF
+namespace Platform.Environments.Windows.EBPF
 open BAREWire.Platform
-open Fidelity.Platform.Contracts.Admission
+open Platform.Contracts.Admission
 module Contract =
     /// Reference subset only. Required facts and budgets must be resolved.
     let description: HostContract = {
         Id = "windows-ebpf-xdp-reference"
-        Machine = Fidelity.Platform.AbstractMachines.EBPF.Machine.description
+        Machine = Platform.AbstractMachines.EBPF.Machine.description
         Surface = {
             Name = "windows-ebpf-xdp-reference"; Kind = "host-api"
             Endpoints = [

@@ -41,6 +41,6 @@ resvg_render = [0, 4]
 resvg_tree_destroy = [0]
 [[namespace]]
 description = "Typed live display boundary from installed headers"
-name = "Fidelity.Image.Resvg.Native"
+name = "Image.Resvg.Native"
 library = "resvg"
 functions = ["resvg_options_create", "resvg_options_load_system_fonts", "resvg_options_set_stylesheet", "resvg_options_destroy", "resvg_parse_tree_from_file", "resvg_render", "resvg_tree_destroy"]

@@ -1,6 +1,6 @@
-namespace Fidelity.Platform.NPU.AMD.XDNA2.StrixHalo_NPU
+namespace Platform.NPU.AMD.XDNA2.StrixHalo_NPU
 
-open Fidelity.Platform.Contracts
+open Platform.Contracts
 
 module Platform =
     let descriptor: PlatformDescriptor = {

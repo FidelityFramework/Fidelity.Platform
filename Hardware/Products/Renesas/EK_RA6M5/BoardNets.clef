@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.Hardware.Products.Renesas.EK_RA6M5
+namespace Platform.Hardware.Products.Renesas.EK_RA6M5
 
 /// Literal copper-net membership. NC is a no-connect marker, never a common wire.
 /// A resistor, switch, bridge, filter or transceiver is not an implicit short.

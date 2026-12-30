@@ -8,7 +8,7 @@ open Expecto
 open PhgPlatformReader
 
 let private projectPath =
-    Path.GetFullPath(Path.Combine(__SOURCE_DIRECTORY__, "../../Environments/Linux/x86_64/Fidelity.Pthread.fidproj"))
+    Path.GetFullPath(Path.Combine(__SOURCE_DIRECTORY__, "../../Environments/Linux/x86_64/Pthread.fidproj"))
 
 let private check overrides =
     match checkProjectWithVolatile projectPath overrides with
@@ -39,7 +39,7 @@ let private publicLiterals (project: CheckedProject) =
     |> Map.ofList
 
 let private literal literals typeName field =
-    let name = "Fidelity.Pthread.Types." + typeName + "." + field
+    let name = "Pthread.Types." + typeName + "." + field
     match Map.tryFind name literals with
     | Some [_, value] -> value
     | _ -> failtestf "Expected one immutable selected integer binding for %s" name
@@ -117,7 +117,7 @@ let private recordDisagreements project =
     let number name field = literal literals name field |> fst
     let layouts = readStructLayouts project
     // Farscape #227, comment 11451: same-clang-pair/{ubuntu,arch}/abi/measured.txt, rows 1–4.
-    // https://forge.spkez.dev/FidelityFramework/Farscape/issues/227#issuecomment-11451
+    // https://forge.brdpt.dev/FidelityFramework/Farscape/issues/227#issuecomment-11451
     [ for name, size, alignment in ["cpu_set_t", 128, 8; "pthread_mutex_t", 40, 8; "pthread_cond_t", 48, 8] do
           match layouts |> List.filter (fun row -> row.Name = name) with
           | [row] ->

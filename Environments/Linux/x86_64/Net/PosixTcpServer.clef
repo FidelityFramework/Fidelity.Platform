@@ -7,9 +7,9 @@
        - explicit SIGPIPE blocking via sigprocmask(SIG_BLOCK)
        - zero exceptions, zero box, explicit Result<_, int> POSIX errno returns.
 }///
-module Fidelity.Platform.Net.Linux.PosixTcpServer
+module Platform.Net.Linux.PosixTcpServer
 
-open Fidelity.Platform.Net.PosixTcpServerRaw
+open Platform.Net.PosixTcpServerRaw
 
 let literal SOCK_NONBLOCK_FLAG = 2048
 let literal SOCK_CLOEXEC_FLAG = 524288

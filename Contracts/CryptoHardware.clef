@@ -1,11 +1,11 @@
 ///{ Pinned silicon and board cryptographic hardware capability descriptors and Ariel DMA contracts.
      Governing references:
-       - Fidelity.Cryptography #31, CRYPTO-ADL-16 (native Clef peripheral drivers, zero vendor C bindings)
-       - Fidelity.Platform/Hardware/Products/Renesas/EK_RA6M5/docs/SOURCE_MANIFEST.md (R7FA6M5BH3CFC, HW-1.50, DS-1.50, BOARD-1.01)
-       - Fidelity.Platform/Hardware/Products/LibreComputer/AML_S905X_CC_V2/docs/SOURCE_MANIFEST.md (Amlogic S905X / Meson GXL, linux-v6.12)
+       - Cryptography #31, CRYPTO-ADL-16 (native Clef peripheral drivers, zero vendor C bindings)
+       - Platform/Hardware/Products/Renesas/EK_RA6M5/docs/SOURCE_MANIFEST.md (R7FA6M5BH3CFC, HW-1.50, DS-1.50, BOARD-1.01)
+       - Platform/Hardware/Products/LibreComputer/AML_S905X_CC_V2/docs/SOURCE_MANIFEST.md (Amlogic S905X / Meson GXL, linux-v6.12)
      Pure-NTU Clef Zone A: zero vendor C/HAL bindings, zero exceptions, zero fallbacks.
 }///
-module Fidelity.Platform.Contracts.CryptoHardware
+module Platform.Contracts.CryptoHardware
 
 type DmaTransferState =
     | DmaIdle

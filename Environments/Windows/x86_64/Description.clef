@@ -1,7 +1,7 @@
-module Fidelity.Platform.Environments.Windows.X86_64
+module Platform.Environments.Windows.X86_64
 
 open BAREWire.Platform
-open Fidelity.Platform.Hardware.Silicon.CPU
+open Platform.Hardware.Silicon.CPU
 
 let pointerWidth: WidthDeclaration = { Name = "Pointer"; Bits = 64 }
 

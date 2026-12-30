@@ -1,7 +1,7 @@
-module Fidelity.Platform.Environments.Freestanding.X86_64
+module Platform.Environments.Freestanding.X86_64
 
 open BAREWire.Platform
-open Fidelity.Platform.Hardware.Silicon.CPU
+open Platform.Hardware.Silicon.CPU
 
 /// The selected 64-bit freestanding ABI. This declaration supplies no boot
 /// protocol, page tables or devices; a machine and profile must supply those.

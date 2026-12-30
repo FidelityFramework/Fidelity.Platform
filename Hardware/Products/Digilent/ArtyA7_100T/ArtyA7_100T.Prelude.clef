@@ -1,7 +1,7 @@
-module Fidelity.Platform.FPGA.Xilinx.Artix7.ArtyA7_100T.Prelude
+module Platform.FPGA.Xilinx.Artix7.ArtyA7_100T.Prelude
 
-open Fidelity.Platform.Contracts
-open Fidelity.Platform.FPGA.Xilinx.Artix7.ArtyA7_100T.Bindings
+open Platform.Contracts
+open Platform.FPGA.Xilinx.Artix7.ArtyA7_100T.Bindings
 
 // ---------------------------------------------------------------------------
 // Board color and mode capabilities

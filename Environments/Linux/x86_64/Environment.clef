@@ -2,10 +2,10 @@
 /// Shared architecture facts are dependencies; application budgets and the
 /// selected description belong to Profiles/Linux_x86_64_Default.
 /// Plain typed records retain declaration identity through explicit references.
-module Fidelity.Platform.Environments.Linux.X86_64
+module Platform.Environments.Linux.X86_64
 
 open BAREWire.Platform
-open Fidelity.Platform.Hardware.Silicon.CPU.X86_64
+open Platform.Hardware.Silicon.CPU.X86_64
 
 /// AMD64 psABI §3.2.3: scalar aggregates exceeding two eightbytes are MEMORY.
 /// https://gitlab.com/x86-psABIs/x86-64-ABI/-/blob/master/low-level-sys-info.tex
@@ -244,7 +244,7 @@ let websocket: Transport = {
     Until = ""
 }
 
-/// Wayland over a Unix socket (`Fidelity.Wayland.fidproj`): declared, not yet
+/// Wayland over a Unix socket (`Wayland.fidproj`): declared, not yet
 /// bound; rate and largest unit undeclared.
 let wayland: Transport = {
     Name = "wayland"
@@ -299,7 +299,7 @@ let repPosit32: Representation = {
 }
 
 /// The core (docs/CANONICAL_PLATFORM_SPEC.md, "TargetCore"): the facts of
-/// Fidelity.Platform.fidproj's `[platform]` table, plus the triple LLVM is
+/// Platform.fidproj's `[platform]` table, plus the triple LLVM is
 /// handed, and the widths and representations declared above. No CPU model:
 /// the toolchain's generic x86-64.
 let core: TargetCore = {

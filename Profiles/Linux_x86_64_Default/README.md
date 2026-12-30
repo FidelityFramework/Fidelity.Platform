@@ -1,7 +1,7 @@
 # Default Linux x86-64 profile
 
-The [manifest](Fidelity.Platform.fidproj) selects
-`Fidelity.Platform.Linux_x86_64.Description.description`. This profile composes
+The [manifest](Platform.fidproj) selects
+`Platform.Linux_x86_64.Description.description`. This profile composes
 the [Linux environment](../../Environments/Linux/x86_64/README.md) with explicit
 application compatibility budgets; it does not require a specific PC or board.
 
@@ -16,7 +16,7 @@ and buffer values. Console's read capacity is referenced from its environment
 library API; the selected write buffer remains bounded by this profile's
 constant-section budget.
 
-The [description package](Fidelity.Platform.Description.fidproj) is the only
+The [description package](Platform.Description.fidproj) is the only
 source owner for the budgets and assembled description. Both this full profile
 and the environment's lightweight CompilerSurface selector depend on it, so
 dependency diamonds preserve the same semantic declaration identities.

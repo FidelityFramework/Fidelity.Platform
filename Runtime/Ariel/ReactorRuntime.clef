@@ -1,4 +1,4 @@
-module Fidelity.Platform.Runtime.Ariel.ReactorRuntime
+module Platform.Runtime.Ariel.ReactorRuntime
 
 // Deterministic single-latency-domain reactor runner
 // (clef-lang-spec/spec/incremental-computation.md §15; spec/scheduler-contract.md §7.1).

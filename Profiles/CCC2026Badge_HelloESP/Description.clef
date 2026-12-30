@@ -1,11 +1,11 @@
-namespace Fidelity.Platform.Profiles.CCC2026Badge_HelloESP
+namespace Platform.Profiles.CCC2026Badge_HelloESP
 
 open BAREWire.Platform
 open BAREWire.Hardware
 
-module Part = Fidelity.Platform.Hardware.Silicon.MCU.Espressif.ESP32S3.ESP32_S3_WROOM_1_N8.Description
-module Board = Fidelity.Platform.Hardware.Products.CircuitBoardMedics.CCC2026Badge.Description
-module Execution = Fidelity.Platform.Environments.Freestanding.Xtensa_ESP32S3.Description
+module Part = Platform.Hardware.Silicon.MCU.Espressif.ESP32S3.ESP32_S3_WROOM_1_N8.Description
+module Board = Platform.Hardware.Products.CircuitBoardMedics.CCC2026Badge.Description
+module Execution = Platform.Environments.Freestanding.Xtensa_ESP32S3.Description
 
 /// One selected image: HelloESP on the Carolina Code Conference 2026 badge.
 /// Shared regions stay direct references to the silicon declarations rather

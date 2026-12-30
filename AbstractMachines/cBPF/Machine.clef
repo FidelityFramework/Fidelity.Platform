@@ -1,7 +1,7 @@
-namespace Fidelity.Platform.AbstractMachines.CBPF
+namespace Platform.AbstractMachines.CBPF
 
 open BAREWire.Platform
-open Fidelity.Platform.Contracts.Admission
+open Platform.Contracts.Admission
 
 module Machine =
     let description: InstructionMachine = {

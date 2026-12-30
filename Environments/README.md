@@ -21,8 +21,8 @@ bundle does not by itself establish a hardware or runtime contract.
 
 ## Apple graphics on AArch64
 
-[Core Graphics](Apple/aarch64/CoreGraphics/Fidelity.Platform.fidproj) and
-[Metal](Apple/aarch64/Metal/Fidelity.Platform.fidproj) are shared by Apple
+[Core Graphics](Apple/aarch64/CoreGraphics/Platform.fidproj) and
+[Metal](Apple/aarch64/Metal/Platform.fidproj) are shared by Apple
 hosts. Neither package selects an OS, SDK, application lifecycle or device.
 The macOS Metal reference contract and synthetic FPGA profile remain separate.
 
@@ -55,7 +55,7 @@ does not select Metal 4 command allocators. The queue leaves shader selection an
 ### Optional Apple geometry renderer
 
 Compile [Geometry](Apple/aarch64/Metal/Geometry) alongside the Metal host
-sources and link CoreGraphics and CoreText for Fidelity.UI.Geometry streams.
+sources and link CoreGraphics and CoreText for UI.Geometry streams.
 The base Metal queue can be built independently.
 
 1. Create a `LabelAtlas` with the application's fixed labels and pass it to

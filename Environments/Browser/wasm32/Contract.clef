@@ -1,6 +1,6 @@
-module Fidelity.Platform.Environments.Browser.Wasm32
+module Platform.Environments.Browser.Wasm32
 
-open Fidelity.Platform.AbstractMachines.WebAssembly.Machine
+open Platform.AbstractMachines.WebAssembly.Machine
 
 // LLVM WebAssembly target, freestanding browser embedding. Export the
 // module's own linear memory. Shared memory would require a different ABI.

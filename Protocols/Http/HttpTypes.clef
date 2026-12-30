@@ -1,7 +1,7 @@
 ///{ Pure, environment-neutral HTTP/1.1 protocol types and backend-neutral TLS policy types.
-     Zero OS, socket, or OpenSSL dependencies (Fidelity.Platform #27, Protocols/ tier).
+     Zero OS, socket, or OpenSSL dependencies (Platform #27, Protocols/ tier).
 }///
-module Fidelity.Platform.Http.Types
+module Platform.Http.Types
 
 type HttpMethod =
     | Get

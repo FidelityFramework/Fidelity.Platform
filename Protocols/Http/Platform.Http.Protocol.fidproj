@@ -1,0 +1,15 @@
+# Pure-NTU, OS- and architecture-neutral HTTP/1.1 protocol tier (64-bit Clef `int` arithmetic; Platform #27).
+# Zero OS, architecture, socket, TLS, or FFI dependencies — extractable to a standalone protocol package with zero coupling.
+
+[package]
+name = "Platform.Http.Protocol"
+version = "0.1.0"
+description = "OS- and architecture-neutral pure-NTU HTTP/1.1 codec, RFC 7578 incremental multipart framing, RFC 9112 response/chunked decoder, and RFC 1952 gzip / RFC 1950 deflate decompressor."
+
+[build]
+output_kind = "library"
+sources = [
+    "HttpTypes.clef",
+    "GzipInflate.clef",
+    "HttpCodec.clef"
+]

@@ -1,0 +1,28 @@
+[package]
+name = "Pthread"
+version = "0.1.0"
+description = "Generated bindings for pthread."
+
+[compilation]
+target = "cpu"
+
+[build]
+output_kind = "library"
+sources = [
+    "src/Pthread/Types.clef",
+    "src/Pthread/Thread/Thread.clef",
+    "src/Pthread/Mutex/Mutex.clef",
+    "src/Pthread/Cond/Cond.clef",
+    "src/Pthread/Storage/Storage.clef",
+    "src/Pthread/Affinity/Affinity.clef",
+]
+
+[platform]
+description = "Platform.Linux_x86_64.Description.description"
+runtime_model = "libc"
+os = "linux"
+arch = "x86_64"
+
+[dependencies]
+"Platform" = { path = "../../../Profiles/Linux_x86_64_Default/Platform.fidproj" }
+BAREWire = { path = "../../../../BAREWire/clef/BAREWire.BindingMetadata.fidproj" }

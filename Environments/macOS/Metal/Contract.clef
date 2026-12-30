@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.Environments.macOS.Metal
+namespace Platform.Environments.macOS.Metal
 open BAREWire.Platform
 module Contract =
     /// Apple-family shared storage semantics. No allocation or native binding.

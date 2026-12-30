@@ -11,7 +11,7 @@ future profile, with acceptance tracked in the
 | S905X CPU/GPU/display topology and shared DRAM | Future S905X silicon package |
 | Native execution | Future freestanding AArch64 environment with an accepted firmware handoff |
 | Hosted execution | Separate Linux AArch64 environment, Mesa Lima and Meson DRM/KMS, optionally Wayland |
-| Components, reactive areas and paint semantics | [Fidelity.UI](../../../Fidelity.UI/docs/09_sweet_potato_keystation.md) |
+| Components, reactive areas and paint semantics | [UI](../../../UI/docs/09_sweet_potato_keystation.md) |
 | Physical panel | [Waveshare 7.9inch HDMI LCD, SKU 17916](../../Hardware/Products/Waveshare/7_9inch_HDMI_LCD/README.md), HDMI/USB, 400 × 1280 |
 | Logical panel | Horizontal 1280 × 400 layout with matching input transform |
 

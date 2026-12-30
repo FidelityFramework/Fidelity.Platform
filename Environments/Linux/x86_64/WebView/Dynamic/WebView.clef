@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.WebView.Dynamic
+namespace Platform.WebView.Dynamic
 
 /// High-level WebView API using dynamic GTK/WebKitGTK bindings.
 /// This is the WREN stack's native backend entry point.

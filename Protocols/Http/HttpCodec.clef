@@ -1,11 +1,11 @@
 ///{ Pure-NTU, environment-neutral HTTP/1.1 request serializer, RFC 7578 incremental multipart/form-data
      framer, and RFC 9112 response + chunked transfer + RFC 1952 gzip / RFC 1950 deflate decoder.
-     Signature-sealed, gradeZero, zero OS/TLS/FFI dependencies (Fidelity.Platform #27).
+     Signature-sealed, gradeZero, zero OS/TLS/FFI dependencies (Platform #27).
 }///
-module Fidelity.Platform.Http.Codec
+module Platform.Http.Codec
 
-open Fidelity.Platform.Http.Types
-open Fidelity.Platform.Http.GzipInflate
+open Platform.Http.Types
+open Platform.Http.GzipInflate
 
 signature
     val methodName (m: HttpMethod) : string

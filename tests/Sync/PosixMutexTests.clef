@@ -1,12 +1,12 @@
-///{ Native verification suite for Fidelity.Platform.Sync.Linux.PosixMutex.
+///{ Native verification suite for Platform.Sync.Linux.PosixMutex.
      Tests create, lock/unlock, tryLock (free -> Ok true, held -> Ok false),
      re-entrant lock (EDEADLK), unlock-when-unlocked (EPERM),
      destroy-while-held (EBUSY without freeing), destroy after unlock,
      and post-destroy EINVAL refusal across all operations.
 }///
-module Fidelity.Platform.Sync.Linux.Tests
+module Platform.Sync.Linux.Tests
 
-open Fidelity.Platform.Sync.Linux.PosixMutex
+open Platform.Sync.Linux.PosixMutex
 
 let checkTest (st: int array) (cond: bool) (label: string) : unit =
     if st.Length >= 2 then

@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.Profiles.StrixHalo_ArtyLab
+namespace Platform.Profiles.StrixHalo_ArtyLab
 
 module Profile =
     let targetIds: string list = [

@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.Environments.Linux.X86_64.ROCm
+namespace Platform.Environments.Linux.X86_64.ROCm
 open BAREWire.Platform
 module MemoryContract =
     /// Semantics to resolve against the installed HIP/driver pair. These names

@@ -1,4 +1,4 @@
-# Fidelity.Platform — Agent Rules, Anti-Drift Contract & Specification Authority
+# Platform — Agent Rules, Anti-Drift Contract & Specification Authority
 
 - **Repository Role:** Layer 1 platform descriptors, hardware/OS bindings (`Sys`, POSIX/Win32/Wayland/ROCm/XRT), MMIO/device-grant packages, Ariel scheduler, and PHG-based platform admission tests.
 - **Governing Spec Chapters (under `$SpecRoot`):** `spec/03-operation-placement.md` (Layer 1 platform bindings & `Sys`), `spec/09-representation.md` (platform predicates, memory regions, AccessLattice, concurrency, FFI/BAREWire), `spec/diagnostics-catalog.md`.

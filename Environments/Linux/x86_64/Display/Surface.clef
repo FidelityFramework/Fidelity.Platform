@@ -8,12 +8,12 @@
 module Platform.Display.Surface
 
 open Console
-open Fidelity.Wayland.Core
-open Fidelity.Wayland.Core.Api
-open Fidelity.Wayland.Bridge.Protocol
-open Fidelity.Wayland.Bridge.XdgShell
-open Fidelity.Wayland.Bridge.DmaBuf
-open Fidelity.Wayland.Bridge.Callbacks
+open Wayland.Core
+open Wayland.Core.Api
+open Wayland.Bridge.Protocol
+open Wayland.Bridge.XdgShell
+open Wayland.Bridge.DmaBuf
+open Wayland.Bridge.Callbacks
 
 // ═══════════════════════════════════════════════════════════
 // SURFACE CREATION

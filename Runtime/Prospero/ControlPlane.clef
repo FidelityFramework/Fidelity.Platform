@@ -1,8 +1,8 @@
-module Fidelity.Platform.Runtime.Prospero.ControlPlane
+module Platform.Runtime.Prospero.ControlPlane
 
 open Clef.Core.Actors
 open Clef.SI
-open Fidelity.Platform.Contracts.PlatformAsync
+open Platform.Contracts.PlatformAsync
 open BAREWire.ActorDescriptors
 
 // Prospero non-blocking supervision control plane

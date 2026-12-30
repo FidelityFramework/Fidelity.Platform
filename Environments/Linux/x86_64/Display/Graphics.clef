@@ -7,8 +7,8 @@
 module Platform.Display.Graphics
 
 open Console
-open Fidelity.GBM.Api
-open Fidelity.Libc.IO
+open GBM.Api
+open Libc.IO
 
 // ═══════════════════════════════════════════════════════════
 // CONSTANTS
@@ -27,7 +27,7 @@ let private gbmBoTransferWrite () : uint32 = uint32 2
 /// Open DRM render node and create GBM device.
 /// Returns GBM device handle on success, 0n on failure.
 let createDevice () : nativeint =
-    let drmFd = Fidelity.Libc.IO.openat -100 (Some (renderNodePath ()).Pointer) 2
+    let drmFd = Libc.IO.openat -100 (Some (renderNodePath ()).Pointer) 2
     if drmFd < 0 then
         Console.writeln "Platform.Display: Failed to open DRM render node"
         0n
@@ -94,13 +94,13 @@ type MappedBuffer = {
 /// spec describes: C out-parameter mechanics stay on this side of it.
 let mapBufferForWrite (bo: nativeint) (width: int) (height: int)
                       : option<MappedBuffer> =
-    match Fidelity.Libc.Memory.malloc (unativeint 4) with
+    match Libc.Memory.malloc (unativeint 4) with
     | None -> None
     | Some strideOut ->
 
-    match Fidelity.Libc.Memory.malloc (unativeint 8) with
+    match Libc.Memory.malloc (unativeint 8) with
     | None ->
-        Fidelity.Libc.Memory.free (Some strideOut) |> ignore
+        Libc.Memory.free (Some strideOut) |> ignore
         None
     | Some mapDataOut ->
 
@@ -113,8 +113,8 @@ let mapBufferForWrite (bo: nativeint) (width: int) (height: int)
             Some { Mapped = ptr
                    Stride = int (NativePtr.read (NativePtr.ofNativeInt<uint32> strideOut))
                    MapData = NativePtr.read (NativePtr.ofNativeInt<nativeint> mapDataOut) }
-    Fidelity.Libc.Memory.free (Some strideOut) |> ignore
-    Fidelity.Libc.Memory.free (Some mapDataOut) |> ignore
+    Libc.Memory.free (Some strideOut) |> ignore
+    Libc.Memory.free (Some mapDataOut) |> ignore
     result
 
 /// Unmap a previously mapped buffer.

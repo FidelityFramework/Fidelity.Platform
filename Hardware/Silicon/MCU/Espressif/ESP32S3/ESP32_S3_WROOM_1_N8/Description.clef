@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.Hardware.Silicon.MCU.Espressif.ESP32S3.ESP32_S3_WROOM_1_N8
+namespace Platform.Hardware.Silicon.MCU.Espressif.ESP32S3.ESP32_S3_WROOM_1_N8
 
 open BAREWire.Platform
 open BAREWire.Hardware

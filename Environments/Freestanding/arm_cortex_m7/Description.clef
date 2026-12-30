@@ -1,8 +1,8 @@
-namespace Fidelity.Platform.Environments.Freestanding.Arm_Cortex_M7
+namespace Platform.Environments.Freestanding.Arm_Cortex_M7
 
 open BAREWire.Platform
 
-module Core = Fidelity.Platform.Hardware.Silicon.CPU.Arm.CortexM7.Description
+module Core = Platform.Hardware.Silicon.CPU.Arm.CortexM7.Description
 
 /// Hard-float ABI for the STM32H74x/75x Cortex-M7 implementation represented
 /// by this core package. Not a promise that every Cortex-M7 has a DP FPU.

@@ -1,9 +1,9 @@
-module Fidelity.Platform.Runtime.Olivier.MailboxAndReply
+module Platform.Runtime.Olivier.MailboxAndReply
 
 open Clef.Core.Actors
 open Clef.SI
-open Fidelity.Platform.Contracts.PlatformAsync
-open Fidelity.Platform.Runtime.Prospero.ControlPlane
+open Platform.Contracts.PlatformAsync
+open Platform.Runtime.Prospero.ControlPlane
 
 // Olivier data plane: reserve/commit bounded envelope pool, the global epoch-keyed
 // replyTable, and the single-actor TeardownLedger

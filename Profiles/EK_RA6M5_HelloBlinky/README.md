@@ -2,7 +2,7 @@
 
 This is the selected, single-target platform package for
 [HelloBlinky](../../../MCU/Renesas/EK-RA6M5/HelloBlinky). Its manifest explicitly
-selects `Fidelity.Platform.Profiles.EK_RA6M5_HelloBlinky.Description.descriptor`.
+selects `Platform.Profiles.EK_RA6M5_HelloBlinky.Description.descriptor`.
 
 The profile depends on the [EK-RA6M5 product](../../Hardware/Products/Renesas/EK_RA6M5)
 and the [freestanding Cortex-M33 environment](../../Environments/Freestanding/arm_cortex_m33).

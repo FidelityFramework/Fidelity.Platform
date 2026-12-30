@@ -1,9 +1,9 @@
-# Executable pure-NTU Clef verification suite for Fidelity.Platform.ActorsRuntime (MA3-33).
+# Executable pure-NTU Clef verification suite for Platform.ActorsRuntime (MA3-33).
 # Compiles to a native zero-.NET executable exercising every Mega-Audit 3 runtime counterexample
 # and the ActorSystemRuntime end-to-end scenarios (ActorSystemRuntime.clef ships in ActorsRuntime).
 
 [package]
-name = "Fidelity.Platform.ActorsRuntime.Tests"
+name = "Platform.ActorsRuntime.Tests"
 version = "0.1.0"
 description = "Executable native unit tests for PlatformAsync, Prospero.ControlPlane, Olivier.MailboxAndReply, Ariel.Dispatch, Ariel.ReactorRuntime, and the Ariel.ActorSystemRuntime live carrier."
 

@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.Contracts.Admission
+namespace Platform.Contracts.Admission
 
 open BAREWire.Platform
 

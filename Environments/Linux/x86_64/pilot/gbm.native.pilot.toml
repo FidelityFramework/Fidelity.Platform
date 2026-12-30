@@ -50,6 +50,6 @@ gbm_bo_get_fd = [0]
 gbm_bo_destroy = [0]
 [[namespace]]
 description = "Typed live display boundary from installed headers"
-name = "Fidelity.GBM.Native"
+name = "GBM.Native"
 library = "gbm"
 functions = ["gbm_create_device", "gbm_device_destroy", "gbm_bo_create", "gbm_bo_map", "gbm_bo_unmap", "gbm_bo_get_stride", "gbm_bo_get_format", "gbm_bo_get_fd", "gbm_bo_destroy"]

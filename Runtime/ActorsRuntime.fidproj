@@ -7,7 +7,7 @@
 # Mechanized proofs: ClefSpec.Semantics.Prospero, ClefSpec.Semantics.Split32Seqlock
 
 [package]
-name = "Fidelity.Platform.ActorsRuntime"
+name = "Platform.ActorsRuntime"
 version = "0.1.0"
 description = "Prospero supervision step, Olivier reserve/commit envelope pool, epoch-keyed replyTable and TeardownLedger, Ariel profile dispatch legs, and the live ActorSystemRuntime carrier."
 

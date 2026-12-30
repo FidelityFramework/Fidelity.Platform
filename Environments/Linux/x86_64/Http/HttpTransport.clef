@@ -1,5 +1,5 @@
 ///{ Layer 0 non-blocking HTTP/1.1 + TLS transport over Linux x86_64 POSIX sockets and the
-     swappable TlsTransport seam (Fidelity.Platform #27, Option A2).
+     swappable TlsTransport seam (Platform #27, Option A2).
      - Sockets created with SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC (zero fcntl usage).
      - SIGPIPE masked via sigprocmask(SIG_BLOCK) before any write.
      - Note: hostname resolution via POSIX getaddrinfo(3) is synchronous (POSIX provides no
@@ -12,12 +12,12 @@
      - Integrates SSL_ERROR_WANT_READ / SSL_ERROR_WANT_WRITE directly into caller multi-fd poll(2)
        loops with zero threads and zero C-to-Clef callbacks.
 }///
-module Fidelity.Platform.Http.Linux.HttpTransport
+module Platform.Http.Linux.HttpTransport
 
-open Fidelity.Platform.Http.Types
-open Fidelity.Platform.Http.Codec
-open Fidelity.Platform.Http.PosixNet
-open Fidelity.Platform.Http.Linux.TlsTransport
+open Platform.Http.Types
+open Platform.Http.Codec
+open Platform.Http.PosixNet
+open Platform.Http.Linux.TlsTransport
 
 let literal HTTP_PHASE_CONNECTING = 0
 let literal HTTP_PHASE_TLS_HANDSHAKE = 1

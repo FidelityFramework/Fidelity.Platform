@@ -3,9 +3,9 @@
      Signature-sealed, gradeZero, zero FFI, zero exceptions, bounded output capacity (zip-bomb safe),
      exact IEEE CRC-32, ISIZE, and Adler-32 trailer verification.
 }///
-module Fidelity.Platform.Http.GzipInflate
+module Platform.Http.GzipInflate
 
-open Fidelity.Platform.Http.Types
+open Platform.Http.Types
 
 let literal GZ_WORD_MASK = 4294967295
 let literal GZ_MAX_BITS = 15

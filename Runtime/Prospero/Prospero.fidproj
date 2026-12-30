@@ -5,7 +5,7 @@
 # Mechanized proofs: ClefSpec.Semantics.Prospero, ClefSpec.Semantics.Split32Seqlock
 
 [package]
-name = "Fidelity.Platform.Prospero"
+name = "Platform.Prospero"
 version = "0.1.0"
 description = "Pure Prospero control-plane step, two-stage quiescence, restart intensity, and Split32Seqlock telemetry ring over the 3-op PlatformAsync boundary."
 

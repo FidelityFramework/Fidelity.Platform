@@ -1,9 +1,9 @@
 [library]
-module = "Fidelity.Platform.Http.PosixNet"
+module = "Platform.Http.PosixNet"
 name = "c"
 target = "x86_64-unknown-linux-gnu"
 # Minimal production non-variadic POSIX.1-2008 Linux x86_64 socket, poll, signal-mask, timer, and DNS overlay
-# for Option A2 HTTP/1.1 + TLS transport (Fidelity.Platform #27).
+# for Option A2 HTTP/1.1 + TLS transport (Platform #27).
 # Zero variadic functions (fcntl/open/ioctl excluded fail-closed per Farscape #68); sockets use SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC directly.
 # Test-only server/process symbols (bind/listen/accept/fork/pipe/waitpid/sigpending) live separately in tests/Http/test_posix.farscape.toml.
 defines = ["_POSIX_C_SOURCE=200809L"]

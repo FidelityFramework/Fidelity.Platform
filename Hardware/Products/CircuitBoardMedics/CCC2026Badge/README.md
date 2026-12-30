@@ -13,7 +13,7 @@ assignments.
 
 HelloESP compiled through Composer and CCS and ran on this badge on 2026-09-12,
 including its display, five LEDs, three buttons and 1 kHz interrupt. See the
-[hardware acceptance record](https://forge.spkez.dev/FidelityFramework/Fidelity.Platform/wiki/ESP32S3_BRINGUP#10-helloesp-runs-2026-09-12).
+[hardware acceptance record](https://forge.brdpt.dev/FidelityFramework/Platform/wiki/ESP32S3_BRINGUP#10-helloesp-runs-2026-09-12).
 That establishes the selected workload; unused peripheral declarations remain
 outside its acceptance.
 
@@ -58,8 +58,8 @@ The likely answer is therefore to build upstream LLVM 22.1.8 with
 `LLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Xtensa` and select the S3 by flags — which
 keeps the lowering path pure LLVM and version-matched to the installed MLIR.
 `esp-clang` still has its role: building LVGL's static archive, which is where
-[toolchain sovereignty](https://forge.spkez.dev/FidelityFramework/Farscape/wiki/Roadmap-05-toolchain-sovereignty-and-native-assets)
-confines clang anyway. See [the bring-up plan](https://forge.spkez.dev/FidelityFramework/Fidelity.Platform/wiki/ESP32S3_BRINGUP) §1.
+[toolchain sovereignty](https://forge.brdpt.dev/FidelityFramework/Farscape/wiki/Roadmap-05-toolchain-sovereignty-and-native-assets)
+confines clang anyway. See [the bring-up plan](https://forge.brdpt.dev/FidelityFramework/Platform/wiki/ESP32S3_BRINGUP) §1.
 
 ## Why the wiring is declared without a netlist
 

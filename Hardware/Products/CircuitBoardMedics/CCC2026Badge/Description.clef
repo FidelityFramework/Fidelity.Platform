@@ -1,6 +1,6 @@
-namespace Fidelity.Platform.Hardware.Products.CircuitBoardMedics.CCC2026Badge
+namespace Platform.Hardware.Products.CircuitBoardMedics.CCC2026Badge
 
-module Part = Fidelity.Platform.Hardware.Silicon.MCU.Espressif.ESP32S3.ESP32_S3_WROOM_1_N8.Description
+module Part = Platform.Hardware.Silicon.MCU.Espressif.ESP32S3.ESP32_S3_WROOM_1_N8.Description
 
 /// Carolina Code Conference 2026 badge, designed by Circuit Board Medics.
 /// Signal assignments only: see docs/BADGE_HARDWARE.md for the evidence and its

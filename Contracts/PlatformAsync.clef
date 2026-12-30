@@ -1,4 +1,4 @@
-module Fidelity.Platform.Contracts.PlatformAsync
+module Platform.Contracts.PlatformAsync
 
 open Clef.Core.Actors
 // The 3-op PlatformAsync quiescence boundary

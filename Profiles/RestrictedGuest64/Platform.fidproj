@@ -1,0 +1,23 @@
+[package]
+name = "Platform.Profiles.RestrictedGuest64"
+version = "0.1.0"
+description = "Synthetic 64-bit guest device-access profile for compiler validation"
+
+[compilation]
+target = "cpu"
+
+[platform]
+runtime_model = "bare"
+os = "none"
+arch = "x86_64"
+description = "Platform.Profiles.RestrictedGuest64.Description.descriptor"
+
+[dependencies]
+contracts = { path = "../../Contracts/Platform.Contracts.fidproj" }
+environment = { path = "../../Environments/Freestanding/x86_64/Platform.fidproj" }
+machine = { path = "../../Hardware/VirtualMachines/Synthetic/RestrictedGuest64/Platform.fidproj" }
+
+[build]
+sources = ["Description.clef"]
+output = "restricted-guest64"
+output_kind = "library"

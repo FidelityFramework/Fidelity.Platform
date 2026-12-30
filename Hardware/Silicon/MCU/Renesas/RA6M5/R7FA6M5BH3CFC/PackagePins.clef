@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.Hardware.Silicon.MCU.Renesas.RA6M5.R7FA6M5BH3CFC
+namespace Platform.Hardware.Silicon.MCU.Renesas.RA6M5.R7FA6M5BH3CFC
 
 /// Physical LQFP176 pin capabilities, transcribed from DS-1.50 Table 1.16.
 /// These are alternatives, not simultaneous assignments or PSEL register values.

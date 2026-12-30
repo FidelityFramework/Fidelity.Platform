@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.Hardware.Silicon.MCU.ST.STM32H7.STM32H747XIH6
+namespace Platform.Hardware.Silicon.MCU.ST.STM32H7.STM32H747XIH6
 
 open BAREWire.Platform
 open BAREWire.Hardware

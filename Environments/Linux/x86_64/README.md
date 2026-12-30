@@ -6,14 +6,14 @@ declared service surfaces and software numeric choices. It references shared
 Pointer width remains an ABI declaration here; it does not determine an MMIO
 transaction width.
 
-The [environment metadata package](Fidelity.Platform.Environment.fidproj)
+The [environment metadata package](Platform.Environment.fidproj)
 owns Console and Environment sources once. Console's line capacity remains an
-explicit library API constraint. The [binding package](Fidelity.Platform.fidproj)
+explicit library API constraint. The [binding package](Platform.fidproj)
 adds runtime helpers and APIs without selecting an application memory budget.
 
 Applications select the [default Linux profile](../../../Profiles/Linux_x86_64_Default/README.md)
 or another implemented profile. The
-[compiler surface](Fidelity.Platform.CompilerSurface.fidproj) is a lightweight
+[compiler surface](Platform.CompilerSurface.fidproj) is a lightweight
 selector of the same default profile description, with its metadata dependencies
 and Console but without the rest of the binding tree.
 

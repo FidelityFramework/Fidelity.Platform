@@ -1,8 +1,8 @@
 [library]
-module = "Fidelity.Platform.Sync.PosixMutexRaw"
+module = "Platform.Sync.PosixMutexRaw"
 name = "c"
 target = "x86_64-unknown-linux-gnu"
-# Pure-libc non-variadic Linux x86_64 errorcheck pthread mutex overlay for Zone-B host serialization (Fidelity.Storage#34 Item 1).
+# Pure-libc non-variadic Linux x86_64 errorcheck pthread mutex overlay for Zone-B host serialization (Storage#34 Item 1).
 # glibc 2.34+ exposes pthread_mutex_* directly in libc.so.6 with zero [link] libraries.
 defines = ["_POSIX_C_SOURCE=200809L"]
 headers = [

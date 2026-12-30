@@ -1,11 +1,11 @@
-///{ Native loopback TCP server/client verification suite for Fidelity.Platform.Net.Linux.
+///{ Native loopback TCP server/client verification suite for Platform.Net.Linux.
      Tests SIGPIPE masking, ephemeral bind/listen/getsockname, non-blocking accept EAGAIN,
      connect/poll/accept/send/recv round-trip, empty-recv EAGAIN, SO_LINGER RST survival,
      and explicit EINVAL refusal for unsupported reusePort under POSIX.1-2008.
 }///
-module Fidelity.Platform.Net.Linux.Tests
+module Platform.Net.Linux.Tests
 
-open Fidelity.Platform.Net.Linux.PosixTcpServer
+open Platform.Net.Linux.PosixTcpServer
 
 let checkTest (st: int array) (cond: bool) (label: string) : unit =
     if st.Length >= 2 then

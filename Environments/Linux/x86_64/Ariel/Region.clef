@@ -1,9 +1,9 @@
 /// One process-wide synchronous region over persistent pthread carriers.
 /// State and borrowed work are ordinary typed Clef values. POSIX objects remain
 /// opaque CHandles, passed only across their declared foreign boundaries.
-module Fidelity.Ariel.Region
+module Ariel.Region
 
-open Fidelity.Pthread.Types
+open Pthread.Types
 open BAREWire.Descriptors
 
 let literal Busy = 16
@@ -17,7 +17,7 @@ type private Storage = {
     Context: CHandle<unit>
 }
 
-let private maximumCarriers = Fidelity.Platform.Linux_x86_64.ArielCapabilities.carrier_budget
+let private maximumCarriers = Platform.Linux_x86_64.ArielCapabilities.carrier_budget
 let mutable private storage: Storage option = None
 let mutable private started: bool = false
 let mutable private stopping: bool = false
@@ -40,16 +40,16 @@ let mutable private publishedWork: int -> int -> int = emptyWork
 let mutable private publishedRetirement: unit -> unit = emptyRetirement
 
 let private requireSync (status: int) : unit =
-    if status <> 0 then Fidelity.Pthread.Storage.exitProcess 126 else ()
+    if status <> 0 then Pthread.Storage.exitProcess 126 else ()
 
 let private lock (state: Storage) : unit =
-    requireSync (Fidelity.Pthread.Mutex.pthread_mutex_lock state.Mutex)
+    requireSync (Pthread.Mutex.pthread_mutex_lock state.Mutex)
 let private unlock (state: Storage) : unit =
-    requireSync (Fidelity.Pthread.Mutex.pthread_mutex_unlock state.Mutex)
+    requireSync (Pthread.Mutex.pthread_mutex_unlock state.Mutex)
 let private notifyDone (state: Storage) : unit =
-    requireSync (Fidelity.Pthread.Cond.pthread_cond_broadcast state.Done)
+    requireSync (Pthread.Cond.pthread_cond_broadcast state.Done)
 let private notifyWork (state: Storage) : unit =
-    requireSync (Fidelity.Pthread.Cond.pthread_cond_broadcast state.Wake)
+    requireSync (Pthread.Cond.pthread_cond_broadcast state.Wake)
 
 /// Publication, claims and acknowledgments use the same mutex. The local work
 /// closure remains borrowed until its retirement callback and release complete.
@@ -89,7 +89,7 @@ let private participate (state: Storage) : unit =
 let private workerEntry (context: CHandle<unit>) : CHandle<unit> =
     match storage with
     | None ->
-        Fidelity.Pthread.Storage.exitProcess 126
+        Pthread.Storage.exitProcess 126
         context
     | Some state ->
         let mutable seen: int = 0
@@ -101,7 +101,7 @@ let private workerEntry (context: CHandle<unit>) : CHandle<unit> =
         while running do
             lock state
             while not stopping && generation = seen do
-                requireSync (Fidelity.Pthread.Cond.pthread_cond_wait state.Wake state.Mutex)
+                requireSync (Pthread.Cond.pthread_cond_wait state.Wake state.Mutex)
             if stopping then
                 unlock state
                 running <- false
@@ -112,66 +112,66 @@ let private workerEntry (context: CHandle<unit>) : CHandle<unit> =
         context
 
 let private freeObjects (state: Storage) : unit =
-    Fidelity.Pthread.Storage.freeContext state.Context
-    Fidelity.Pthread.Storage.freeCond state.Done
-    Fidelity.Pthread.Storage.freeCond state.Wake
-    Fidelity.Pthread.Storage.freeMutex state.Mutex
+    Pthread.Storage.freeContext state.Context
+    Pthread.Storage.freeCond state.Done
+    Pthread.Storage.freeCond state.Wake
+    Pthread.Storage.freeMutex state.Mutex
 
 let private allocateObjects () : Result<Storage, int> =
-    let budget = Fidelity.Platform.Linux_x86_64.ArielCapabilities.synchronization_storage_budget
+    let budget = Platform.Linux_x86_64.ArielCapabilities.synchronization_storage_budget
     if pthread_mutex_t.Size <= 0 || pthread_mutex_t.Size > budget
        || pthread_cond_t.Size <= 0 || pthread_cond_t.Size > budget then Error Invalid
     else
-        match Fidelity.Pthread.Storage.mallocMutex pthread_mutex_t.Size with
+        match Pthread.Storage.mallocMutex pthread_mutex_t.Size with
         | None -> Error 12
         | Some mutex ->
-            match Fidelity.Pthread.Storage.mallocCond pthread_cond_t.Size with
+            match Pthread.Storage.mallocCond pthread_cond_t.Size with
             | None ->
-                Fidelity.Pthread.Storage.freeMutex mutex
+                Pthread.Storage.freeMutex mutex
                 Error 12
             | Some wake ->
-                match Fidelity.Pthread.Storage.mallocCond pthread_cond_t.Size with
+                match Pthread.Storage.mallocCond pthread_cond_t.Size with
                 | None ->
-                    Fidelity.Pthread.Storage.freeCond wake
-                    Fidelity.Pthread.Storage.freeMutex mutex
+                    Pthread.Storage.freeCond wake
+                    Pthread.Storage.freeMutex mutex
                     Error 12
                 | Some doneCondition ->
-                    match Fidelity.Pthread.Storage.mallocContext 1 with
+                    match Pthread.Storage.mallocContext 1 with
                     | None ->
-                        Fidelity.Pthread.Storage.freeCond doneCondition
-                        Fidelity.Pthread.Storage.freeCond wake
-                        Fidelity.Pthread.Storage.freeMutex mutex
+                        Pthread.Storage.freeCond doneCondition
+                        Pthread.Storage.freeCond wake
+                        Pthread.Storage.freeMutex mutex
                         Error 12
                     | Some context ->
                         Ok { Mutex = mutex; Wake = wake; Done = doneCondition; Context = context }
 
 let private initializeObjects (state: Storage) : int =
-    let mutexStatus = Fidelity.Pthread.Mutex.pthread_mutex_init state.Mutex None
+    let mutexStatus = Pthread.Mutex.pthread_mutex_init state.Mutex None
     if mutexStatus <> 0 then mutexStatus
     else
-        let wakeStatus = Fidelity.Pthread.Cond.pthread_cond_init state.Wake None
+        let wakeStatus = Pthread.Cond.pthread_cond_init state.Wake None
         if wakeStatus <> 0 then
-            requireSync (Fidelity.Pthread.Mutex.pthread_mutex_destroy state.Mutex)
+            requireSync (Pthread.Mutex.pthread_mutex_destroy state.Mutex)
             wakeStatus
         else
-            let doneStatus = Fidelity.Pthread.Cond.pthread_cond_init state.Done None
+            let doneStatus = Pthread.Cond.pthread_cond_init state.Done None
             if doneStatus <> 0 then
-                requireSync (Fidelity.Pthread.Cond.pthread_cond_destroy state.Wake)
-                requireSync (Fidelity.Pthread.Mutex.pthread_mutex_destroy state.Mutex)
+                requireSync (Pthread.Cond.pthread_cond_destroy state.Wake)
+                requireSync (Pthread.Mutex.pthread_mutex_destroy state.Mutex)
             else ()
             doneStatus
 
 let private destroyObjects (state: Storage) : unit =
-    requireSync (Fidelity.Pthread.Cond.pthread_cond_destroy state.Done)
-    requireSync (Fidelity.Pthread.Cond.pthread_cond_destroy state.Wake)
-    requireSync (Fidelity.Pthread.Mutex.pthread_mutex_destroy state.Mutex)
+    requireSync (Pthread.Cond.pthread_cond_destroy state.Done)
+    requireSync (Pthread.Cond.pthread_cond_destroy state.Wake)
+    requireSync (Pthread.Mutex.pthread_mutex_destroy state.Mutex)
     freeObjects state
 
 let private joinCreated () : int =
     let mutable result: int = 0
     let mutable index: int = 0
     while index < created do
-        let status = Fidelity.Pthread.Thread.pthread_join (Array.get handles index) None
+        let status = Pthread.Thread.pthread_join (Array.get handles index) None
         if status <> 0 && result = 0 then result <- status else ()
         index <- index + 1
     result
@@ -201,7 +201,7 @@ let startWithLimit (carrierCount: int) (failAfter: int) : int =
                 while created < carrierCount - 1 && createError = 0 do
                     let status =
                         if failAfter >= 0 && created = failAfter then 11
-                        else Fidelity.Pthread.Thread.pthread_create handleOut None entry state.Context
+                        else Pthread.Thread.pthread_create handleOut None entry state.Context
                     if status <> 0 then createError <- status
                     else
                         Array.set handles created (Array.get handleOut 0)
@@ -218,7 +218,7 @@ let startWithLimit (carrierCount: int) (failAfter: int) : int =
                 else
                     lock state
                     while ready <> created do
-                        requireSync (Fidelity.Pthread.Cond.pthread_cond_wait state.Done state.Mutex)
+                        requireSync (Pthread.Cond.pthread_cond_wait state.Done state.Mutex)
                     started <- true
                     unlock state
                     0
@@ -229,17 +229,17 @@ let start (carrierCount: int) : int = startWithLimit carrierCount -1
 /// opaque; libc owns both mask population and population counting. Failure of
 /// this bounded query selects the caller alone.
 let allowedCarrierCount () : int =
-    let budget = Fidelity.Platform.Linux_x86_64.ArielCapabilities.synchronization_storage_budget
+    let budget = Platform.Linux_x86_64.ArielCapabilities.synchronization_storage_budget
     if cpu_set_t.Size <= 0 || cpu_set_t.Size > budget then 1
     else
-        match Fidelity.Pthread.Storage.mallocAffinity cpu_set_t.Size with
+        match Pthread.Storage.mallocAffinity cpu_set_t.Size with
         | None -> 1
         | Some mask ->
-            let status = Fidelity.Pthread.Affinity.sched_getaffinity 0 cpu_set_t.Size mask
+            let status = Pthread.Affinity.sched_getaffinity 0 cpu_set_t.Size mask
             let available =
-                if status = 0 then Fidelity.Pthread.Affinity.cpuCount cpu_set_t.Size mask
+                if status = 0 then Pthread.Affinity.cpuCount cpu_set_t.Size mask
                 else 1
-            Fidelity.Pthread.Storage.freeAffinity mask
+            Pthread.Storage.freeAffinity mask
             if available < 1 then 1
             elif available > maximumCarriers then maximumCarriers
             else available
@@ -281,7 +281,7 @@ let runWithRetirement (count: int) (chunkSize: int) (work: int -> int -> int)
                 participate state
                 lock state
                 while outstanding <> 0 do
-                    requireSync (Fidelity.Pthread.Cond.pthread_cond_wait state.Done state.Mutex)
+                    requireSync (Pthread.Cond.pthread_cond_wait state.Done state.Mutex)
                 let result = failure
                 publishedWork <- emptyWork
                 publishedRetirement <- emptyRetirement
@@ -296,13 +296,13 @@ let run (count: int) (chunkSize: int) (work: int -> int -> int) : int =
 // the mutex, followed by clearing both published callbacks before return.
 // Native lifecycle gates cover delayed retirement, including failure/zero work.
 let runScopedCallback: Expr<BAREWire.Descriptors.ScopedCallbackDescriptor> = <@ {
-    Binding = "Fidelity.Ariel.Region.run"; Parameter = "work"
+    Binding = "Ariel.Region.run"; Parameter = "work"
 } @>
 let runWithRetirementWorkScoped: Expr<BAREWire.Descriptors.ScopedCallbackDescriptor> = <@ {
-    Binding = "Fidelity.Ariel.Region.runWithRetirement"; Parameter = "work"
+    Binding = "Ariel.Region.runWithRetirement"; Parameter = "work"
 } @>
 let runWithRetirementRetirementScoped: Expr<BAREWire.Descriptors.ScopedCallbackDescriptor> = <@ {
-    Binding = "Fidelity.Ariel.Region.runWithRetirement"; Parameter = "retire"
+    Binding = "Ariel.Region.runWithRetirement"; Parameter = "retire"
 } @>
 
 /// Requires exclusive handle lifetime ownership. Failed join is terminal: do

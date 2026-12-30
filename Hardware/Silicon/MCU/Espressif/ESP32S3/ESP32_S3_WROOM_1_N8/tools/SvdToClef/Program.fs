@@ -1,8 +1,8 @@
-module Fidelity.Platform.Tools.SvdToClef.Program
+module Platform.Tools.SvdToClef.Program
 
 open System
 open System.IO
-open Fidelity.Platform.Tools.SvdToClef.Generator
+open Platform.Tools.SvdToClef.Generator
 
 type private CliOptions = {
     SvdPath: string

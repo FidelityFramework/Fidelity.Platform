@@ -1,9 +1,9 @@
 /// Default Linux selection preserving the previously accepted application budgets.
-module Fidelity.Platform.Linux_x86_64.Description
+module Platform.Linux_x86_64.Description
 
 open BAREWire.Platform
-open Fidelity.Platform.Environments.Linux.X86_64
-open Fidelity.Platform.Profiles.Linux_x86_64_Default.CompatibilityBudgets
+open Platform.Environments.Linux.X86_64
+open Platform.Profiles.Linux_x86_64_Default.CompatibilityBudgets
 
 /// Explicit process-link assumption for the selected hosted libc executable.
 /// Naming a libc runtime alone does not select this contract. Foreign code is
@@ -12,7 +12,7 @@ open Fidelity.Platform.Profiles.Linux_x86_64_Default.CompatibilityBudgets
 let libcProcessLink: ProcessLinkContract = {
     Identity = "fidelity-linux-amd64-libc-process-link"
     Version = "1"
-    Source = "Fidelity.Platform.Linux_x86_64.Description.libcProcessLink"
+    Source = "Platform.Linux_x86_64.Description.libcProcessLink"
     Library = "c"
     Runtime = "libc"
     Os = "linux"
@@ -27,7 +27,7 @@ let libcProcessLink: ProcessLinkContract = {
 let sqliteProcessLink: ProcessLinkContract = {
     Identity = "fidelity-linux-amd64-sqlite-process-link"
     Version = "1"
-    Source = "Fidelity.Platform.Linux_x86_64.Description.sqliteProcessLink"
+    Source = "Platform.Linux_x86_64.Description.sqliteProcessLink"
     Library = "sqlite3"
     Runtime = "libc"
     Os = "linux"

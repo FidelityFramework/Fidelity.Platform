@@ -38,19 +38,19 @@ name = "mallocMutex"
 symbol = "malloc"
 ownership = "caller_owns"
 return_handle = "pthread_mutex_t"
-resource = { kind = "owned_nullable_return", release_binding = "Fidelity.Pthread.Storage.freeMutex", release_parameter = 0, hypothesis = { identity = "glibc", version = "2.34", source = "stdlib.h malloc/free heap storage lifecycle" } }
+resource = { kind = "owned_nullable_return", release_binding = "Pthread.Storage.freeMutex", release_parameter = 0, hypothesis = { identity = "glibc", version = "2.34", source = "stdlib.h malloc/free heap storage lifecycle" } }
 [[options.bindings]]
 name = "mallocCond"
 symbol = "malloc"
 ownership = "caller_owns"
 return_handle = "pthread_cond_t"
-resource = { kind = "owned_nullable_return", release_binding = "Fidelity.Pthread.Storage.freeCond", release_parameter = 0, hypothesis = { identity = "glibc", version = "2.34", source = "stdlib.h malloc/free heap storage lifecycle" } }
+resource = { kind = "owned_nullable_return", release_binding = "Pthread.Storage.freeCond", release_parameter = 0, hypothesis = { identity = "glibc", version = "2.34", source = "stdlib.h malloc/free heap storage lifecycle" } }
 [[options.bindings]]
 name = "mallocContext"
 symbol = "malloc"
 ownership = "caller_owns"
 return_handle = "unit"
-resource = { kind = "owned_nullable_return", release_binding = "Fidelity.Pthread.Storage.freeContext", release_parameter = 0, hypothesis = { identity = "glibc", version = "2.34", source = "stdlib.h malloc/free heap storage lifecycle" } }
+resource = { kind = "owned_nullable_return", release_binding = "Pthread.Storage.freeContext", release_parameter = 0, hypothesis = { identity = "glibc", version = "2.34", source = "stdlib.h malloc/free heap storage lifecycle" } }
 [[options.bindings]]
 name = "freeMutex"
 symbol = "free"
@@ -80,7 +80,7 @@ name = "mallocAffinity"
 symbol = "malloc"
 return_handle = "cpu_set_t"
 ownership = "caller_owns"
-resource = { kind = "owned_nullable_return", release_binding = "Fidelity.Pthread.Storage.freeAffinity", release_parameter = 0, hypothesis = { identity = "glibc", version = "2.34", source = "stdlib.h malloc/free heap storage lifecycle" } }
+resource = { kind = "owned_nullable_return", release_binding = "Pthread.Storage.freeAffinity", release_parameter = 0, hypothesis = { identity = "glibc", version = "2.34", source = "stdlib.h malloc/free heap storage lifecycle" } }
 [[options.bindings]]
 name = "freeAffinity"
 symbol = "free"
@@ -107,31 +107,31 @@ freeCond = [0]
 freeContext = [0]
 
 [[namespace]]
-name = "Fidelity.Pthread.Thread"
+name = "Pthread.Thread"
 description = "Bounded thread creation and joining"
 library = "c"
 functions = ["pthread_create", "pthread_join", "pthread_self", "pthread_equal"]
 
 [[namespace]]
-name = "Fidelity.Pthread.Mutex"
+name = "Pthread.Mutex"
 description = "Opaque mutex operations"
 library = "c"
 functions = ["pthread_mutex_init", "pthread_mutex_destroy", "pthread_mutex_lock", "pthread_mutex_trylock", "pthread_mutex_unlock"]
 
 [[namespace]]
-name = "Fidelity.Pthread.Cond"
+name = "Pthread.Cond"
 description = "Opaque condition variable operations"
 library = "c"
 functions = ["pthread_cond_init", "pthread_cond_destroy", "pthread_cond_wait", "pthread_cond_signal", "pthread_cond_broadcast"]
 
 [[namespace]]
-name = "Fidelity.Pthread.Storage"
+name = "Pthread.Storage"
 description = "Typed opaque allocation and native lifecycle support"
 library = "c"
 functions = ["mallocMutex", "mallocCond", "mallocContext", "freeMutex", "freeCond", "freeContext", "mallocAffinity", "freeAffinity", "exitProcess", "usleep"]
 
 [[namespace]]
-name = "Fidelity.Pthread.Affinity"
+name = "Pthread.Affinity"
 description = "Allowed CPU count through an opaque measured cpu_set_t"
 library = "c"
 functions = ["sched_getaffinity", "cpuCount"]

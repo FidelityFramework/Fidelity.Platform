@@ -1,8 +1,8 @@
-namespace Fidelity.Platform.Hardware.Products.ST.STM32H747I_DISCO
+namespace Platform.Hardware.Products.ST.STM32H747I_DISCO
 
 open BAREWire.Platform
 
-module Part = Fidelity.Platform.Hardware.Silicon.MCU.ST.STM32H7.STM32H747XIH6.Description
+module Part = Platform.Hardware.Silicon.MCU.ST.STM32H7.STM32H747XIH6.Description
 
 /// GPIO wiring from pinned BSP and UM2411 Rev7 §§6.11-6.12.
 /// docs/SOURCE_AUDIT.md records BOM applicability and remaining board observations.

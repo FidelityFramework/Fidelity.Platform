@@ -1,0 +1,29 @@
+[package]
+name = "SQLite"
+version = "0.1.0"
+description = "Generated bindings for sqlite3."
+
+[compilation]
+target = "cpu"
+
+[build]
+output_kind = "library"
+sources = [
+    "Bindings/SQLite/Types.clef",
+    "Bindings/SQLite/Library/Library.clef",
+    "Bindings/SQLite/Connection/Connection.clef",
+    "Bindings/SQLite/Statement/Statement.clef",
+    "Bindings/SQLite/Function/Function.clef",
+]
+
+[link]
+libraries = ["sqlite3"]
+
+[platform]
+description = "Platform.Linux_x86_64.Description.description"
+runtime_model = "libc"
+os = "linux"
+arch = "x86_64"
+
+[dependencies]
+"Platform" = { path = "../../../Profiles/Linux_x86_64_Default/Platform.fidproj" }

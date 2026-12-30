@@ -1,11 +1,11 @@
 ///{ Substrate-neutral durable storage and MBS §9.10 target freshness/rollback contract.
      Governing references:
        - clef-lang-spec/spec/modular-blob-storage.md §7, §9.9, §9.10
-       - Fidelity.Cryptography #59 & Key-Custody-Entropy-and-Sealing wiki
+       - Cryptography #59 & Key-Custody-Entropy-and-Sealing wiki
      Pure-NTU Clef Zone A: zero platform/OS bindings, zero exceptions, zero fallbacks.
      Authentication alone SHALL NOT be represented as rollback resistance (§9.10).
 }///
-module Fidelity.Platform.Contracts.DurableStorage
+module Platform.Contracts.DurableStorage
 
 type DurableStorageError =
     | StorageInvalidArgument

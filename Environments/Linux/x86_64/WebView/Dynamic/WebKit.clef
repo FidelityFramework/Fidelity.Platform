@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.WebView.Dynamic
+namespace Platform.WebView.Dynamic
 
 /// WebKitGTK platform conduits for Linux.
 ///

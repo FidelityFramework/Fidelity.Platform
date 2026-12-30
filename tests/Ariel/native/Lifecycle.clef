@@ -1,9 +1,9 @@
 module ArielTypedLifecycle
 
-open Fidelity.Ariel.Region
+open Ariel.Region
 
 let private synchronize (status: int) : unit =
-    if status <> 0 then Fidelity.Pthread.Storage.exitProcess 89 else ()
+    if status <> 0 then Pthread.Storage.exitProcess 89 else ()
 
 let private exact (output: int array) (count: int) : bool =
     let mutable index: int = 0
@@ -24,7 +24,7 @@ let private exercise (carriers: int) : int =
     if startup <> 0 then startup
     else
         let output: int array = Array.zeroCreate 258
-        if start carriers <> Busy then Fidelity.Pthread.Storage.exitProcess 88 else ()
+        if start carriers <> Busy then Pthread.Storage.exitProcess 88 else ()
         let work: int -> int -> int = fun lo hi ->
             let mutable index = lo
             while index < hi do
@@ -41,7 +41,7 @@ let private exercise (carriers: int) : int =
             if result <> 0 || not (exact output count) then failure <- 92 else ()
             if count < 258 && Array.get output count <> 0 then failure <- 93 else ()
             iteration <- iteration + 1
-        if failure <> 0 then Fidelity.Pthread.Storage.exitProcess failure else ()
+        if failure <> 0 then Pthread.Storage.exitProcess failure else ()
         if run -1 1 work <> Invalid then failure <- 94 else ()
         if run 1 0 work <> Invalid then failure <- 95 else ()
         clear output
@@ -59,30 +59,30 @@ let private exercise (carriers: int) : int =
 
         // All output is complete at publication for zero work. Workers hold the
         // captured array/guard until after their delayed retirement bookkeeping.
-        match Fidelity.Pthread.Storage.mallocMutex Fidelity.Pthread.Types.pthread_mutex_t.Size with
+        match Pthread.Storage.mallocMutex Pthread.Types.pthread_mutex_t.Size with
         | None -> failure <- 12
         | Some guard ->
-            let initialized = Fidelity.Pthread.Mutex.pthread_mutex_init guard None
+            let initialized = Pthread.Mutex.pthread_mutex_init guard None
             if initialized <> 0 then
-                Fidelity.Pthread.Storage.freeMutex guard
+                Pthread.Storage.freeMutex guard
                 failure <- initialized
             else
                 let retired: int array = Array.zeroCreate 1
-                let caller = Fidelity.Pthread.Thread.pthread_self ()
+                let caller = Pthread.Thread.pthread_self ()
                 let retirement: unit -> unit = fun () ->
-                    let current = Fidelity.Pthread.Thread.pthread_self ()
-                    if Fidelity.Pthread.Thread.pthread_equal caller current = 0 then
-                        synchronize (Fidelity.Pthread.Storage.usleep 30000)
+                    let current = Pthread.Thread.pthread_self ()
+                    if Pthread.Thread.pthread_equal caller current = 0 then
+                        synchronize (Pthread.Storage.usleep 30000)
                     else ()
-                    synchronize (Fidelity.Pthread.Mutex.pthread_mutex_lock guard)
+                    synchronize (Pthread.Mutex.pthread_mutex_lock guard)
                     Array.set retired 0 (Array.get retired 0 + 1)
-                    synchronize (Fidelity.Pthread.Mutex.pthread_mutex_unlock guard)
+                    synchronize (Pthread.Mutex.pthread_mutex_unlock guard)
                 let status = runWithRetirement 0 7 work retirement
                 if status <> 0 || Array.get retired 0 <> carriers then failure <- 101 else ()
                 let failed = runWithRetirement 257 7 failWork retirement
                 if failed <> 77 || Array.get retired 0 <> 2 * carriers then failure <- 107 else ()
-                synchronize (Fidelity.Pthread.Mutex.pthread_mutex_destroy guard)
-                Fidelity.Pthread.Storage.freeMutex guard
+                synchronize (Pthread.Mutex.pthread_mutex_destroy guard)
+                Pthread.Storage.freeMutex guard
         let shutdown = stop ()
         if shutdown <> 0 then failure <- shutdown else ()
         if stop () <> Stopped then failure <- 105 else ()

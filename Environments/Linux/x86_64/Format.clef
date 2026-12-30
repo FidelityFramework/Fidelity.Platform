@@ -1,4 +1,4 @@
-/// Format operations for Fidelity.Platform
+/// Format operations for Platform
 /// Numeric-to-string conversion using integer character codes and String.fromBytes.
 /// Character ranges determine storage through the selected platform declaration.
 module Format

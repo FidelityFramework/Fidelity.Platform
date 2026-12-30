@@ -1,6 +1,6 @@
-/// Fidelity.Wayland.Bridge.ProtocolInterfaces — Runtime wl_interface construction
+/// Wayland.Bridge.ProtocolInterfaces — Runtime wl_interface construction
 /// Extension protocols constructed in Clef memory (no static linking).
-module Fidelity.Wayland.Bridge.ProtocolInterfaces
+module Wayland.Bridge.ProtocolInterfaces
 
 /// Write a wl_message: name at +0, signature at +8, types=NULL at +16
 let private writeMsg (base_: nativeint) (idx: nativeint) (name: nativeptr<byte>) (sig_: nativeptr<byte>) : unit =
@@ -14,19 +14,19 @@ let private writeMsg (base_: nativeint) (idx: nativeint) (name: nativeptr<byte>)
 
 let private allocMessages (count: int) : nativeint =
     let size = unativeint count * unativeint 24
-    match Fidelity.Libc.Memory.malloc size with
+    match Libc.Memory.malloc size with
     | None -> 0n
     | Some ptr ->
-    let _ = Fidelity.Libc.Memory.memset (Some ptr) 0 size
+    let _ = Libc.Memory.memset (Some ptr) 0 size
     ptr
 
 let private buildInterface (name: nativeptr<byte>) (version: int32)
                             (methodCount: int32) (methods: nativeint)
                             (eventCount: int32) (events: nativeint) : nativeint =
-    match Fidelity.Libc.Memory.malloc (unativeint 40) with
+    match Libc.Memory.malloc (unativeint 40) with
     | None -> 0n
     | Some ptr ->
-    let _ = Fidelity.Libc.Memory.memset (Some ptr) 0 (unativeint 40)
+    let _ = Libc.Memory.memset (Some ptr) 0 (unativeint 40)
     let nameSlot = NativePtr.ofNativeInt<nativeptr<byte>> ptr
     NativePtr.set nameSlot 0 name
     let intSlot = NativePtr.ofNativeInt<int32> ptr

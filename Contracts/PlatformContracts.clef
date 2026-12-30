@@ -1,4 +1,4 @@
-namespace Fidelity.Platform.Contracts
+namespace Platform.Contracts
 
 // NOTE:
 // Composer currently imports these contracts through a restricted type-layout path.

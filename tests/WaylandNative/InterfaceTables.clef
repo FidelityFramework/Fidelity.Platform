@@ -1,6 +1,6 @@
 module InterfaceTables
 
-open Fidelity.Wayland.Bridge.ProtocolInterfaces
+open Wayland.Bridge.ProtocolInterfaces
 
 let private exists (value: option<CHandle<unit>>) : bool =
     match value with

@@ -1,7 +1,7 @@
 module ResvgIdentity
 
-open Fidelity.Image.Resvg.Native
-open Fidelity.Image.Resvg.Native.Types
+open Image.Resvg.Native
+open Image.Resvg.Native.Types
 
 [<EntryPoint>]
 let main (_args: string array) : int =

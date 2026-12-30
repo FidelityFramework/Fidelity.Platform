@@ -1,5 +1,5 @@
 /// Product resources and wiring; no selected report schema or buffer budget.
-module Fidelity.Platform.Hardware.Products.Digilent.ArtyA7_100T.Inventory
+module Platform.Hardware.Products.Digilent.ArtyA7_100T.Inventory
 
 open BAREWire.Platform
 

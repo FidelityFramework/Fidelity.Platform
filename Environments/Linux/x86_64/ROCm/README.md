@@ -1,7 +1,7 @@
 # Linux ROCm integration
 
-[Fidelity.ROCm.fidproj](Fidelity.ROCm.fidproj) and its
-[bridge](Fidelity.ROCm.Bridge.fidproj) own the generated `amdhip64` CPU-hosted
+[ROCm.fidproj](ROCm.fidproj) and its
+[bridge](ROCm.Bridge.fidproj) own the generated `amdhip64` CPU-hosted
 bindings. These sources previously sat beside the Strix Halo GPU scaffold.
 They are not specific to that silicon inventory, and the GPU manifest no
 longer includes them as accelerator source files.
@@ -12,5 +12,5 @@ kernel backend, device allocation policy or shared-memory composition.
 
 [MemoryContract.clef](MemoryContract.clef) now records shared-allocation and
 coherence obligations for the Strix Halo/Arty reference design. Its independent
-[manifest](Fidelity.ROCm.MemoryContract.fidproj) imports metadata only. It does
+[manifest](ROCm.MemoryContract.fidproj) imports metadata only. It does
 not establish an allocation or validate the generated bindings.
