@@ -1,0 +1,182 @@
+///{ Native loopback TCP server/client verification suite for Fidelity.Platform.Net.Linux.
+     Tests SIGPIPE masking, ephemeral bind/listen/getsockname, non-blocking accept EAGAIN,
+     connect/poll/accept/send/recv round-trip, empty-recv EAGAIN, SO_LINGER RST survival,
+     and explicit EINVAL refusal for unsupported reusePort under POSIX.1-2008.
+}///
+module Fidelity.Platform.Net.Linux.Tests
+
+open Fidelity.Platform.Net.Linux.PosixTcpServer
+
+let checkTest (st: int array) (cond: bool) (label: string) : unit =
+    if st.Length >= 2 then
+        if cond then
+            st.[0] <- st.[0] + 1
+            Console.writeln $"[OK] {label}"
+        else
+            st.[1] <- st.[1] + 1
+            Console.writeln $"[FAIL] {label}"
+
+let pollUntilReadable (fd: int) (timeoutMs: int) : int =
+    let fds : int array = [ fd ]
+    let evs : int array = [ POLLIN_FLAG ]
+    let rev : int array = Array.zeroCreate 1
+    match PosixTcpServer.pollFds (View.asReadOnly (View.ofArray fds)) (View.asReadOnly (View.ofArray evs)) (View.ofArray rev) 1 timeoutMs with
+    | Ok n -> if n > 0 && rev.[0] > 0 then rev.[0] else 0
+    | Error _ -> 0
+
+let pollUntilWritable (fd: int) (timeoutMs: int) : int =
+    let fds : int array = [ fd ]
+    let evs : int array = [ POLLOUT_FLAG ]
+    let rev : int array = Array.zeroCreate 1
+    match PosixTcpServer.pollFds (View.asReadOnly (View.ofArray fds)) (View.asReadOnly (View.ofArray evs)) (View.ofArray rev) 1 timeoutMs with
+    | Ok n -> if n > 0 && rev.[0] > 0 then rev.[0] else 0
+    | Error _ -> 0
+
+let runAll () : int =
+    let st : int array = Array.zeroCreate 2
+
+    // 1. Mask SIGPIPE before socket I/O.
+    let sigOk =
+        match PosixTcpServer.maskSigpipe () with
+        | Ok () -> true
+        | Error _ -> false
+    checkTest st sigOk "mask-sigpipe"
+
+    // 2. Reject unsupported SO_REUSEPORT explicitly under POSIX.1-2008.
+    let reusePortRefused =
+        match PosixTcpServer.createTcpSocket (SOCK_NONBLOCK_FLAG ||| SOCK_CLOEXEC_FLAG) true true true with
+        | Error e -> e = ERRNO_EINVAL_VAL
+        | Ok fd ->
+            PosixTcpServer.closeFd fd
+            false
+    checkTest st reusePortRefused "reuseport-refused-einval"
+
+    // 3. Bind/listen on 127.0.0.1:0 and verify ephemeral port.
+    match PosixTcpServer.createTcpSocket (SOCK_NONBLOCK_FLAG ||| SOCK_CLOEXEC_FLAG) true false true with
+    | Error _ -> checkTest st false "create-listener"
+    | Ok lfd ->
+        checkTest st (lfd >= 0) "create-listener"
+        let boundOk =
+            match PosixTcpServer.bindAndListenIpv4 lfd 127 0 0 1 0 8 with
+            | Ok () -> true
+            | Error _ -> false
+        checkTest st boundOk "bind-listen-loopback"
+        let port =
+            match PosixTcpServer.getBoundPort lfd with
+            | Ok p -> p
+            | Error _ -> -1
+        checkTest st (port > 0 && port <= 65535) "ephemeral-port-nonzero"
+
+        // 4. Empty non-blocking accept returns EAGAIN.
+        let emptyAcceptOk =
+            match PosixTcpServer.acceptIpv4NonBlocking lfd with
+            | Error e -> e = ERRNO_EAGAIN_VAL
+            | Ok (unexpectedFd, _, _) ->
+                PosixTcpServer.closeFd unexpectedFd
+                false
+        checkTest st emptyAcceptOk "accept-empty-eagain"
+
+        // 5. Connect, poll readiness, accept, verify peer IPv4 (127.0.0.1 = 2130706433).
+        if port > 0 then
+            match PosixTcpServer.createTcpSocket (SOCK_NONBLOCK_FLAG ||| SOCK_CLOEXEC_FLAG) false false true with
+            | Error _ -> checkTest st false "create-client"
+            | Ok cfd ->
+                let connRes = PosixTcpServer.connectIpv4NonBlocking cfd 127 0 0 1 port
+                let connOk =
+                    match connRes with
+                    | Ok true -> true
+                    | Error e -> e = ERRNO_EINPROGRESS_VAL
+                    | _ -> false
+                checkTest st connOk "client-connect-initiated"
+                let wrRev = pollUntilWritable cfd 2000
+                let soErr =
+                    match PosixTcpServer.getSocketError cfd with
+                    | Ok e -> e
+                    | Error e -> e
+                checkTest st (wrRev > 0 && (wrRev &&& POLLOUT_FLAG) <> 0 && soErr = 0) "client-connect-completed"
+
+                let lRev = pollUntilReadable lfd 2000
+                checkTest st (lRev > 0 && (lRev &&& POLLIN_FLAG) <> 0) "listener-poll-readable"
+
+                // B1 negative control: forced pollFds Error EINVAL (timeoutMs = -2) must never report readiness bits.
+                let errRd = pollUntilReadable lfd (-2)
+                let errWr = pollUntilWritable cfd (-2)
+                checkTest st (errRd = 0 && (errRd &&& POLLIN_FLAG) = 0 && errWr = 0 && (errWr &&& POLLOUT_FLAG) = 0) "poll-error-not-ready"
+
+                match PosixTcpServer.acceptIpv4NonBlocking lfd with
+                | Error _ -> checkTest st false "server-accept"
+                | Ok (sfd, peerIpBe, peerPort) ->
+                    checkTest st (sfd >= 0 && peerIpBe = 2130706433 && peerPort > 0) "server-accept-loopback-peer"
+
+                    // 6. Empty non-blocking recv returns EAGAIN.
+                    let emptyBuf : int array = Array.zeroCreate 16
+                    let emptyRecvOk =
+                        match PosixTcpServer.recvNonBlocking sfd (View.ofArray emptyBuf) 0 16 with
+                        | Error e -> e = ERRNO_EAGAIN_VAL
+                        | Ok _ -> false
+                    checkTest st emptyRecvOk "recv-empty-eagain"
+
+                    // 7. Full send/recv round-trip ("ping" -> "pong").
+                    let ping : int array = [ 112; 105; 110; 103 ]
+                    let pong : int array = [ 112; 111; 110; 103 ]
+                    let rBuf : int array = Array.zeroCreate 16
+                    let sent1 =
+                        match PosixTcpServer.sendNonBlocking cfd (View.asReadOnly (View.ofArray ping)) 0 4 with
+                        | Ok n -> n
+                        | Error _ -> -1
+                    let sRev = pollUntilReadable sfd 2000
+                    let got1 =
+                        match PosixTcpServer.recvNonBlocking sfd (View.ofArray rBuf) 0 16 with
+                        | Ok n -> n
+                        | Error _ -> -1
+                    checkTest st (sent1 = 4 && sRev > 0 && (sRev &&& POLLIN_FLAG) <> 0 && got1 = 4 && rBuf.[0] = 112 && rBuf.[1] = 105 && rBuf.[2] = 110 && rBuf.[3] = 103) "roundtrip-ping"
+
+                    let sent2 =
+                        match PosixTcpServer.sendNonBlocking sfd (View.asReadOnly (View.ofArray pong)) 0 4 with
+                        | Ok n -> n
+                        | Error _ -> -1
+                    let cRev = pollUntilReadable cfd 2000
+                    let got2 =
+                        match PosixTcpServer.recvNonBlocking cfd (View.ofArray rBuf) 0 16 with
+                        | Ok n -> n
+                        | Error _ -> -1
+                    checkTest st (sent2 = 4 && cRev > 0 && (cRev &&& POLLIN_FLAG) <> 0 && got2 = 4 && rBuf.[0] = 112 && rBuf.[1] = 111 && rBuf.[2] = 110 && rBuf.[3] = 103) "roundtrip-pong"
+
+                    // 8. Client SO_LINGER {1,0} RST abort -> server send fails cleanly with EPIPE/ECONNRESET without SIGPIPE death.
+                    let lingerOk =
+                        match PosixTcpServer.setLingerAbort cfd with
+                        | Ok () -> true
+                        | Error _ -> false
+                    checkTest st lingerOk "client-set-linger-abort"
+                    PosixTcpServer.closeFd cfd
+
+                    let _ = pollUntilReadable sfd 500
+                    let rstPayload : int array = Array.zeroCreate 64
+                    let rstErr =
+                        match PosixTcpServer.sendNonBlocking sfd (View.asReadOnly (View.ofArray rstPayload)) 0 64 with
+                        | Error e -> e
+                        | Ok _ ->
+                            match PosixTcpServer.sendNonBlocking sfd (View.asReadOnly (View.ofArray rstPayload)) 0 64 with
+                            | Error e2 -> e2
+                            | Ok _ -> -1
+                    checkTest st (rstErr = ERRNO_EPIPE_VAL || rstErr = ERRNO_ECONNRESET_VAL) "server-survives-rst-epipe-or-reset"
+
+                    // 9. Monotonic clock advances non-negatively.
+                    let t0 = PosixTcpServer.monotonicNowNs ()
+                    let t1 = PosixTcpServer.monotonicNowNs ()
+                    checkTest st (t0 > 0 && t1 >= t0) "monotonic-clock-nondecreasing"
+
+                    PosixTcpServer.shutdownRdWr sfd
+                    PosixTcpServer.closeFd sfd
+        PosixTcpServer.closeFd lfd
+
+    Console.writeln $"PosixTcpServerTests: {st.[0]} passed, {st.[1]} failed"
+    if st.[1] = 0 then
+        Console.writeln "POSIX_TCP_SERVER_TESTS_OK"
+        0
+    else
+        1
+
+[<EntryPoint>]
+let main (_argv: string array) : int =
+    runAll ()

@@ -1,0 +1,359 @@
+///{ Pure-libc non-variadic Linux x86_64 TCP server/client socket Layer 2 wrapper.
+     Provides PollReactor-ready primitives over Farscape-generated PosixTcpServerRaw:
+       - zero OpenSSL / [link] libraries
+       - zero variadic libc calls (zero fcntl, ioctl, open)
+       - SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC listener/client sockets
+       - MSG_DONTWAIT | MSG_NOSIGNAL on send and MSG_DONTWAIT on recv
+       - explicit SIGPIPE blocking via sigprocmask(SIG_BLOCK)
+       - zero exceptions, zero box, explicit Result<_, int> POSIX errno returns.
+}///
+module Fidelity.Platform.Net.Linux.PosixTcpServer
+
+open Fidelity.Platform.Net.PosixTcpServerRaw
+
+let literal SOCK_NONBLOCK_FLAG = 2048
+let literal SOCK_CLOEXEC_FLAG = 524288
+let literal POLLIN_FLAG = 1
+let literal POLLOUT_FLAG = 4
+let literal POLLERR_FLAG = 8
+let literal POLLHUP_FLAG = 16
+let literal POLLNVAL_FLAG = 32
+let literal ERRNO_EAGAIN_VAL = 11
+let literal ERRNO_EPIPE_VAL = 32
+let literal ERRNO_ECONNRESET_VAL = 104
+let literal ERRNO_EINPROGRESS_VAL = 115
+let literal ERRNO_EINVAL_VAL = 22
+let literal MAX_POLL_FDS = 256
+let literal MAX_IO_CHUNK = 16384
+
+signature
+    /// Block SIGPIPE on the calling thread via sigprocmask(SIG_BLOCK).
+    val maskSigpipe () : Result<unit, int>
+
+    /// Monotonic clock in nanoseconds (CLOCK_MONOTONIC).
+    val monotonicNowNs () : int
+
+    /// Create an AF_INET SOCK_STREAM socket with caller-supplied flags (e.g. SOCK_NONBLOCK | SOCK_CLOEXEC)
+    /// and apply SO_REUSEADDR / TCP_NODELAY options. Returns Error EINVAL if reusePort is requested under POSIX.1-2008.
+    val createTcpSocket (flags: int) (reuseAddr: bool) (reusePort: bool) (tcpNoDelay: bool) : Result<int, int>
+
+    /// Bind an IPv4 address (a.b.c.d:port) and start listening with the given backlog.
+    val bindAndListenIpv4 (fd: int) (a: int) (b: int) (c: int) (d: int) (port: int) (backlog: int) : Result<unit, int>
+
+    /// Query the locally bound IPv4 port via getsockname(2) + ntohs(3).
+    val getBoundPort (fd: int) : Result<int, int>
+
+    /// Accept a pending TCP connection on a non-blocking listener.
+    /// Returns Ok (clientFd, ipv4PackedBigEndian, peerPort) or Error errno (e.g. EAGAIN).
+    val acceptIpv4NonBlocking (listenFd: int) : Result<int * int * int, int>
+
+    /// Initiate a non-blocking IPv4 TCP connect.
+    /// Returns Ok true on immediate connection, Error EINPROGRESS when pending, or Error errno.
+    val connectIpv4NonBlocking (fd: int) (a: int) (b: int) (c: int) (d: int) (port: int) : Result<bool, int>
+
+    /// Query getsockopt(fd, SOL_SOCKET, SO_ERROR).
+    val getSocketError (fd: int) : Result<int, int>
+
+    /// Enable SO_LINGER with l_onoff = 1, l_linger = 0 so close sends a TCP RST (deterministic abort control).
+    val setLingerAbort (fd: int) : Result<unit, int>
+
+    /// Poll up to MAX_POLL_FDS descriptors using packed Linux x86_64 struct pollfd entries.
+    val pollFds (fds: ReadOnlyView<int>) (events: ReadOnlyView<int>) (revents: View<int>) (count: int) (timeoutMs: int) : Result<int, int>
+
+    /// Non-blocking send using MSG_DONTWAIT | MSG_NOSIGNAL. Returns Ok bytesSent or Error errno.
+    val sendNonBlocking (fd: int) (src: ReadOnlyView<int>) (off: int) (len: int) : Result<int, int>
+
+    /// Non-blocking recv using MSG_DONTWAIT. Returns Ok bytesRead (0 on EOF) or Error errno.
+    val recvNonBlocking (fd: int) (dst: View<int>) (off: int) (len: int) : Result<int, int>
+
+    /// Shutdown both directions of a socket (SHUT_RDWR).
+    val shutdownRdWr (fd: int) : unit
+
+    /// Close a file descriptor if fd >= 0.
+    val closeFd (fd: int) : unit
+end
+
+module PosixTcpServer : gradeZero =
+    let errnoScratch : int array = Array.zeroCreate 8
+    let ioScratch : int array = Array.zeroCreate MAX_IO_CHUNK
+    let pollSlotScratch : int array = Array.zeroCreate MAX_POLL_FDS
+
+    let readErrno () : int =
+        let p = c_errno_location ()
+        if errnoScratch.Length >= 4 then
+            let _ = c_memcpy_handle errnoScratch p 4
+            let v =
+                (errnoScratch.[0] &&& 255)
+                ||| ((errnoScratch.[1] &&& 255) <<< 8)
+                ||| ((errnoScratch.[2] &&& 255) <<< 16)
+                ||| ((errnoScratch.[3] &&& 255) <<< 24)
+            if v > 0 then v else EINVAL
+        else
+            EINVAL
+
+    let readLe32 (buf: int array) (off: int) : int =
+        require (off >= 0 && off + 3 < buf.Length)
+        (buf.[off] &&& 255)
+        ||| ((buf.[off + 1] &&& 255) <<< 8)
+        ||| ((buf.[off + 2] &&& 255) <<< 16)
+        ||| ((buf.[off + 3] &&& 255) <<< 24)
+
+    let readLe64 (buf: int array) (off: int) : int =
+        require (off >= 0 && off + 7 < buf.Length)
+        let lo = readLe32 buf off
+        let hi = readLe32 buf (off + 4)
+        lo ||| (hi <<< 32)
+
+    let writeLe16 (buf: int array) (off: int) (v: int) : unit =
+        require (off >= 0 && off + 1 < buf.Length)
+        buf.[off] <- v &&& 255
+        buf.[off + 1] <- (v >>> 8) &&& 255
+
+    let writeLe32 (buf: int array) (off: int) (v: int) : unit =
+        require (off >= 0 && off + 3 < buf.Length)
+        buf.[off] <- v &&& 255
+        buf.[off + 1] <- (v >>> 8) &&& 255
+        buf.[off + 2] <- (v >>> 16) &&& 255
+        buf.[off + 3] <- (v >>> 24) &&& 255
+
+    let packPollFd (fd: int) (ev: int) : int =
+        (fd &&& 4294967295) ||| ((ev &&& 65535) <<< 32)
+
+    let unpackPollRevents (entry: int) : int =
+        (entry >>> 48) &&& 65535
+
+    let packSockAddrIpv4 (sa: int array) (a: int) (b: int) (c: int) (d: int) (port: int) : unit =
+        require (sa.Length >= 16)
+        writeLe16 sa 0 AF_INET
+        let netPort = c_htons (port &&& 65535)
+        writeLe16 sa 2 netPort
+        sa.[4] <- a &&& 255
+        sa.[5] <- b &&& 255
+        sa.[6] <- c &&& 255
+        sa.[7] <- d &&& 255
+
+    let isValidOctet (x: int) : bool = x >= 0 && x <= 255
+    let isValidPort (p: int) : bool = p >= 0 && p <= 65535
+
+    let maskSigpipe () : Result<unit, int> =
+        let maskSet : int array = Array.zeroCreate 128
+        let oldSet : int array = Array.zeroCreate 128
+        if c_sigemptyset maskSet <> 0 then
+            Error (readErrno ())
+        elif c_sigaddset maskSet SIGPIPE <> 0 then
+            Error (readErrno ())
+        elif c_sigprocmask SIG_BLOCK maskSet oldSet <> 0 then
+            Error (readErrno ())
+        else
+            Ok ()
+
+    let monotonicNowNs () : int =
+        let ts : int array = Array.zeroCreate 16
+        let rc = c_clock_gettime CLOCK_MONOTONIC ts
+        if rc <> 0 then 0
+        else
+            let sec = readLe64 ts 0
+            let nsec = readLe64 ts 8
+            if sec < 0 || nsec < 0 then 0
+            else sec * 1000000000 + nsec
+
+    let setIntSockOpt (fd: int) (level: int) (optname: int) (optval: int) : Result<unit, int> =
+        if fd < 0 || fd > 2147483647 || level < 0 || level > 2147483647 || optname < 0 || optname > 2147483647 then
+            Error EINVAL
+        else
+            let one : int array = Array.zeroCreate 4
+            writeLe32 one 0 optval
+            if c_setsockopt fd level optname one 4 = 0 then Ok ()
+            else Error (readErrno ())
+
+    let createTcpSocket (flags: int) (reuseAddr: bool) (reusePort: bool) (tcpNoDelay: bool) : Result<int, int> =
+        let allowedFlags = SOCK_NONBLOCK ||| SOCK_CLOEXEC
+        if reusePort then
+            // SO_REUSEPORT is outside _POSIX_C_SOURCE=200809L; fail closed rather than silently ignoring it.
+            Error EINVAL
+        elif flags < 0 || flags > allowedFlags || (flags &&& allowedFlags) <> flags then
+            Error EINVAL
+        else
+            let sockType =
+                let t0 = if (flags &&& SOCK_NONBLOCK) <> 0 then SOCK_STREAM ||| SOCK_NONBLOCK else SOCK_STREAM
+                if (flags &&& SOCK_CLOEXEC) <> 0 then t0 ||| SOCK_CLOEXEC else t0
+            let sfd =
+                if sockType >= 0 && sockType <= 2147483647 then c_socket AF_INET sockType 0
+                else -1
+            if sfd < 0 then
+                Error (readErrno ())
+            else
+                let r1 =
+                    if reuseAddr then setIntSockOpt sfd SOL_SOCKET SO_REUSEADDR 1
+                    else Ok ()
+                match r1 with
+                | Error e ->
+                    if sfd <= 2147483647 then
+                        let _ = c_close sfd
+                        ()
+                    Error e
+                | Ok () ->
+                    let r2 =
+                        if tcpNoDelay then setIntSockOpt sfd IPPROTO_TCP TCP_NODELAY 1
+                        else Ok ()
+                    match r2 with
+                    | Error e ->
+                        if sfd <= 2147483647 then
+                            let _ = c_close sfd
+                            ()
+                        Error e
+                    | Ok () -> Ok sfd
+
+    let bindAndListenIpv4 (fd: int) (a: int) (b: int) (c: int) (d: int) (port: int) (backlog: int) : Result<unit, int> =
+        if fd < 0 || fd > 2147483647 || backlog < 1 || backlog > 2147483647 || not (isValidOctet a) || not (isValidOctet b) || not (isValidOctet c) || not (isValidOctet d) || not (isValidPort port) then
+            Error EINVAL
+        else
+            let sa : int array = Array.zeroCreate 16
+            packSockAddrIpv4 sa a b c d port
+            if c_bind fd sa 16 <> 0 then
+                Error (readErrno ())
+            elif c_listen fd backlog <> 0 then
+                Error (readErrno ())
+            else
+                Ok ()
+
+    let getBoundPort (fd: int) : Result<int, int> =
+        if fd < 0 || fd > 2147483647 then Error EBADF
+        else
+            let sa : int array = Array.zeroCreate 16
+            let lenBuf : int array = Array.zeroCreate 4
+            writeLe32 lenBuf 0 16
+            if c_getsockname fd sa lenBuf <> 0 then
+                Error (readErrno ())
+            else
+                let netPort = (sa.[2] &&& 255) ||| ((sa.[3] &&& 255) <<< 8)
+                Ok (c_ntohs netPort)
+
+    let acceptIpv4NonBlocking (listenFd: int) : Result<int * int * int, int> =
+        if listenFd < 0 || listenFd > 2147483647 then Error EBADF
+        else
+            let sa : int array = Array.zeroCreate 16
+            let lenBuf : int array = Array.zeroCreate 4
+            writeLe32 lenBuf 0 16
+            let cfd = c_accept listenFd sa lenBuf
+            if cfd < 0 then
+                Error (readErrno ())
+            else
+                let ipv4Be =
+                    ((sa.[4] &&& 255) <<< 24)
+                    ||| ((sa.[5] &&& 255) <<< 16)
+                    ||| ((sa.[6] &&& 255) <<< 8)
+                    ||| (sa.[7] &&& 255)
+                let netPort = (sa.[2] &&& 255) ||| ((sa.[3] &&& 255) <<< 8)
+                let peerPort = c_ntohs netPort
+                Ok (cfd, ipv4Be, peerPort)
+
+    let connectIpv4NonBlocking (fd: int) (a: int) (b: int) (c: int) (d: int) (port: int) : Result<bool, int> =
+        if fd < 0 || fd > 2147483647 || not (isValidOctet a) || not (isValidOctet b) || not (isValidOctet c) || not (isValidOctet d) || not (isValidPort port) then
+            Error EINVAL
+        else
+            let sa : int array = Array.zeroCreate 16
+            packSockAddrIpv4 sa a b c d port
+            if c_connect fd sa 16 = 0 then Ok true
+            else Error (readErrno ())
+
+    let getSocketError (fd: int) : Result<int, int> =
+        if fd < 0 || fd > 2147483647 then Error EBADF
+        else
+            let errVal : int array = Array.zeroCreate 4
+            let errLen : int array = Array.zeroCreate 4
+            writeLe32 errLen 0 4
+            if c_getsockopt_so_error fd SOL_SOCKET SO_ERROR errVal errLen <> 0 then
+                Error (readErrno ())
+            else
+                Ok (readLe32 errVal 0)
+
+    let setLingerAbort (fd: int) : Result<unit, int> =
+        if fd < 0 || fd > 2147483647 then Error EBADF
+        else
+            let lingerBuf : int array = Array.zeroCreate 8
+            writeLe32 lingerBuf 0 1
+            writeLe32 lingerBuf 4 0
+            if c_setsockopt fd SOL_SOCKET SO_LINGER lingerBuf 8 = 0 then Ok ()
+            else Error (readErrno ())
+
+    let pollFds (fds: ReadOnlyView<int>) (events: ReadOnlyView<int>) (revents: View<int>) (count: int) (timeoutMs: int) : Result<int, int> =
+        let fLen = View.length fds
+        let eLen = View.length events
+        let rLen = View.length revents
+        if count < 0 || count > MAX_POLL_FDS || count > fLen || count > eLen || count > rLen || count > pollSlotScratch.Length || timeoutMs < -1 || timeoutMs > 2147483647 then
+            Error EINVAL
+        else
+            let mutable i = 0
+            while i < count do
+                invariant (0 <= i && i <= count && count <= fLen && count <= eLen && count <= pollSlotScratch.Length)
+                decreases (count - i)
+                pollSlotScratch.[i] <- packPollFd fds.[i] events.[i]
+                i <- i + 1
+            let rc = c_poll pollSlotScratch count timeoutMs
+            if rc < 0 then
+                Error (readErrno ())
+            else
+                let mutable j = 0
+                while j < count do
+                    invariant (0 <= j && j <= count && count <= rLen && count <= pollSlotScratch.Length)
+                    decreases (count - j)
+                    revents.[j] <- unpackPollRevents pollSlotScratch.[j]
+                    j <- j + 1
+                Ok rc
+
+    let sendNonBlocking (fd: int) (src: ReadOnlyView<int>) (off: int) (len: int) : Result<int, int> =
+        let sLen = View.length src
+        if fd < 0 || fd > 2147483647 then Error EBADF
+        elif off < 0 || len < 0 || off > sLen || len > sLen - off then Error EINVAL
+        elif len = 0 then Ok 0
+        else
+            let chunk = if len < ioScratch.Length then len else ioScratch.Length
+            if chunk < 0 || chunk > MAX_IO_CHUNK || chunk > ioScratch.Length then Error EINVAL
+            else
+                let mutable i = 0
+                while i < chunk do
+                    invariant (0 <= i && i <= chunk && chunk <= ioScratch.Length && off >= 0 && off + chunk <= sLen)
+                    decreases (chunk - i)
+                    ioScratch.[i] <- src.[off + i] &&& 255
+                    i <- i + 1
+                let wrote = c_send fd ioScratch chunk (MSG_DONTWAIT ||| MSG_NOSIGNAL)
+                if wrote < 0 then
+                    Error (readErrno ())
+                elif wrote > chunk then
+                    Error EINVAL
+                else
+                    Ok wrote
+
+    let recvNonBlocking (fd: int) (dst: View<int>) (off: int) (len: int) : Result<int, int> =
+        let dLen = View.length dst
+        if fd < 0 || fd > 2147483647 then Error EBADF
+        elif off < 0 || len < 0 || off > dLen || len > dLen - off then Error EINVAL
+        elif len = 0 then Ok 0
+        else
+            let chunk = if len < ioScratch.Length then len else ioScratch.Length
+            if chunk < 0 || chunk > MAX_IO_CHUNK || chunk > ioScratch.Length then Error EINVAL
+            else
+                let got = c_recv fd ioScratch chunk MSG_DONTWAIT
+                if got < 0 then
+                    Error (readErrno ())
+                elif got > chunk then
+                    Error EINVAL
+                else
+                    let mutable i = 0
+                    while i < got do
+                        invariant (0 <= i && i <= got && got <= chunk && chunk <= ioScratch.Length && off >= 0 && off + got <= dLen)
+                        decreases (got - i)
+                        dst.[off + i] <- ioScratch.[i] &&& 255
+                        i <- i + 1
+                    Ok got
+
+    let shutdownRdWr (fd: int) : unit =
+        if fd >= 0 && fd <= 2147483647 then
+            let _ = c_shutdown fd SHUT_RDWR
+            ()
+
+    let closeFd (fd: int) : unit =
+        if fd >= 0 && fd <= 2147483647 then
+            let _ = c_close fd
+            ()

@@ -1,0 +1,22 @@
+[package]
+name = "Fidelity.Platform.Net.Linux.Tests"
+version = "0.1.0"
+description = "Native loopback TCP server/client tests for pure-libc Fidelity.Platform.Net.Linux."
+
+[compilation]
+target = "executable"
+
+[platform]
+os = "linux"
+arch = "x86_64"
+word_size = 64
+
+[dependencies]
+Fidelity.Platform.Net.Linux = { path = "../../Environments/Linux/x86_64/Net/Fidelity.Platform.Net.Linux.fidproj" }
+
+[build]
+output = "PosixTcpServerTests"
+output_kind = "executable"
+sources = [
+    "PosixTcpServerTests.clef"
+]

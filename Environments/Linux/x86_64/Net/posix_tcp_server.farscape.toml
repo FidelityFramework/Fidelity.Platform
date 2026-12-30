@@ -1,0 +1,255 @@
+[library]
+module = "Fidelity.Platform.Net.PosixTcpServerRaw"
+name = "c"
+target = "x86_64-unknown-linux-gnu"
+# Pure-libc non-variadic Linux x86_64 TCP server/client socket overlay for PollReactor and Fidelity.Storage#35.
+# Zero OpenSSL/[link] libraries and zero variadic functions (fcntl/ioctl/open excluded).
+# Uses socket(SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC), accept, and send/recv(MSG_DONTWAIT | MSG_NOSIGNAL).
+defines = ["_POSIX_C_SOURCE=200809L"]
+headers = [
+  "sys/socket.h",
+  "netinet/in.h",
+  "netinet/tcp.h",
+  "poll.h",
+  "signal.h",
+  "unistd.h",
+  "errno.h",
+  "time.h",
+  "string.h"
+]
+constants = [
+  "AF_INET",
+  "SOCK_STREAM",
+  "SOCK_NONBLOCK",
+  "SOCK_CLOEXEC",
+  "SOL_SOCKET",
+  "SO_REUSEADDR",
+  "SO_ERROR",
+  "SO_LINGER",
+  "IPPROTO_TCP",
+  "TCP_NODELAY",
+  "MSG_DONTWAIT",
+  "MSG_NOSIGNAL",
+  "SHUT_RDWR",
+  "POLLIN",
+  "POLLOUT",
+  "POLLERR",
+  "POLLHUP",
+  "POLLNVAL",
+  "SIGPIPE",
+  "SIG_BLOCK",
+  "EINPROGRESS",
+  "EAGAIN",
+  "EWOULDBLOCK",
+  "EINTR",
+  "EPIPE",
+  "ECONNRESET",
+  "EBADF",
+  "EINVAL",
+  "CLOCK_MONOTONIC"
+]
+functions = [
+  "socket",
+  "bind",
+  "listen",
+  "accept",
+  "connect",
+  "setsockopt",
+  "getsockopt",
+  "getsockname",
+  "shutdown",
+  "poll",
+  "send",
+  "recv",
+  "close",
+  "htons",
+  "ntohs",
+  "clock_gettime",
+  "sigemptyset",
+  "sigaddset",
+  "sigprocmask",
+  "__errno_location",
+  "memcpy"
+]
+
+[functions.socket]
+clef_name = "c_socket"
+
+[functions.bind]
+clef_name = "c_bind"
+
+[functions.bind.params.__addr]
+by_ref = "ReadOnly"
+abi = "Uint8"
+counted_by = "__len"
+clef_type = "int array"
+
+[functions.listen]
+clef_name = "c_listen"
+
+[functions.accept]
+clef_name = "c_accept"
+
+[functions.accept.params.__addr]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 16
+clef_type = "int array"
+
+[functions.accept.params.__addr_len]
+by_ref = "ReadWrite"
+abi = "Uint8"
+min_length = 4
+clef_type = "int array"
+
+[functions.connect]
+clef_name = "c_connect"
+
+[functions.connect.params.__addr]
+by_ref = "ReadOnly"
+abi = "Uint8"
+counted_by = "__len"
+clef_type = "int array"
+
+[functions.setsockopt]
+clef_name = "c_setsockopt"
+
+[functions.setsockopt.params.__optval]
+by_ref = "ReadOnly"
+abi = "Uint8"
+counted_by = "__optlen"
+clef_type = "int array"
+
+[functions.getsockopt]
+clef_name = "c_getsockopt_so_error"
+
+[functions.getsockopt.params.__level]
+require_eq = "SOL_SOCKET"
+
+[functions.getsockopt.params.__optname]
+require_eq = "SO_ERROR"
+
+[functions.getsockopt.params.__optval]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 4
+clef_type = "int array"
+
+[functions.getsockopt.params.__optlen]
+by_ref = "ReadWrite"
+abi = "Uint8"
+min_length = 4
+clef_type = "int array"
+
+[functions.getsockname]
+clef_name = "c_getsockname"
+
+[functions.getsockname.params.__addr]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 16
+clef_type = "int array"
+
+[functions.getsockname.params.__len]
+by_ref = "ReadWrite"
+abi = "Uint8"
+min_length = 4
+clef_type = "int array"
+
+[functions.shutdown]
+clef_name = "c_shutdown"
+
+[functions.poll]
+clef_name = "c_poll"
+
+[functions.poll.params.__fds]
+by_ref = "ReadWrite"
+abi = "Uint64"
+counted_by = "__nfds"
+clef_type = "int array"
+
+[functions.send]
+clef_name = "c_send"
+
+[functions.send.params.__buf]
+by_ref = "ReadOnly"
+abi = "Uint8"
+counted_by = "__n"
+clef_type = "int array"
+
+[functions.recv]
+clef_name = "c_recv"
+
+[functions.recv.params.__buf]
+by_ref = "WriteOnly"
+abi = "Uint8"
+counted_by = "__n"
+clef_type = "int array"
+
+[functions.close]
+clef_name = "c_close"
+
+[functions.htons]
+clef_name = "c_htons"
+
+[functions.ntohs]
+clef_name = "c_ntohs"
+
+[functions.clock_gettime]
+clef_name = "c_clock_gettime"
+
+[functions.clock_gettime.params.__tp]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 16
+clef_type = "int array"
+
+[functions.sigemptyset]
+clef_name = "c_sigemptyset"
+
+[functions.sigemptyset.params.__set]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 128
+clef_type = "int array"
+
+[functions.sigaddset]
+clef_name = "c_sigaddset"
+
+[functions.sigaddset.params.__set]
+by_ref = "ReadWrite"
+abi = "Uint8"
+min_length = 128
+clef_type = "int array"
+
+[functions.sigprocmask]
+clef_name = "c_sigprocmask"
+
+[functions.sigprocmask.params.__set]
+by_ref = "ReadOnly"
+abi = "Uint8"
+min_length = 128
+clef_type = "int array"
+
+[functions.sigprocmask.params.__oset]
+by_ref = "WriteOnly"
+abi = "Uint8"
+min_length = 128
+clef_type = "int array"
+
+[functions.__errno_location]
+clef_name = "c_errno_location"
+ret_clef_type = "CHandle<unit>"
+
+[functions.memcpy]
+clef_name = "c_memcpy_handle"
+ret_clef_type = "CHandle<unit>"
+
+[functions.memcpy.params.__dest]
+by_ref = "WriteOnly"
+abi = "Uint8"
+counted_by = "__n"
+clef_type = "int array"
+
+[functions.memcpy.params.__src]
+clef_type = "CHandle<unit>"
