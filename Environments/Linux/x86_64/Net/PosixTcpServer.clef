@@ -285,22 +285,31 @@ module PosixTcpServer : gradeZero =
             Error EINVAL
         else
             let mutable i = 0
-            while i < count do
+            let mutable badEntry = false
+            while i < count && not badEntry do
                 invariant (0 <= i && i <= count && count <= fLen && count <= eLen && count <= pollSlotScratch.Length)
                 decreases (count - i)
-                pollSlotScratch.[i] <- packPollFd fds.[i] events.[i]
+                let fdVal = fds.[i]
+                let evVal = events.[i]
+                if fdVal < 0 || fdVal > 2147483647 || evVal < 0 || evVal > 65535 then
+                    badEntry <- true
+                else
+                    pollSlotScratch.[i] <- packPollFd fdVal evVal
                 i <- i + 1
-            let rc = c_poll pollSlotScratch count timeoutMs
-            if rc < 0 then
-                Error (readErrno ())
+            if badEntry then
+                Error EINVAL
             else
-                let mutable j = 0
-                while j < count do
-                    invariant (0 <= j && j <= count && count <= rLen && count <= pollSlotScratch.Length)
-                    decreases (count - j)
-                    revents.[j] <- unpackPollRevents pollSlotScratch.[j]
-                    j <- j + 1
-                Ok rc
+                let rc = c_poll pollSlotScratch count timeoutMs
+                if rc < 0 then
+                    Error (readErrno ())
+                else
+                    let mutable j = 0
+                    while j < count do
+                        invariant (0 <= j && j <= count && count <= rLen && count <= pollSlotScratch.Length)
+                        decreases (count - j)
+                        revents.[j] <- unpackPollRevents pollSlotScratch.[j]
+                        j <- j + 1
+                    Ok rc
 
     let sendNonBlocking (fd: int) (src: ReadOnlyView<int>) (off: int) (len: int) : Result<int, int> =
         let sLen = View.length src

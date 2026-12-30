@@ -103,6 +103,27 @@ let runAll () : int =
                 let errWr = pollUntilWritable cfd (-2)
                 checkTest st (errRd = 0 && (errRd &&& POLLIN_FLAG) = 0 && errWr = 0 && (errWr &&& POLLOUT_FLAG) = 0) "poll-error-not-ready"
 
+                // #45 negative controls: out-of-range int32 fd and negative fd must fail closed with EINVAL before packPollFd.
+                let badHiFds : int array = [ 4294967299 ]
+                let badNegFds : int array = [ -1 ]
+                let badEvs : int array = [ POLLIN_FLAG ]
+                let badRev : int array = Array.zeroCreate 1
+                let hiRejected =
+                    match PosixTcpServer.pollFds (View.asReadOnly (View.ofArray badHiFds)) (View.asReadOnly (View.ofArray badEvs)) (View.ofArray badRev) 1 0 with
+                    | Error e -> e = ERRNO_EINVAL_VAL
+                    | Ok _ -> false
+                let negRejected =
+                    match PosixTcpServer.pollFds (View.asReadOnly (View.ofArray badNegFds)) (View.asReadOnly (View.ofArray badEvs)) (View.ofArray badRev) 1 0 with
+                    | Error e -> e = ERRNO_EINVAL_VAL
+                    | Ok _ -> false
+                let badEvArr : int array = [ 65536 ]
+                let goodFds : int array = [ lfd ]
+                let evRejected =
+                    match PosixTcpServer.pollFds (View.asReadOnly (View.ofArray goodFds)) (View.asReadOnly (View.ofArray badEvArr)) (View.ofArray badRev) 1 0 with
+                    | Error e -> e = ERRNO_EINVAL_VAL
+                    | Ok _ -> false
+                checkTest st (hiRejected && negRejected && evRejected) "poll-fd-and-event-bounds-einval"
+
                 match PosixTcpServer.acceptIpv4NonBlocking lfd with
                 | Error _ -> checkTest st false "server-accept"
                 | Ok (sfd, peerIpBe, peerPort) ->
