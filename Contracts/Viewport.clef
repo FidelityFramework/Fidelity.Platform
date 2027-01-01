@@ -31,5 +31,5 @@ let contains (v: Viewport) (x: float) (y: float) : bool =
 
 // Reserve equal cells for a row of controls. Zero means no cell fits.
 let columns (v: Viewport) (count: int) (minimum: int) : int =
-    if count <= 0 || minimum <= 0 || not (drawable v) then 0
-    else bound (v.UsableWidth / minimum) count
+    if count > 0 && minimum > 0 && drawable v then bound (v.UsableWidth / minimum) count
+    else 0
