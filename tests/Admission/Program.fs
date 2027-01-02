@@ -875,10 +875,6 @@ let main args =
         match PlatformNativeRunners.parseNativeRunnerOptions rest |> Result.bind PlatformNativeRunners.arielNativeExpectoSuite with
         | Error msg -> eprintfn "%s" msg; 1
         | Ok suite -> Expecto.Tests.runTestsWithCLIArgs [] [||] suite
-    | "--wayland-native" :: rest ->
-        match PlatformNativeRunners.parseNativeRunnerOptions rest |> Result.bind PlatformNativeRunners.waylandNativeExpectoSuite with
-        | Error msg -> eprintfn "%s" msg; 1
-        | Ok suite -> Expecto.Tests.runTestsWithCLIArgs [] [||] suite
     | [] ->
         let admissionExit = runAdmissionChecks ()
         let expectoSuite =
@@ -892,5 +888,5 @@ let main args =
         max admissionExit expectoExit
     | other ->
         eprintfn "Unknown arguments: %s" (String.concat " " other)
-        eprintfn "Supported flags: [--pthread-abi | --ariel-lifecycle | --svd | --native-runners-unit | --ariel-native [--composer <dll>] [--stages ...] [--artifacts-dir <dir>] | --wayland-native [--composer <dll>] [--stages ...] [--artifacts-dir <dir>]]"
+        eprintfn "Supported flags: [--pthread-abi | --ariel-lifecycle | --svd | --native-runners-unit | --ariel-native [--composer <dll>] [--stages ...] [--artifacts-dir <dir>]]"
         1

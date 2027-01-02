@@ -244,8 +244,8 @@ let websocket: Transport = {
     Until = ""
 }
 
-/// Wayland over a Unix socket (`Wayland.fidproj`): declared, not yet
-/// bound; rate and largest unit undeclared.
+/// Wayland over a Unix socket (display hosts live in `FidelityFramework/UI`):
+/// transport descriptor only; rate and largest unit undeclared.
 let wayland: Transport = {
     Name = "wayland"
     Kind = TransportKind.Wayland

@@ -1,0 +1,20 @@
+[package]
+name = "Platform.ROCm.Linux"
+version = "0.1.0"
+description = "Pure-NTU Linux x86_64 AMD ROCm HIP host driver and DMA-BUF zero-copy external memory wrapper over Farscape-generated bindings"
+
+[compilation]
+target = "cpu"
+
+[platform]
+runtime_model = "libc"
+os = "linux"
+arch = "x86_64"
+word_size = 64
+
+[build]
+output_kind = "library"
+sources = [
+    "Generated/HipRaw.clef",
+    "HipHost.clef"
+]

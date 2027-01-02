@@ -17,6 +17,7 @@ or another implemented profile. The
 selector of the same default profile description, with its metadata dependencies
 and Console but without the rest of the binding tree.
 
-Linux bindings, display integration and Ariel remain in this environment.
+Linux OS substrate bindings (Storage, Net, Sync, Http, Libc, Pthread, SQLite) and Ariel remain in this environment.
+Display, windowing, and compositor hosts (`Wayland`, `GBM`, `GTK3/WebKit`, `Terminal`) live in `FidelityFramework/UI/src/Hosts/`, and SVG rasterization lives in `FidelityFramework/Image`.
 [ROCm](ROCm/README.md) and [XRT](XRT/README.md) are CPU-hosted library integrations;
 their presence does not create a GPU/NPU compilation target.

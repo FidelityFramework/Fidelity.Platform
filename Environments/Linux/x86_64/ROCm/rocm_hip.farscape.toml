@@ -1,0 +1,114 @@
+[library]
+module = "Platform.ROCm.Linux.Raw"
+name = "amdhip64"
+target = "x86_64-unknown-linux-gnu"
+# Linux x86_64 AMD ROCm HIP host driver API overlay for Platform.ROCm.Linux.
+defines = ["__HIP_PLATFORM_AMD__=1"]
+include_dirs = ["/opt/rocm/include"]
+headers = [
+  "hip/hip_runtime_api.h"
+]
+functions = [
+  "hipInit",
+  "hipDeviceSynchronize",
+  "hipMalloc",
+  "hipFree",
+  "hipMemcpyHtoD",
+  "hipModuleLoad",
+  "hipModuleUnload",
+  "hipModuleGetFunction",
+  "hipModuleLaunchKernel",
+  "hipImportExternalMemory",
+  "hipExternalMemoryGetMappedBuffer",
+  "hipDestroyExternalMemory"
+]
+
+[functions.hipInit]
+ret_abi = "Sint32"
+
+[functions.hipDeviceSynchronize]
+ret_abi = "Sint32"
+
+[functions.hipMalloc]
+ret_abi = "Sint32"
+
+[functions.hipMalloc.params.ptr]
+clef_type = "CHandle<unit>"
+
+[functions.hipFree]
+ret_abi = "Sint32"
+
+[functions.hipFree.params.ptr]
+clef_type = "CHandle<unit>"
+
+[functions.hipMemcpyHtoD]
+ret_abi = "Sint32"
+
+[functions.hipMemcpyHtoD.params.dst]
+clef_type = "CHandle<unit>"
+
+[functions.hipMemcpyHtoD.params.src]
+clef_type = "CHandle<unit>"
+
+[functions.hipModuleLoad]
+ret_abi = "Sint32"
+
+[functions.hipModuleLoad.params.module]
+clef_type = "CHandle<unit>"
+
+[functions.hipModuleUnload]
+ret_abi = "Sint32"
+
+[functions.hipModuleUnload.params.module]
+clef_type = "CHandle<unit>"
+
+[functions.hipModuleGetFunction]
+ret_abi = "Sint32"
+
+[functions.hipModuleGetFunction.params.function]
+clef_type = "CHandle<unit>"
+
+[functions.hipModuleGetFunction.params.module]
+clef_type = "CHandle<unit>"
+
+[functions.hipModuleLaunchKernel]
+ret_abi = "Sint32"
+
+[functions.hipModuleLaunchKernel.params.f]
+clef_type = "CHandle<unit>"
+
+[functions.hipModuleLaunchKernel.params.stream]
+clef_type = "option<CHandle<unit>>"
+
+[functions.hipModuleLaunchKernel.params.kernelParams]
+clef_type = "option<CHandle<unit>>"
+
+[functions.hipModuleLaunchKernel.params.extra]
+clef_type = "option<CHandle<unit>>"
+
+[functions.hipImportExternalMemory]
+ret_abi = "Sint32"
+
+[functions.hipImportExternalMemory.params.extMem_out]
+clef_type = "CHandle<unit>"
+
+[functions.hipImportExternalMemory.params.memHandleDesc]
+clef_type = "CHandle<unit>"
+
+[functions.hipExternalMemoryGetMappedBuffer]
+ret_abi = "Sint32"
+
+[functions.hipExternalMemoryGetMappedBuffer.params.devPtr]
+clef_type = "CHandle<unit>"
+
+[functions.hipExternalMemoryGetMappedBuffer.params.extMem]
+clef_type = "CHandle<unit>"
+
+[functions.hipExternalMemoryGetMappedBuffer.params.bufferDesc]
+clef_type = "CHandle<unit>"
+
+[functions.hipDestroyExternalMemory]
+ret_abi = "Sint32"
+
+[functions.hipDestroyExternalMemory.params.extMem]
+clef_type = "CHandle<unit>"

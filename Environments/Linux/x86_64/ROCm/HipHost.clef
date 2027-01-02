@@ -1,0 +1,289 @@
+/// Pure-NTU RFC 0008 Linux x86_64 AMD ROCm HIP host driver wrapper over
+/// Farscape-generated `Platform.ROCm.Linux.Raw`.
+///
+/// Provides device init, HSACO code-object loading, device allocation, HtoD
+/// table upload, DMA-BUF external-memory zero-copy import, and MLIR 2-memref
+/// kernel dispatch + synchronization.
+module Platform.ROCm.Linux
+
+open Platform.ROCm.Linux.Raw
+
+[<FidelityExtern("c", "calloc")>]
+val hip_calloc ([<Abi(Uint64)>] nmemb: int) ([<Abi(Uint64)>] size: int) : option<CHandle<unit>>
+
+[<FidelityExtern("c", "free")>]
+val hip_free (ptr: CHandle<unit>) : unit
+
+[<FidelityExtern("c", "mempcpy")>]
+val hip_mempcpy_bytes (dest: CHandle<unit>) ([<CountedBy("n"); Abi(Uint8)>] src: inref<int array>) ([<Abi(Uint64)>] n: int) : option<CHandle<unit>>
+    require (n >= 0 && n <= src.Length)
+
+[<FidelityExtern("c", "memcpy")>]
+val hip_memcpy_out_bytes ([<CountedBy("n"); Abi(Uint8)>] dest: outref<int array>) (src: CHandle<unit>) ([<Abi(Uint64)>] n: int) : option<CHandle<unit>>
+    require (n >= 0 && n <= dest.Length)
+
+[<FidelityExtern("c", "mempcpy")>]
+val hip_mempcpy_handles (dest: CHandle<unit>) (src: inref<option<CHandle<unit>> array>) ([<Abi(Uint64)>] n: int) : option<CHandle<unit>>
+
+[<FidelityExtern("c", "memcpy")>]
+val hip_memcpy_out_handles (dest: outref<option<CHandle<unit>> array>) (src: CHandle<unit>) ([<Abi(Uint64)>] n: int) : option<CHandle<unit>>
+
+[<FidelityExtern("amdhip64", "hipMemcpyHtoD", Ret = Sint32)>]
+val hip_memcpy_htod_i64 (dst: CHandle<unit>) (src: inref<int array>) ([<Abi(Uint64)>] sizeBytes: int) : int
+
+type ImportedExternalMemory = {
+    ExtMem: CHandle<unit>
+    DevicePtr: CHandle<unit>
+    DeviceAddr: int
+}
+
+let private clampU32 (x: int) : int =
+    ensure (fun r -> r >= 0 && r <= 4294967295)
+    if x < 0 then 0
+    elif x > 4294967295 then 4294967295
+    else x
+
+let private clampU64 (x: int) : int =
+    ensure (fun r -> r >= 0 && r <= 9223372036854775807)
+    if x < 0 then 0
+    elif x > 9223372036854775807 then 9223372036854775807
+    else x
+
+let private writeU32LE (buf: int array) (off: int) (v: int) : unit =
+    if off >= 0 && off + 4 <= buf.Length then
+        buf.[off] <- v &&& 255
+        buf.[off + 1] <- (Bits.shrUnsigned v 8) &&& 255
+        buf.[off + 2] <- (Bits.shrUnsigned v 16) &&& 255
+        buf.[off + 3] <- (Bits.shrUnsigned v 24) &&& 255
+
+let private writeU64LE (buf: int array) (off: int) (v: int) : unit =
+    if off >= 0 && off + 8 <= buf.Length then
+        buf.[off] <- v &&& 255
+        buf.[off + 1] <- (Bits.shrUnsigned v 8) &&& 255
+        buf.[off + 2] <- (Bits.shrUnsigned v 16) &&& 255
+        buf.[off + 3] <- (Bits.shrUnsigned v 24) &&& 255
+        buf.[off + 4] <- (Bits.shrUnsigned v 32) &&& 255
+        buf.[off + 5] <- (Bits.shrUnsigned v 40) &&& 255
+        buf.[off + 6] <- (Bits.shrUnsigned v 48) &&& 255
+        buf.[off + 7] <- (Bits.shrUnsigned v 56) &&& 255
+
+let private readU64LE (buf: int array) (off: int) : int =
+    if off >= 0 && off + 8 <= buf.Length then
+        (buf.[off] &&& 255)
+        ||| ((buf.[off + 1] &&& 255) <<< 8)
+        ||| ((buf.[off + 2] &&& 255) <<< 16)
+        ||| ((buf.[off + 3] &&& 255) <<< 24)
+        ||| ((buf.[off + 4] &&& 255) <<< 32)
+        ||| ((buf.[off + 5] &&& 255) <<< 40)
+        ||| ((buf.[off + 6] &&& 255) <<< 48)
+        ||| ((buf.[off + 7] &&& 255) <<< 56)
+    else 0
+
+let private readOutHandle (slotPtr: CHandle<unit>) : option<CHandle<unit>> =
+    let arr : option<CHandle<unit>> array = Array.zeroCreate 1
+    match hip_memcpy_out_handles arr slotPtr 8 with
+    | Some _ -> arr.[0]
+    | None -> None
+
+let private handleToAddr (h: CHandle<unit>) : int =
+    match hip_calloc 1 8 with
+    | None -> 0
+    | Some tmp ->
+        let arr : option<CHandle<unit>> array = Array.zeroCreate 1
+        arr.[0] <- Some h
+        let _ = hip_mempcpy_handles tmp arr 8
+        let b : int array = Array.zeroCreate 8
+        let _ = hip_memcpy_out_bytes b tmp 8
+        hip_free tmp
+        readU64LE b 0
+
+let private putU64Slot (cursor: option<CHandle<unit>>) (v: int) : option<CHandle<unit>> =
+    match cursor with
+    | None -> None
+    | Some p ->
+        let b : int array = Array.zeroCreate 8
+        writeU64LE b 0 v
+        hip_mempcpy_bytes p b 8
+
+let private putHandleSlot (cursor: option<CHandle<unit>>) (h: option<CHandle<unit>>) : option<CHandle<unit>> =
+    match cursor with
+    | None -> None
+    | Some p ->
+        match h with
+        | Some ptr ->
+            let arr : option<CHandle<unit>> array = Array.zeroCreate 1
+            arr.[0] <- Some ptr
+            hip_mempcpy_handles p arr 8
+        | None ->
+            let zeros : int array = Array.zeroCreate 8
+            hip_mempcpy_bytes p zeros 8
+
+/// Initializes the AMD ROCm HIP runtime driver (`hipInit(0)`).
+let init () : bool =
+    hipInit 0 = 0
+
+/// Synchronizes the current HIP device (`hipDeviceSynchronize`).
+let sync () : bool =
+    hipDeviceSynchronize () = 0
+
+/// Loads an AMD HSACO code object file via `hipModuleLoad`.
+let loadModule (path: string) : option<CHandle<unit>> =
+    if path.Length = 0 then None
+    else
+        match hip_calloc 1 8 with
+        | None -> None
+        | Some slot ->
+            let rc = hipModuleLoad slot path
+            let res = if rc = 0 then readOutHandle slot else None
+            hip_free slot
+            res
+
+/// Unloads a loaded HIP module.
+let unloadModule (hmod: CHandle<unit>) : unit =
+    let _ = hipModuleUnload hmod
+    ()
+
+/// Resolves a kernel entry function symbol from a loaded HIP module.
+let getFunction (hmod: CHandle<unit>) (symbol: string) : option<CHandle<unit>> =
+    if symbol.Length = 0 then None
+    else
+        match hip_calloc 1 8 with
+        | None -> None
+        | Some slot ->
+            let rc = hipModuleGetFunction slot hmod symbol
+            let res = if rc = 0 then readOutHandle slot else None
+            hip_free slot
+            res
+
+/// Allocates `sizeBytes` in device memory (`hipMalloc`).
+let allocDeviceBuffer (sizeBytes: int) : option<CHandle<unit>> =
+    if sizeBytes <= 0 then None
+    else
+        match hip_calloc 1 8 with
+        | None -> None
+        | Some slot ->
+            let rc = hipMalloc slot (clampU64 sizeBytes)
+            let res = if rc = 0 then readOutHandle slot else None
+            hip_free slot
+            res
+
+/// Frees a device buffer allocated with `allocDeviceBuffer`.
+let freeDeviceBuffer (devPtr: CHandle<unit>) : unit =
+    let _ = hipFree devPtr
+    ()
+
+/// Copies `count` 64-bit Clef integers from `src` to `devDst` via `hipMemcpyHtoD`.
+let uploadInt64Array (devDst: CHandle<unit>) (src: int array) (count: int) : bool =
+    if count <= 0 || count > src.Length || count > 67108864 then false
+    else hip_memcpy_htod_i64 devDst src (clampU64 (count * 8)) = 0
+
+/// Imports a GBM/DMA-BUF prime FD (`hipExternalMemoryHandleTypeOpaqueFd = 1`) into
+/// the GPU address space zero-copy and returns both the handle and its 64-bit VA.
+let importDmaBuf (fd: int) (sizeBytes: int) : option<ImportedExternalMemory> =
+    if fd < 0 || sizeBytes <= 0 then None
+    else
+        match hip_calloc 1 104, hip_calloc 1 88, hip_calloc 1 8, hip_calloc 1 8 with
+        | Some hDescPtr, Some bDescPtr, Some extSlot, Some devSlot ->
+            // hipExternalMemoryHandleDesc (104 bytes on x86_64 LP64):
+            //   0..3: type = 1 (OpaqueFd), 8..11: handle.fd, 24..31: size
+            let hBytes : int array = Array.zeroCreate 104
+            writeU32LE hBytes 0 1
+            writeU32LE hBytes 8 fd
+            writeU64LE hBytes 24 sizeBytes
+            let _ = hip_mempcpy_bytes hDescPtr hBytes 104
+
+            let rc1 = hipImportExternalMemory extSlot hDescPtr
+            let result =
+                if rc1 <> 0 then None
+                else
+                    match readOutHandle extSlot with
+                    | None -> None
+                    | Some extMem ->
+                        // hipExternalMemoryBufferDesc (88 bytes on x86_64 LP64):
+                        //   0..7: offset = 0, 8..15: size
+                        let bBytes : int array = Array.zeroCreate 88
+                        writeU64LE bBytes 0 0
+                        writeU64LE bBytes 8 sizeBytes
+                        let _ = hip_mempcpy_bytes bDescPtr bBytes 88
+
+                        let rc2 = hipExternalMemoryGetMappedBuffer devSlot extMem bDescPtr
+                        if rc2 <> 0 then
+                            let _ = hipDestroyExternalMemory extMem
+                            None
+                        else
+                            match readOutHandle devSlot with
+                            | None ->
+                                let _ = hipDestroyExternalMemory extMem
+                                None
+                            | Some devPtr ->
+                                let addrBytes : int array = Array.zeroCreate 8
+                                let _ = hip_memcpy_out_bytes addrBytes devSlot 8
+                                let addr = readU64LE addrBytes 0
+                                Some { ExtMem = extMem; DevicePtr = devPtr; DeviceAddr = addr }
+
+            hip_free hDescPtr
+            hip_free bDescPtr
+            hip_free extSlot
+            hip_free devSlot
+            result
+        | a, b, c, d ->
+            match a with | Some p -> hip_free p | None -> ()
+            match b with | Some p -> hip_free p | None -> ()
+            match c with | Some p -> hip_free p | None -> ()
+            match d with | Some p -> hip_free p | None -> ()
+            None
+
+/// Releases an imported DMA-BUF external memory mapping.
+let destroyImportedExternalMemory (m: ImportedExternalMemory) : unit =
+    let _ = hipFree m.DevicePtr
+    let _ = hipDestroyExternalMemory m.ExtMem
+    ()
+
+/// Launches a 1D Clef/MLIR 2-memref GPU kernel (`(table: memref<?xi64>, out: memref<?xi32>, n: i64)`)
+/// using the 11-slot expanded MLIR memref descriptor ABI and synchronizes on completion.
+let launchMemref2Kernel (fn: CHandle<unit>) (gridX: int) (blockX: int) (tableDevPtr: CHandle<unit>) (tableLen: int) (outDevAddr: int) (outLen: int) (n: int) : bool =
+    if gridX <= 0 || blockX <= 0 || tableLen <= 0 || outLen <= 0 || n <= 0 then false
+    else
+        let tableAddr = handleToAddr tableDevPtr
+        if tableAddr = 0 || outDevAddr = 0 then false
+        else
+            match hip_calloc 11 8, hip_calloc 11 8 with
+            | Some slotsPtr, Some argvPtr ->
+                // Fill 11 64-bit parameter values while capturing &slots[0..10] via mempcpy.
+                let s0 = Some slotsPtr
+                let s1 = putU64Slot s0 tableAddr
+                let s2 = putU64Slot s1 tableAddr
+                let s3 = putU64Slot s2 0
+                let s4 = putU64Slot s3 tableLen
+                let s5 = putU64Slot s4 1
+                let s6 = putU64Slot s5 outDevAddr
+                let s7 = putU64Slot s6 outDevAddr
+                let s8 = putU64Slot s7 0
+                let s9 = putU64Slot s8 outLen
+                let s10 = putU64Slot s9 1
+                let _ = putU64Slot s10 n
+
+                let a0 = Some argvPtr
+                let a1 = putHandleSlot a0 s0
+                let a2 = putHandleSlot a1 s1
+                let a3 = putHandleSlot a2 s2
+                let a4 = putHandleSlot a3 s3
+                let a5 = putHandleSlot a4 s4
+                let a6 = putHandleSlot a5 s5
+                let a7 = putHandleSlot a6 s6
+                let a8 = putHandleSlot a7 s7
+                let a9 = putHandleSlot a8 s8
+                let a10 = putHandleSlot a9 s9
+                let _ = putHandleSlot a10 s10
+
+                let launchRc =
+                    hipModuleLaunchKernel fn (clampU32 gridX) 1 1 (clampU32 blockX) 1 1 0 None (Some argvPtr) None
+                let ok =
+                    if launchRc = 0 then hipDeviceSynchronize () = 0
+                    else false
+                hip_free slotsPtr
+                hip_free argvPtr
+                ok
+            | Some p, None -> hip_free p; false
+            | None, Some p -> hip_free p; false
+            | None, None -> false

@@ -17,7 +17,6 @@ let private scratchRoot () =
     Path.Combine(Path.GetTempPath(), "fidelity-platform-tests")
 
 let arielStages = [ "Allocation"; "CreateJoin"; "EmptyOutput"; "Startup"; "Affinity"; "Lifecycle" ]
-let waylandStages = [ "InterfaceTables"; "ResvgIdentity" ]
 let expectedEmptyOutputMessage = "Foreign reference newthread requires at least one element"
 
 type NativeRunnerOptions = {
@@ -637,14 +636,6 @@ let arielNativeExpectoSuite (opts: NativeRunnerOptions) : Result<Test, string> =
                 |> Result.bind (fun (rc, stdout, stderr) ->
                     if rc = 0 then Ok ()
                     else Error (sprintf "native gate failed with status %d; stdout=%s stderr=%s" rc (stdout.Trim()) (stderr.Trim())))))
-
-let waylandNativeExpectoSuite (opts: NativeRunnerOptions) : Result<Test, string> =
-    let projectDir = Path.Combine(repoRoot, "tests/WaylandNative")
-    buildStageExpectoSuite "WaylandNative display gates" "display-native" projectDir opts waylandStages 600000 (fun _ _ binary ->
-        runProcess "prlimit" [ "--core=0"; binary ] repoRoot 30000
-        |> Result.bind (fun (rc, stdout, stderr) ->
-            if rc = 0 then Ok ()
-            else Error (sprintf "native gate failed with status %d; stdout=%s stderr=%s" rc (stdout.Trim()) (stderr.Trim()))))
 
 let private affinityProbeC = """#define _GNU_SOURCE
 #include <sched.h>
