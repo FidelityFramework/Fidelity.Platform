@@ -2,6 +2,8 @@
 
 Platform declarations, hardware descriptions, execution environments, protocols, and workload profiles for the Fidelity framework.
 
+[Wiki](https://forge.brdpt.dev/FidelityFramework/Platform/wiki/Home) | [Canonical Spec](https://forge.brdpt.dev/FidelityFramework/Platform/wiki/CANONICAL_PLATFORM_SPEC) | [Composition](https://forge.brdpt.dev/FidelityFramework/Platform/wiki/PLATFORM_COMPOSITION) | [Display Model](https://forge.brdpt.dev/FidelityFramework/Platform/wiki/DISPLAY_MODEL) | [Issues](https://forge.brdpt.dev/FidelityFramework/Platform/issues) | [Milestones](https://forge.brdpt.dev/FidelityFramework/Platform/milestones)
+
 Normative specifications for `PlatformDescriptor`, package ownership and selection, MMIO/device-access predicates, and scoped callbacks live in [clef-lang-spec](https://forge.brdpt.dev/FidelityFramework/clef-lang-spec/src/branch/main/spec/platform-bindings.md).
 
 ## Layout
