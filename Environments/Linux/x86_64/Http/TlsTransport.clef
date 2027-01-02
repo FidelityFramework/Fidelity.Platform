@@ -95,12 +95,13 @@ module TlsTransport =
 
     let readErrno () : int =
         let p = c_errno_location ()
-        if errnoScratch.Length >= 4 then
-            let _ = c_memcpy_handle errnoScratch p 4
-            (errnoScratch.[0] &&& 255)
-            ||| ((errnoScratch.[1] &&& 255) <<< 8)
-            ||| ((errnoScratch.[2] &&& 255) <<< 16)
-            ||| ((errnoScratch.[3] &&& 255) <<< 24)
+        let scratch = errnoScratch
+        if scratch.Length >= 4 then
+            let _ = c_memcpy_handle scratch p 4
+            (scratch.[0] &&& 255)
+            ||| ((scratch.[1] &&& 255) <<< 8)
+            ||| ((scratch.[2] &&& 255) <<< 16)
+            ||| ((scratch.[3] &&& 255) <<< 24)
         else
             0
 
@@ -146,7 +147,7 @@ module TlsTransport =
     let createClientSession (ctx: TlsContext) (fd: int) (serverName: string) : Result<TlsSession, HttpError> =
         if ctx.Closed then
             Error (TlsInitFailed "TlsContext already closed")
-        elif fd < 0 then
+        elif fd < 0 || fd > 2147483647 then
             Error (TlsInitFailed "invalid socket fd")
         else
             match SSL_new ctx.Ctx with
@@ -198,7 +199,7 @@ module TlsTransport =
                         TlsFailed err
 
     let readNonBlocking (sess: TlsSession) (buf: int array) (maxLen: int) : TlsIoResult =
-        if sess.Closed || sess.FatalIo || maxLen <= 0 || maxLen > buf.Length then
+        if sess.Closed || sess.FatalIo || maxLen <= 0 || maxLen > buf.Length || maxLen > 2147483647 then
             TlsIoError (-1)
         else
             drainErrQueue ()
@@ -232,7 +233,8 @@ module TlsTransport =
         else
             // Always copy at most 16 KiB into WriteScratch (even when off = 0) so the FFI marshaller
             // never allocates/packs an entire multi-megabyte request or multipart part array.
-            let take = if len <= sess.WriteScratch.Length then len else sess.WriteScratch.Length
+            let take0 = if len <= sess.WriteScratch.Length then len else sess.WriteScratch.Length
+            let take = if take0 <= 16384 then take0 else 16384
             let mutable i = 0
             while i < take do
                 sess.WriteScratch.[i] <- buf.[off + i]

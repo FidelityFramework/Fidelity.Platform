@@ -80,13 +80,14 @@ module PosixTcpServer : gradeZero =
 
     let readErrno () : int =
         let p = c_errno_location ()
-        if errnoScratch.Length >= 4 then
-            let _ = c_memcpy_handle errnoScratch p 4
+        let scratch = errnoScratch
+        if scratch.Length >= 4 then
+            let _ = c_memcpy_handle scratch p 4
             let v =
-                (errnoScratch.[0] &&& 255)
-                ||| ((errnoScratch.[1] &&& 255) <<< 8)
-                ||| ((errnoScratch.[2] &&& 255) <<< 16)
-                ||| ((errnoScratch.[3] &&& 255) <<< 24)
+                (scratch.[0] &&& 255)
+                ||| ((scratch.[1] &&& 255) <<< 8)
+                ||| ((scratch.[2] &&& 255) <<< 16)
+                ||| ((scratch.[3] &&& 255) <<< 24)
             if v > 0 then v else EINVAL
         else
             EINVAL
@@ -226,8 +227,9 @@ module PosixTcpServer : gradeZero =
             if c_getsockname fd sa lenBuf <> 0 then
                 Error (readErrno ())
             else
-                let netPort = (sa.[2] &&& 255) ||| ((sa.[3] &&& 255) <<< 8)
-                Ok (c_ntohs netPort)
+                let netPort = ((sa.[2] &&& 255) ||| ((sa.[3] &&& 255) <<< 8)) &&& 65535
+                if netPort >= 0 && netPort <= 65535 then Ok (c_ntohs netPort)
+                else Error EINVAL
 
     let acceptIpv4NonBlocking (listenFd: int) : Result<int * int * int, int> =
         if listenFd < 0 || listenFd > 2147483647 then Error EBADF
@@ -244,9 +246,12 @@ module PosixTcpServer : gradeZero =
                     ||| ((sa.[5] &&& 255) <<< 16)
                     ||| ((sa.[6] &&& 255) <<< 8)
                     ||| (sa.[7] &&& 255)
-                let netPort = (sa.[2] &&& 255) ||| ((sa.[3] &&& 255) <<< 8)
-                let peerPort = c_ntohs netPort
-                Ok (cfd, ipv4Be, peerPort)
+                let netPort = ((sa.[2] &&& 255) ||| ((sa.[3] &&& 255) <<< 8)) &&& 65535
+                if netPort >= 0 && netPort <= 65535 then
+                    let peerPort = c_ntohs netPort
+                    Ok (cfd, ipv4Be, peerPort)
+                else
+                    Error EINVAL
 
     let connectIpv4NonBlocking (fd: int) (a: int) (b: int) (c: int) (d: int) (port: int) : Result<bool, int> =
         if fd < 0 || fd > 2147483647 || not (isValidOctet a) || not (isValidOctet b) || not (isValidOctet c) || not (isValidOctet d) || not (isValidPort port) then
@@ -281,52 +286,54 @@ module PosixTcpServer : gradeZero =
         let fLen = View.length fds
         let eLen = View.length events
         let rLen = View.length revents
-        if count < 0 || count > MAX_POLL_FDS || count > fLen || count > eLen || count > rLen || count > pollSlotScratch.Length || timeoutMs < -1 || timeoutMs > 2147483647 then
+        let slots = pollSlotScratch
+        if count < 0 || count > MAX_POLL_FDS || count > fLen || count > eLen || count > rLen || count > slots.Length || timeoutMs < -1 || timeoutMs > 2147483647 then
             Error EINVAL
         else
             let mutable i = 0
             let mutable badEntry = false
             while i < count && not badEntry do
-                invariant (0 <= i && i <= count && count <= fLen && count <= eLen && count <= pollSlotScratch.Length)
+                invariant (0 <= i && i <= count && count <= fLen && count <= eLen && count <= slots.Length)
                 decreases (count - i)
                 let fdVal = fds.[i]
                 let evVal = events.[i]
                 if fdVal < 0 || fdVal > 2147483647 || evVal < 0 || evVal > 65535 then
                     badEntry <- true
                 else
-                    pollSlotScratch.[i] <- packPollFd fdVal evVal
+                    slots.[i] <- packPollFd fdVal evVal
                 i <- i + 1
             if badEntry then
                 Error EINVAL
             else
-                let rc = c_poll pollSlotScratch count timeoutMs
+                let rc = c_poll slots count timeoutMs
                 if rc < 0 then
                     Error (readErrno ())
                 else
                     let mutable j = 0
                     while j < count do
-                        invariant (0 <= j && j <= count && count <= rLen && count <= pollSlotScratch.Length)
+                        invariant (0 <= j && j <= count && count <= rLen && count <= slots.Length)
                         decreases (count - j)
-                        revents.[j] <- unpackPollRevents pollSlotScratch.[j]
+                        revents.[j] <- unpackPollRevents slots.[j]
                         j <- j + 1
                     Ok rc
 
     let sendNonBlocking (fd: int) (src: ReadOnlyView<int>) (off: int) (len: int) : Result<int, int> =
         let sLen = View.length src
+        let buf = ioScratch
         if fd < 0 || fd > 2147483647 then Error EBADF
         elif off < 0 || len < 0 || off > sLen || len > sLen - off then Error EINVAL
         elif len = 0 then Ok 0
         else
-            let chunk = if len < ioScratch.Length then len else ioScratch.Length
-            if chunk < 0 || chunk > MAX_IO_CHUNK || chunk > ioScratch.Length then Error EINVAL
+            let chunk = if len < buf.Length then len else buf.Length
+            if chunk < 0 || chunk > MAX_IO_CHUNK || chunk > buf.Length then Error EINVAL
             else
                 let mutable i = 0
                 while i < chunk do
-                    invariant (0 <= i && i <= chunk && chunk <= ioScratch.Length && off >= 0 && off + chunk <= sLen)
+                    invariant (0 <= i && i <= chunk && chunk <= buf.Length && off >= 0 && off + chunk <= sLen)
                     decreases (chunk - i)
-                    ioScratch.[i] <- src.[off + i] &&& 255
+                    buf.[i] <- src.[off + i] &&& 255
                     i <- i + 1
-                let wrote = c_send fd ioScratch chunk (MSG_DONTWAIT ||| MSG_NOSIGNAL)
+                let wrote = c_send fd buf chunk (MSG_DONTWAIT ||| MSG_NOSIGNAL)
                 if wrote < 0 then
                     Error (readErrno ())
                 elif wrote > chunk then
@@ -336,14 +343,15 @@ module PosixTcpServer : gradeZero =
 
     let recvNonBlocking (fd: int) (dst: View<int>) (off: int) (len: int) : Result<int, int> =
         let dLen = View.length dst
+        let buf = ioScratch
         if fd < 0 || fd > 2147483647 then Error EBADF
         elif off < 0 || len < 0 || off > dLen || len > dLen - off then Error EINVAL
         elif len = 0 then Ok 0
         else
-            let chunk = if len < ioScratch.Length then len else ioScratch.Length
-            if chunk < 0 || chunk > MAX_IO_CHUNK || chunk > ioScratch.Length then Error EINVAL
+            let chunk = if len < buf.Length then len else buf.Length
+            if chunk < 0 || chunk > MAX_IO_CHUNK || chunk > buf.Length then Error EINVAL
             else
-                let got = c_recv fd ioScratch chunk MSG_DONTWAIT
+                let got = c_recv fd buf chunk MSG_DONTWAIT
                 if got < 0 then
                     Error (readErrno ())
                 elif got > chunk then
@@ -351,9 +359,9 @@ module PosixTcpServer : gradeZero =
                 else
                     let mutable i = 0
                     while i < got do
-                        invariant (0 <= i && i <= got && got <= chunk && chunk <= ioScratch.Length && off >= 0 && off + got <= dLen)
+                        invariant (0 <= i && i <= got && got <= chunk && chunk <= buf.Length && off >= 0 && off + got <= dLen)
                         decreases (got - i)
-                        dst.[off + i] <- ioScratch.[i] &&& 255
+                        dst.[off + i] <- buf.[i] &&& 255
                         i <- i + 1
                     Ok got
 

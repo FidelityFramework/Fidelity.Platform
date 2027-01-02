@@ -221,7 +221,9 @@ module HttpCodec : gradeZero =
     let copyBytesInto (dst: int array) (dstOff: int) (src: int array) : int =
         let mutable i = 0
         while i < src.Length do
-            dst.[dstOff + i] <- src.[i] &&& 255
+            let dIdx = dstOff + i
+            if dIdx >= 0 && dIdx < dst.Length then
+                dst.[dIdx] <- src.[i] &&& 255
             i <- i + 1
         dstOff + src.Length
 
@@ -273,7 +275,7 @@ module HttpCodec : gradeZero =
                             dashDash.Length + bBytes.Length + crlf.Length
                             + dispPrefix.Length + en.Length + fileLen + quoteCrlf.Length
                             + ctLen + crlf.Length
-                        let out : int array = Array.zeroCreate total
+                        let out : int array = Array.zeroCreate (max 0 total)
                         let mutable pos = 0
                         pos <- copyBytesInto out pos dashDash
                         pos <- copyBytesInto out pos bBytes
@@ -301,7 +303,7 @@ module HttpCodec : gradeZero =
         | Ok bBytes ->
             let dashDash = String.toBytes "--"
             let crlf = String.toBytes "\r\n"
-            let out : int array = Array.zeroCreate (dashDash.Length + bBytes.Length + dashDash.Length + crlf.Length)
+            let out : int array = Array.zeroCreate (max 0 (dashDash.Length + bBytes.Length + dashDash.Length + crlf.Length))
             let mutable pos = 0
             pos <- copyBytesInto out pos dashDash
             pos <- copyBytesInto out pos bBytes
@@ -336,7 +338,7 @@ module HttpCodec : gradeZero =
         match multipartContentLength boundary parts with
         | Error e -> Error e
         | Ok totalLen ->
-            let out : int array = Array.zeroCreate totalLen
+            let out : int array = Array.zeroCreate (max 0 totalLen)
             let crlf = String.toBytes "\r\n"
             let mutable pos = 0
             let mutable errOpt : Result<unit, HttpError> = Ok ()
@@ -485,7 +487,7 @@ module HttpCodec : gradeZero =
                         hdrTotal <- hdrTotal + nameBytes.[i].Length + colonSp.Length + valBytes.[i].Length + crlf.Length
                         i <- i + 1
 
-                    let out : int array = Array.zeroCreate hdrTotal
+                    let out : int array = Array.zeroCreate (max 0 hdrTotal)
                     let mutable pos = 0
                     pos <- copyBytesInto out pos methBytes
                     pos <- copyBytesInto out pos sp
@@ -520,16 +522,19 @@ module HttpCodec : gradeZero =
             match bodyRes with
             | Error e -> Error e
             | Ok bodyBytes ->
-                let out : int array = Array.zeroCreate (headBytes.Length + bodyBytes.Length)
+                let out : int array = Array.zeroCreate (max 0 (headBytes.Length + bodyBytes.Length))
                 let pos = copyBytesInto out 0 headBytes
                 let _ = copyBytesInto out pos bodyBytes
                 Ok out
 
     let sliceToString (buf: int array) (off: int) (len: int) : string =
-        let a : int array = Array.zeroCreate len
+        let safeLen = if len > 0 then len else 0
+        let a : int array = Array.zeroCreate safeLen
         let mutable i = 0
-        while i < len do
-            a.[i] <- buf.[off + i] &&& 255
+        while i < safeLen do
+            let idx = off + i
+            if idx >= 0 && idx < buf.Length then
+                a.[i] <- buf.[idx] &&& 255
             i <- i + 1
         String.fromBytes a
 
@@ -728,7 +733,7 @@ module HttpCodec : gradeZero =
                     if not countOk then
                         Error (ProtocolError "malformed HTTP header framing")
                     else
-                        let headers : HttpHeader array = Array.create hCount { Name = ""; Value = "" }
+                        let headers : HttpHeader array = Array.create (max 0 hCount) { Name = ""; Value = "" }
                         let mutable hi = 0
                         let mutable parseErr : option<string> = None
                         lp <- statusEnd + 2
@@ -750,7 +755,8 @@ module HttpCodec : gradeZero =
                                 let vStart = trimStart raw (colon + 1) le
                                 let vEnd = trimEnd raw vStart le
                                 let hVal = sliceToString raw vStart (vEnd - vStart)
-                                headers.[hi] <- { Name = hName; Value = hVal }
+                                if hi >= 0 && hi < headers.Length then
+                                    headers.[hi] <- { Name = hName; Value = hVal }
                                 hi <- hi + 1
                                 lp <- le + 2
                         match parseErr with
@@ -939,7 +945,7 @@ module HttpCodec : gradeZero =
     let decodeChunked (buf: int array) (startPos: int) (endPos: int) (maxBodyBytes: int) : Result<int array, HttpError> =
         let mutable pos = startPos
         let mutable cap = if maxBodyBytes < 256 then maxBodyBytes else 256
-        let mutable out : int array = Array.zeroCreate cap
+        let mutable out : int array = Array.zeroCreate (max 0 cap)
         let mutable outLen = 0
         let mutable finished = false
         let mutable errOpt : Result<unit, HttpError> = Ok ()
@@ -995,7 +1001,7 @@ module HttpCodec : gradeZero =
                                 while nextCap < outLen + sizeVal do
                                     let d = nextCap * 2
                                     nextCap <- if d > maxBodyBytes || d < nextCap then maxBodyBytes else d
-                                let nextArr : int array = Array.zeroCreate nextCap
+                                let nextArr : int array = Array.zeroCreate (max 0 nextCap)
                                 let mutable ci = 0
                                 while ci < outLen do
                                     nextArr.[ci] <- out.[ci]
@@ -1011,9 +1017,9 @@ module HttpCodec : gradeZero =
         match errOpt with
         | Error e -> Error e
         | Ok () ->
-            let exact : int array = Array.zeroCreate outLen
+            let exact : int array = Array.zeroCreate (max 0 outLen)
             let mutable i = 0
-            while i < outLen do
+            while i < outLen && i < exact.Length && i < out.Length do
                 exact.[i] <- out.[i]
                 i <- i + 1
             Ok exact
@@ -1075,10 +1081,12 @@ module HttpCodec : gradeZero =
                                 elif rawLen - h.BodyStart < cl then
                                     Error (ProtocolError "truncated Content-Length response body")
                                 else
-                                    let b : int array = Array.zeroCreate cl
+                                    let b : int array = Array.zeroCreate (max 0 cl)
                                     let mutable k = 0
-                                    while k < cl do
-                                        b.[k] <- raw.[h.BodyStart + k] &&& 255
+                                    while k < cl && k < b.Length do
+                                        let idx = h.BodyStart + k
+                                        if idx >= 0 && idx < raw.Length then
+                                            b.[k] <- raw.[idx] &&& 255
                                         k <- k + 1
                                     Ok b
                             | None ->
@@ -1086,10 +1094,12 @@ module HttpCodec : gradeZero =
                                 if avail > maxBodyBytes then
                                     Error ResponseTooLarge
                                 else
-                                    let b : int array = Array.zeroCreate avail
+                                    let b : int array = Array.zeroCreate (max 0 avail)
                                     let mutable k = 0
-                                    while k < avail do
-                                        b.[k] <- raw.[h.BodyStart + k] &&& 255
+                                    while k < avail && k < b.Length do
+                                        let idx = h.BodyStart + k
+                                        if idx >= 0 && idx < raw.Length then
+                                            b.[k] <- raw.[idx] &&& 255
                                         k <- k + 1
                                     Ok b
                     match rawBodyRes with

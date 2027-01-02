@@ -121,8 +121,12 @@ module GzipInflate : gradeZero =
                 else
                     let b = br.Buf.[br.BytePos] &&& 255
                     br.BytePos <- br.BytePos + 1
-                    br.BitBuf <- br.BitBuf ||| (b <<< br.BitCount)
-                    br.BitCount <- br.BitCount + 8
+                    let sh = br.BitCount
+                    if sh >= 0 && sh <= 55 then
+                        br.BitBuf <- br.BitBuf ||| (b <<< sh)
+                        br.BitCount <- sh + 8
+                    else
+                        br.Failed <- true
             if br.Failed then
                 0
             else
@@ -184,11 +188,13 @@ module GzipInflate : gradeZero =
                     bits <- bits + 1
                 let syms : int array = Array.zeroCreate (if sum > 0 then sum else 1)
                 i <- 0
-                while i < nSyms do
+                while i < nSyms && i < lengths.Length do
                     let l = lengths.[i]
-                    if l > 0 then
-                        syms.[offs.[l]] <- i
-                        offs.[l] <- offs.[l] + 1
+                    if l > 0 && l < offs.Length then
+                        let dstIdx = offs.[l]
+                        if dstIdx >= 0 && dstIdx < syms.Length then
+                            syms.[dstIdx] <- i
+                        offs.[l] <- dstIdx + 1
                     i <- i + 1
                 Ok { Count = counts; Symbol = syms }
 
@@ -307,8 +313,11 @@ module GzipInflate : gradeZero =
         else
             let clLens : int array = Array.zeroCreate 19
             let mutable i = 0
-            while i < hclen do
-                clLens.[codeLenOrder.[i]] <- readBits br 3
+            while i < hclen && i < codeLenOrder.Length do
+                let ord = codeLenOrder.[i]
+                let v = readBits br 3
+                if ord >= 0 && ord < clLens.Length then
+                    clLens.[ord] <- v
                 i <- i + 1
             if br.Failed then
                 Error (DecompressionFailed "truncated dynamic code-length table")
@@ -317,7 +326,7 @@ module GzipInflate : gradeZero =
                 | Error e -> Error e
                 | Ok clTab ->
                     let total = hlit + hdist
-                    let allLens : int array = Array.zeroCreate total
+                    let allLens : int array = Array.zeroCreate (max 0 total)
                     let mutable idx = 0
                     let mutable errOpt : Result<unit, HttpError> = Ok ()
                     while idx < total && (match errOpt with | Ok () -> true | Error _ -> false) do
@@ -356,8 +365,8 @@ module GzipInflate : gradeZero =
                     match errOpt with
                     | Error e -> Error e
                     | Ok () ->
-                        let litLens : int array = Array.zeroCreate hlit
-                        let distLens : int array = Array.zeroCreate hdist
+                        let litLens : int array = Array.zeroCreate (max 0 hlit)
+                        let distLens : int array = Array.zeroCreate (max 0 hdist)
                         i <- 0
                         while i < hlit do
                             litLens.[i] <- allLens.[i]
@@ -415,9 +424,10 @@ module GzipInflate : gradeZero =
         errOpt
 
     let extractExact (ob: OutBuf) : int array =
-        let exact : int array = Array.zeroCreate ob.Len
+        let safeLen = if ob.Len > 0 && ob.Len <= ob.Data.Length then ob.Len else 0
+        let exact : int array = Array.zeroCreate safeLen
         let mutable i = 0
-        while i < ob.Len do
+        while i < safeLen do
             exact.[i] <- ob.Data.[i]
             i <- i + 1
         exact
