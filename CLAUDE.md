@@ -1,6 +1,6 @@
 # Platform — Agent Rules, Anti-Drift Contract & Specification Authority
 
-- **Repository Role:** Layer 1 platform descriptors, hardware/OS bindings (`Sys`, POSIX/Win32/Wayland/ROCm/XRT), MMIO/device-grant packages, Ariel scheduler, and PHG-based platform admission tests.
+- **Repository Role:** Layer 1 platform descriptors, hardware/OS bindings (`Sys`, POSIX/Win32/ROCm/XRT), MMIO/device-grant packages, and PHG-based platform admission tests (scheduling braids and Ariel live in `FidelityFramework/Scheduling` and `Clef.Core.Ariel`).
 - **Governing Spec Chapters (under `$SpecRoot`):** `spec/03-operation-placement.md` (Layer 1 platform bindings & `Sys`), `spec/09-representation.md` (platform predicates, memory regions, AccessLattice, concurrency, FFI/BAREWire), `spec/diagnostics-catalog.md`.
 - **Repo-Specific Invariants:**
   - Do not add standalone specification documents, status snapshots, or generator reports here — all normative contracts live in `$SpecRoot`.

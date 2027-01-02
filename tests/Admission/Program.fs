@@ -865,28 +865,18 @@ let main args =
     match List.ofArray args with
     | [ "--pthread-abi" ] ->
         Expecto.Tests.runTestsWithCLIArgs [] [||] PthreadAbiTests.tests
-    | [ "--ariel-lifecycle" ] ->
-        Expecto.Tests.runTestsWithCLIArgs [] [||] ArielLifecycleModelTests.tests
     | [ "--svd" ] ->
         Expecto.Tests.runTestsWithCLIArgs [] [||] SvdToClefTests.tests
-    | [ "--native-runners-unit" ] ->
-        Expecto.Tests.runTestsWithCLIArgs [] [||] PlatformNativeRunners.unitTests
-    | "--ariel-native" :: rest ->
-        match PlatformNativeRunners.parseNativeRunnerOptions rest |> Result.bind PlatformNativeRunners.arielNativeExpectoSuite with
-        | Error msg -> eprintfn "%s" msg; 1
-        | Ok suite -> Expecto.Tests.runTestsWithCLIArgs [] [||] suite
     | [] ->
         let admissionExit = runAdmissionChecks ()
         let expectoSuite =
             Expecto.Tests.testList "Platform .NET validation suites" [
                 PthreadAbiTests.tests
-                ArielLifecycleModelTests.tests
                 SvdToClefTests.tests
-                PlatformNativeRunners.unitTests
             ]
         let expectoExit = Expecto.Tests.runTestsWithCLIArgs [] [||] expectoSuite
         max admissionExit expectoExit
     | other ->
         eprintfn "Unknown arguments: %s" (String.concat " " other)
-        eprintfn "Supported flags: [--pthread-abi | --ariel-lifecycle | --svd | --native-runners-unit | --ariel-native [--composer <dll>] [--stages ...] [--artifacts-dir <dir>]]"
+        eprintfn "Supported flags: [--pthread-abi | --svd]"
         1

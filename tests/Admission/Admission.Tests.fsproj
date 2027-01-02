@@ -22,8 +22,6 @@
     <Compile Include="@(ReferenceSource->'$(BaseIntermediateOutputPath)reference/%(TestName).fs')" />
     <Compile Include="PhgPlatformReader.fs" />
     <Compile Include="../Pthread/AbiTests.fs" />
-    <Compile Include="../Ariel/LifecycleModelTests.fs" />
-    <Compile Include="../Ariel/NativeRunnerTests.fs" />
     <Compile Include="../Svd/SvdToClefTests.fs" />
     <Compile Include="Program.fs" />
     <PackageReference Include="Expecto" Version="11.1.1" />

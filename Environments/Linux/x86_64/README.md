@@ -17,7 +17,8 @@ or another implemented profile. The
 selector of the same default profile description, with its metadata dependencies
 and Console but without the rest of the binding tree.
 
-Linux OS substrate bindings (Storage, Net, Sync, Http, Libc, Pthread, SQLite) and Ariel remain in this environment.
+Linux OS substrate bindings (Storage, Net, Sync, Http, Libc, Pthread, SQLite) remain in this environment.
+Scheduling braids and the target-transparent Ariel contract live in `FidelityFramework/Scheduling` (and `Clef.Core.Ariel`), bound automatically by `[platform]` in `.fidproj`.
 Display, windowing, and compositor hosts (`Wayland`, `GBM`, `GTK3/WebKit`, `Terminal`) live in `FidelityFramework/UI/src/Hosts/`, and SVG rasterization lives in `FidelityFramework/Image`.
 [ROCm](ROCm/README.md) and [XRT](XRT/README.md) are CPU-hosted library integrations;
 their presence does not create a GPU/NPU compilation target.
