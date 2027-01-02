@@ -30,12 +30,13 @@ module PosixDurableStore : gradeZero =
 
     let readErrno () : int =
         let p = c_errno_location ()
-        if errnoScratch.Length >= 4 then
-            let _ = c_memcpy_handle errnoScratch p 4
-            (errnoScratch.[0] &&& 255)
-            ||| ((errnoScratch.[1] &&& 255) <<< 8)
-            ||| ((errnoScratch.[2] &&& 255) <<< 16)
-            ||| ((errnoScratch.[3] &&& 255) <<< 24)
+        let buf = errnoScratch
+        if buf.Length >= 4 then
+            let _ = c_memcpy_handle buf p 4
+            (buf.[0] &&& 255)
+            ||| ((buf.[1] &&& 255) <<< 8)
+            ||| ((buf.[2] &&& 255) <<< 16)
+            ||| ((buf.[3] &&& 255) <<< 24)
         else
             0
 
@@ -119,24 +120,25 @@ module PosixDurableStore : gradeZero =
         else
             let mutable off = 0
             let mutable ok = true
-            let bufCap = ioChunkBuf.Length
+            let buf = ioChunkBuf
+            let bufCap = buf.Length
             while off < len && ok do
                 let rem = len - off
                 let chunk0 = if rem > IO_CHUNK then IO_CHUNK else rem
                 let chunk = if chunk0 > bufCap then bufCap else chunk0
-                if chunk <= 0 then
+                if chunk <= 0 || chunk > buf.Length then
                     ok <- false
                 else
                     let mutable i = 0
-                    while i < chunk && ok do
+                    while i < chunk && i < buf.Length && ok do
                         let idx = off + i
                         if idx >= 0 && idx < dLen then
-                            ioChunkBuf.[i] <- data.[idx] &&& 255
+                            buf.[i] <- data.[idx] &&& 255
                         else
                             ok <- false
                         i <- i + 1
-                    if ok then
-                        let nw = c_write fd ioChunkBuf chunk
+                    if ok && chunk > 0 && chunk <= buf.Length then
+                        let nw = c_write fd buf chunk
                         if nw > 0 then
                             off <- off + nw
                         elif nw < 0 && readErrno () = EINTR then
@@ -145,8 +147,8 @@ module PosixDurableStore : gradeZero =
                             ok <- false
             // Clear scratch buffer after write
             let mutable k = 0
-            while k < bufCap do
-                ioChunkBuf.[k] <- 0
+            while k < buf.Length do
+                buf.[k] <- 0
                 k <- k + 1
             ok
 
@@ -223,7 +225,8 @@ module PosixDurableStore : gradeZero =
                     let mutable eof = false
                     let mutable ioErr = false
                     let mutable tooBig = false
-                    let bufCap = ioChunkBuf.Length
+                    let buf = ioChunkBuf
+                    let bufCap = buf.Length
                     while (not eof) && (not ioErr) && (not tooBig) do
                         let rem = maxLen - total
                         let want0 =
@@ -231,10 +234,10 @@ module PosixDurableStore : gradeZero =
                             elif rem > IO_CHUNK then IO_CHUNK
                             else rem
                         let want = if want0 > bufCap then bufCap else want0
-                        if want <= 0 then
+                        if want <= 0 || want > buf.Length then
                             ioErr <- true
                         else
-                            let nr = c_read fd ioChunkBuf want
+                            let nr = c_read fd buf want
                             if nr = 0 then
                                 eof <- true
                             elif nr < 0 then
@@ -245,14 +248,16 @@ module PosixDurableStore : gradeZero =
                                     tooBig <- true
                                 else
                                     let mutable i = 0
-                                    while i < nr do
-                                        outBuf.[total + i] <- ioChunkBuf.[i] &&& 255
+                                    while i < nr && i < buf.Length do
+                                        let dstIdx = total + i
+                                        if dstIdx >= 0 && dstIdx < outBuf.Length then
+                                            outBuf.[dstIdx] <- buf.[i] &&& 255
                                         i <- i + 1
                                     total <- total + nr
                     let _ = c_fclose fp
                     let mutable k = 0
-                    while k < bufCap do
-                        ioChunkBuf.[k] <- 0
+                    while k < buf.Length do
+                        buf.[k] <- 0
                         k <- k + 1
                     if tooBig then
                         Error StorageCapacityExceeded
